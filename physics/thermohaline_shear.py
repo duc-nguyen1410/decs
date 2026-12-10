@@ -160,7 +160,7 @@ class ThermohalineShear(DoubleDiffusion):
         Fs = de.Average(w*self.sa)
         # Nusselt and Sherwood numbers 
         Nu = 1 + de.Average(w*self.te)*Pe
-        Sh = 1 + de.Average(w*self.sa)*Pe/tau
+        Sh = 1 + de.Average(w*self.sa)*Pe/(tau*Lambda)  # salt flux / conductive flux tau*Lambda/Pe (S_b = Lambda(1-z))
         grad_u = de.grad(self.u)
         # D = D_base + D_fluc
         # D_base = np.sqrt(Pr/Ra) * 2 * (np.pi**2) * (A_s**2)
@@ -219,7 +219,7 @@ class ThermohalineShear(DoubleDiffusion):
 
         flowproperties = solver.evaluator.add_file_handler(self.odir+'flowproperties', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
         flowproperties.add_task(1+Pe*de.Average(w*self.te), name='Nu') # Nusselt number
-        flowproperties.add_task(1+Pe/tau*de.Average(w*self.sa), name='Sh') # Sherwood number
+        flowproperties.add_task(1+Pe/(tau*Lambda)*de.Average(w*self.sa), name='Sh') # Sherwood number: salt flux / conductive flux tau*Lambda/Pe
         grad_u = de.grad(self.u)
         # D = D_base + D_fluc
         # D_base = np.sqrt(Pr/Ra) * 2 * (np.pi**2) * (A_s**2)
