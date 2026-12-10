@@ -264,59 +264,59 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
             self.ivp_problem.add_equation("dz(Phi)(z='left') = 0")
             self.ivp_problem.add_equation("dz(Phi)(z='right') = 0")
     
-    def get_flow_properties(self):
+    def _flow_property_operators(self):
+        """Build the operator trees of get_flow_properties once per set of fields and reuse them.
+        Building them anew on every call leaks MPI communicators in 3-D (each CrossProduct creates
+        GhostBroadcasters, which call Cart.Sub), and long 3-D continuations then stop with
+        'Too many communicators'. The Ra-dependent factor sqrt(Pr/Ra) is applied after evaluation."""
+        key = (id(self.u), id(self.te), id(self.Phi))
+        if getattr(self, '_fp_ops_key', None) == key:
+            return self._fp_ops
         ex = self.coords.unit_vector_fields(self.dist)[0]
         ez = self.coords.unit_vector_fields(self.dist)[-1]
         ux = self.u @ ex
         w = self.u @ ez
+        dz = lambda A: de.Differentiate(A, self.coords['z'])
+        if self.dim == 2:
+            h_mean = lambda A: de.Average(A, 'x')
+        else:
+            h_mean = lambda A: de.Average(A, ('x', 'y'))
+        ops = {}
+        # [1] plane Nusselt number
+        ops['Nu_p'] = 1 - h_mean(dz(self.te))(z=0)
+        # [2] volume average of theta^2 (sqrt taken after evaluation)
+        ops['te2'] = de.Average(self.te**2)
+        # [3] |grad u|^2, all components (viscous dissipation without the factor sqrt(Pr/Ra))
+        grad_u = de.grad(self.u)
+        ops['grad_u2'] = de.Average(sum(de.dot(grad_u @ e, grad_u @ e)
+                                        for e in self.coords.unit_vector_fields(self.dist)))
+        # [4] kinetic energy input by temperature-induced buoyancy
+        ops['I'] = de.Average(self.te*w)
+        # [5] Lorentz-force work without the factor Q*sqrt(Pr/Ra)
+        if self.dim == 2:
+            # J = -ux*ey, Lorentz force = J x ez = -ux*ex, Lorentz force . u = -ux*ux
+            ops['lorentz_u'] = de.Average(-ux*ux)
+        else:
+            J = - de.grad(self.Phi) + de.cross(self.u, ez)  # quasi-static MHD Ohm's law
+            ops['lorentz_u'] = de.Average(de.dot(de.cross(J, ez), self.u))
+        self._fp_ops, self._fp_ops_key = ops, key
+        return ops
+
+    def get_flow_properties(self):
         Q = self.params['Q']
         Pr = self.params['Pr']
         Ra = self.params['Ra']
-        use_scaled_Ra = self.params.get('scale_Ra_c', False)
-        if use_scaled_Ra:
-            Rac = critical_rayleigh(Q)
-            Ra = Ra*Rac
-        #
-        z, = self.dist.local_grids(self.bases[-1])
-        dz = lambda A: de.Differentiate(A, self.coords['z']) 
-        if self.dim == 2:
-            h_mean = lambda A: de.Average(A,'x')
-        else:
-            h_mean = lambda A: de.Average(A,('x', 'y'))
-        # [1] plane Nusselt number
-        Nu_p = 1-h_mean(dz(self.te))(z=0) # plane Nusselt number
-        # [2] volume average
-        L2_temp = np.sqrt(de.Average(self.te**2))
-        # [3] 
-        grad_u = de.grad(self.u)
-        grad_u2 = sum(de.dot(grad_u @ e, grad_u @ e) for e in self.coords.unit_vector_fields(self.dist)) # |grad u|^2, all components
-        D = de.Average(np.sqrt(Pr/Ra)*grad_u2) # Viscous dissipation
-        I = de.Average(self.te*w) # kinetic energy input by temperature-induced bouyancy
-        if self.dim == 2:
-            # J = -ux*ey
-            # Lorentz_force = J x ez = -ux*ex.
-            # Lorentz_force * u = -ux*ux
-            I_j = de.Average(-Q*np.sqrt(Pr/Ra)*ux*ux)
-        else: # 3D
-            grad_Phi = de.grad(self.Phi)
-            lap_Phi = de.div(grad_Phi)
-            # J is a 3D Vector
-            J = - grad_Phi + de.cross(self.u, ez) # quasi-static MHD Ohm’s law
-            Lorentz_force = de.cross(J, ez)
-            I_j = de.Average(Q*np.sqrt(Pr/Ra)*de.dot(Lorentz_force, self.u))
-        # .evaluate() returns a field object
-        # ['g'] accesses the grid data
-        Nu_p_val = Nu_p.evaluate()['g'].real
-        L2_temp_val = L2_temp.evaluate()['g'].real
-        D_val = D.evaluate()['g'].real
-        I_val = I.evaluate()['g'].real
-        I_j_val = I_j.evaluate()['g'].real
+        if self.params.get('scale_Ra_c', False):
+            Ra = Ra*critical_rayleigh(Q)
+        c = np.sqrt(Pr/Ra)
+        # .evaluate() returns a field object; ['g'] accesses the grid data
+        val = {k: op.evaluate()['g'].real for k, op in self._flow_property_operators().items()}
         if self.dist.comm.rank == 0:
-            return {'Nu_p': float(Nu_p_val.item()),
-                    'L2_temp': float(L2_temp_val.item()),
-                    'D': float(D_val.item()),
-                    'I': float(I_val.item()),
-                    'I_j': float(I_j_val.item())}
+            return {'Nu_p': float(val['Nu_p'].item()),
+                    'L2_temp': float(np.sqrt(val['te2'].item())),
+                    'D': float(c*val['grad_u2'].item()),
+                    'I': float(val['I'].item()),
+                    'I_j': float(Q*c*val['lorentz_u'].item())}
         else:
             return {}
 
