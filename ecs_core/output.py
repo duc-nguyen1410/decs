@@ -7,6 +7,7 @@ import os
 import json
 import logging
 import numpy as np
+from physics.symmetry import SymmetryGroup
 
 logger = logging.getLogger(__name__)
 
@@ -17,13 +18,14 @@ def search_values(solver, Tp, ax, ay, az):
     out = {}
     if solver.Tsearch:
         out['Tp'] = Tp
-    for name, a, on, L in (('x', ax, solver.Rxsearch, solver.model.bounds[0]),
-                           ('y', ay, solver.Rysearch, solver.model.bounds[1]),
-                           ('z', az, solver.Rzsearch, solver.model.bounds[-1])):
+    # the domain length is looked up only for a searched shift (a 1-D model has no x or y bounds)
+    for name, a, on, axis in (('x', ax, solver.Rxsearch, 0),
+                              ('y', ay, solver.Rysearch, 1),
+                              ('z', az, solver.Rzsearch, -1)):
         if on:
             out[f'a{name}'] = a
             if not solver.Tsearch:
-                out[f'c{name}'] = a*Tp*L
+                out[f'c{name}'] = a*Tp*solver.model.bounds[axis]
     return out
 
 
@@ -65,13 +67,17 @@ class RunLog:
                   f"bounded: {model.bounded}", f"dealias: {model.dealias}", f"mode: {model.mode}",
                   f"CFL: {model.use_CFL}", f"initial dt: {model.init_dt}"]
         if solver.sigma.is_nontrivial():
-            lines.append(f"symmetry: {str(solver.sigma)}")
+            # a SymmetryGroup lists all its generators (imposed together by projection)
+            label = "symmetry group" if isinstance(solver.sigma, SymmetryGroup) else "symmetry"
+            lines.append(f"{label}: {str(solver.sigma)}")
         lines += [f"ecs_odir: {solver.odir}", f"tol: {solver.tol}", f"max_iter: {solver.max_iter}",
                   f"initial Tp: {solver.Tp}", f"trust radius: {solver.trust_radius}",
                   f"krylov_dim: {solver.krylov_dim}", f"krylov_dim_min: {solver.krylov_dim_min}",
                   f"projectNeutralDrift: {solver.projectNeutralDrift}",
                   f"computeStability: {solver.computeStability}", f"stability_method: {solver.stability_method}",
-                  f"Neigen: {solver.Neigen}",
+                  f"Neigen: {solver.Neigen}", f"Nsave_modes: {solver.Nsave_modes}",
+                  f"arnoldi_tol: {solver.arnoldi_tol}", f"arnoldi_nconv: {solver.arnoldi_nconv}",
+                  f"arnoldi_warm_start: {solver.arnoldi_warm_start}",
                   f"save_ecs_history: {solver.save_ecs_history}",
                   f"save_snapshots: {model.save_snapshots}",
                   f"save_flowproperties: {model.save_flowproperties}",
