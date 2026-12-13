@@ -11,6 +11,8 @@ ax, ay, az are appended only when searched (Tsearch, Rxsearch, ...).
 Equations
 ---------
     residual(xi) = x - G(x),   G(x) = sigma S(ax, ay, az) F^Tp(x)
+(with a SymmetryGroup in solver.sigma: G(x) = P S(ax, ay, az) F^Tp(x), P the projection
+onto the states invariant under all its generators)
 plus one phase condition per searched parameter, orthogonal to the
 corresponding neutral direction (d/dt, d/dx, ...).
 
@@ -23,7 +25,7 @@ Module layout
 """
 import logging
 import numpy as np
-from physics.symmetry import Symmetry
+from physics.symmetry import Symmetry, as_symmetry
 from . import krylov
 from . import output
 from . import stability as stability_mod
@@ -46,7 +48,7 @@ class ECSSolver:
         self.ax = p.get('ax', 0.0)
         self.ay = p.get('ay', 0.0)
         self.az = p.get('az', 0.0)
-        self.sigma = Symmetry()  # symmetry imposed on G (e.g. load_from_file)
+        self.sigma = Symmetry()  # imposed symmetry: a Symmetry or SymmetryGroup (or a list)
         # output
         self.odir = p.get('odir', 'ecs_output/')
         self.model.odir = self.odir
@@ -68,9 +70,29 @@ class ECSSolver:
         # stability
         self.computeStability = p.get('computeStability', False)
         self.projectNeutralDrift = p.get('projectNeutralDrift', False)
-        self.Neigen = p.get('Neigen', 50)
+        self.Neigen = p.get('Neigen', 50)  # Arnoldi: maximum number of iterations
+        # Arnoldi: stop once the arnoldi_nconv leading modes have relative Ritz residual below
+        # arnoldi_tol (None: always run Neigen iterations)
+        self.arnoldi_tol = p.get('arnoldi_tol', None)
+        self.arnoldi_nconv = p.get('arnoldi_nconv', 5)
+        # Arnoldi start: state vectors close to the wanted modes (None: random start); with
+        # arnoldi_warm_start, each analysis stores its arnoldi_nconv leading modes here for the next
+        self.stability_guess = p.get('stability_guess', None)
+        self.arnoldi_warm_start = p.get('arnoldi_warm_start', False)
+        self.Nsave_modes = p.get('Nsave_modes', 5)  # save only the N most unstable modes (None: all)
         self.stability_method = p.get('stability_method', 'arnoldi')  # 'arnoldi' or 'evp'
         self.evp_target = p.get('evp_target', 0.0)  # sparse EVP: eigenvalues nearest this
+
+    @property
+    def sigma(self):
+        """Imposed symmetry: a Symmetry (G = sigma S F^Tp) or a SymmetryGroup of commuting
+        generators (G = P S F^Tp, P the projection onto their invariant states). Assigning
+        a list or tuple of Symmetry objects gives a SymmetryGroup."""
+        return self._sigma
+
+    @sigma.setter
+    def sigma(self, value):
+        self._sigma = as_symmetry(value)
 
     # ------------------------------------------------------------------
     # Unknowns xi = [x, (Tp), (ax), (ay), (az)]
@@ -102,15 +124,15 @@ class ECSSolver:
     # Maps
     # ------------------------------------------------------------------
     def return_map(self, x0, Tp: float, ax: float = 0, ay: float = 0, az: float = 0):
-        """sigma S(ax, ay, az) F^Tp(x0)."""
+        """sigma S(ax, ay, az) F^Tp(x0) (P S(ax, ay, az) F^Tp(x0) for a SymmetryGroup)."""
         x = self.model.flow_map(x0, Tp)
         # relative symmetry (shift) for travelling waves / relative periodic orbits
         relative_sigma = Symmetry(ax=ax, ay=ay, az=az)
         if relative_sigma.is_nontrivial():
             x = self.model.apply_symmetry(x, relative_sigma)
-        # imposed symmetry constraint
+        # imposed symmetry constraint (one symmetry, or the projection for a SymmetryGroup)
         if self.sigma.is_nontrivial():
-            x = self.model.apply_symmetry(x, self.sigma)
+            x = self.sigma.impose(self.model, x)
         return x
 
     def return_map_derivative(self, x_base, x_perturb, phi_base, Tp: float, ax: float = 0, ay: float = 0, az: float = 0):
@@ -135,12 +157,15 @@ class ECSSolver:
         return self._evaluate(xi)[0]
 
     def _derivative(self, name, x):
-        """Neutral direction of x associated with parameter `name`."""
+        """Derivative of the flow / shift of x with respect to parameter `name`: d/dt for Tp,
+        L d/dx for ax (the shift is x -> x + ax*Lx, so d/dax = Lx d/dx), likewise ay, az."""
         if name == 'Tp':
             return self.model.t_derivative(x, self.eps_t)
-        return {'ax': self.model.x_derivative,
-                'ay': self.model.y_derivative,
-                'az': self.model.z_derivative}[name](x)
+        bounds = self.model.bounds
+        derivative, L = {'ax': (self.model.x_derivative, bounds[0]),
+                         'ay': (self.model.y_derivative, bounds[1]),
+                         'az': (self.model.z_derivative, bounds[-1])}[name]
+        return L*derivative(x)
 
     def _jacobian(self, xi, phi_base):
         """Return matvec(v): the Newton Jacobian at xi acting on v = [dx, dTp, dax, ...]:
@@ -173,10 +198,11 @@ class ECSSolver:
         """Hookstep-GMRES Newton step from xi.
         Returns (dxi, linear-model error, next trust radius, (residual, G) at xi + dxi)."""
         logger.info("Starting GMRES ...")
+        comm = self.comm
         matvec = self._jacobian(xi, phi_base)
         Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(
             matvec, residual, self.krylov_dim, self.trust_radius,
-            kmin=self.krylov_dim_min, min_error=self.gmres_min_error)
+            kmin=self.krylov_dim_min, min_error=self.gmres_min_error, comm=comm)
 
         def evaluate(dx):
             res_trial, phi_trial = self._evaluate(xi + dx)
@@ -184,7 +210,13 @@ class ECSSolver:
 
         return krylov.trust_region_step(
             Q, H, k, beta, w, res_sq, self.trust_radius, np.linalg.norm(residual), evaluate,
-            self.trust_radius_min, self.trust_radius_max)
+            self.trust_radius_min, self.trust_radius_max, comm=comm)
+
+    @property
+    def comm(self):
+        """MPI communicator of the model (None for a model without one). The Krylov bases of
+        GMRES and Arnoldi live on its rank 0 only (see krylov.py)."""
+        return getattr(self.model, 'comm', None)
 
     def solve(self, x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False,
                      Tp=20.0, ax=0.0, ay=0.0, az=0.0):
@@ -241,6 +273,17 @@ class ECSSolver:
             log.write(f"Iteration {i}, Residual norm: {norm_b:.5e}, ||x||: {np.linalg.norm(x)}, "
                       f"GMRES error: {error}, trust radius: {tr}{pstr}")
             output.write_iteration_files(self, self.Tp, self.ax, self.ay, self.az, norm_b)
+        else:
+            # the loop tests convergence before each step, so a step that converges on the
+            # last allowed iteration must be checked here (otherwise it is reported as failed)
+            if norm_b < self.tol:
+                self.model.set_state(self._sync_params(xi))
+                self.model.save_state(self.odir + 'solution')
+                output.write_flow_properties(self, xi)
+                logger.info("Convergence achieved!")
+                log.write("Convergence achieved!")
+                success = True
+                self._on_converged(xi)
         log.close()
 
         x = self._sync_params(xi)

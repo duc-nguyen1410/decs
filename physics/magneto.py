@@ -128,6 +128,7 @@ class MagnetoConvection(FluidModel):
     
     def preview(self, field_idx=-1):
         """ Preview the current state using last field of the system. """
+        self.fields[field_idx].change_scales(self.dealias) # same grid as the axes below
         data_g = self.fields[field_idx].allgather_data('g').real
         if self.dist.comm.rank == 0:
             xaxis = self.bases[0].global_grid(self.dist, scale=self.dealias)
@@ -155,8 +156,6 @@ class MagnetoConvection(FluidModel):
                 self.preview_fig.canvas.flush_events()  
     
 class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
-    def build_problems(self):
-        self.build_ivp_problem()
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')
         tau_u1 = self.dist.VectorField(self.coords, name='tau_u1', bases=self.bases[:-1])
@@ -220,6 +219,7 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
               'Pr': self.Pr_param, 'Q': self.Q_param,
               'ex': ex, 'ey': ey, 'ez': ez,
               'ux': self.u @ ex, 'w': self.u @ ez,
+              'uy': (self.u @ ey) if self.dim == 3 else None,
               'grad_u': grad_u, 'grad_te': grad_te,
               'lap_u': lap_u, 'lap_te': lap_te, 
               'dx': dx, 'dz': dz,
@@ -264,58 +264,59 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
             self.ivp_problem.add_equation("dz(Phi)(z='left') = 0")
             self.ivp_problem.add_equation("dz(Phi)(z='right') = 0")
     
-    def get_flow_properties(self):
+    def _flow_property_operators(self):
+        """Build the operator trees of get_flow_properties once per set of fields and reuse them.
+        Building them anew on every call leaks MPI communicators in 3-D (each CrossProduct creates
+        GhostBroadcasters, which call Cart.Sub), and long 3-D continuations then stop with
+        'Too many communicators'. The Ra-dependent factor sqrt(Pr/Ra) is applied after evaluation."""
+        key = (id(self.u), id(self.te), id(self.Phi))
+        if getattr(self, '_fp_ops_key', None) == key:
+            return self._fp_ops
         ex = self.coords.unit_vector_fields(self.dist)[0]
         ez = self.coords.unit_vector_fields(self.dist)[-1]
         ux = self.u @ ex
         w = self.u @ ez
+        dz = lambda A: de.Differentiate(A, self.coords['z'])
+        if self.dim == 2:
+            h_mean = lambda A: de.Average(A, 'x')
+        else:
+            h_mean = lambda A: de.Average(A, ('x', 'y'))
+        ops = {}
+        # [1] plane Nusselt number
+        ops['Nu_p'] = 1 - h_mean(dz(self.te))(z=0)
+        # [2] volume average of theta^2 (sqrt taken after evaluation)
+        ops['te2'] = de.Average(self.te**2)
+        # [3] |grad u|^2, all components (viscous dissipation without the factor sqrt(Pr/Ra))
+        grad_u = de.grad(self.u)
+        ops['grad_u2'] = de.Average(sum(de.dot(grad_u @ e, grad_u @ e)
+                                        for e in self.coords.unit_vector_fields(self.dist)))
+        # [4] kinetic energy input by temperature-induced buoyancy
+        ops['I'] = de.Average(self.te*w)
+        # [5] Lorentz-force work without the factor Q*sqrt(Pr/Ra)
+        if self.dim == 2:
+            # J = -ux*ey, Lorentz force = J x ez = -ux*ex, Lorentz force . u = -ux*ux
+            ops['lorentz_u'] = de.Average(-ux*ux)
+        else:
+            J = - de.grad(self.Phi) + de.cross(self.u, ez)  # quasi-static MHD Ohm's law
+            ops['lorentz_u'] = de.Average(de.dot(de.cross(J, ez), self.u))
+        self._fp_ops, self._fp_ops_key = ops, key
+        return ops
+
+    def get_flow_properties(self):
         Q = self.params['Q']
         Pr = self.params['Pr']
         Ra = self.params['Ra']
-        use_scaled_Ra = self.params.get('scale_Ra_c', False)
-        if use_scaled_Ra:
-            Rac = critical_rayleigh(Q)
-            Ra = Ra*Rac
-        #
-        z, = self.dist.local_grids(self.bases[-1])
-        dz = lambda A: de.Differentiate(A, self.coords['z']) 
-        if self.dim == 2:
-            h_mean = lambda A: de.Average(A,'x')
-        else:
-            h_mean = lambda A: de.Average(A,('x', 'y'))
-        # [1] plane Nusselt number
-        Nu_p = 1-h_mean(dz(self.te))(z=0) # plane Nusselt number
-        # [2] volume average
-        L2_temp = np.sqrt(de.Average(self.te**2))
-        # [3] 
-        grad_u = de.grad(self.u)
-        D = de.Average(np.sqrt(Pr/Ra)*(de.dot(grad_u @ ex, grad_u @ ex) + de.dot(grad_u @ ez, grad_u @ ez))) # Viscous dissipation
-        I = de.Average(self.te*w) # kinetic energy input by temperature-induced bouyancy
-        if self.dim == 2:
-            # J = -ux*ey
-            # Lorentz_force = J x ez = -ux*ex.
-            # Lorentz_force * u = -ux*ux
-            I_j = de.Average(-Q*np.sqrt(Pr/Ra)*ux*ux)
-        else: # 3D
-            grad_Phi = de.grad(self.Phi)
-            lap_Phi = de.div(grad_Phi)
-            # J is a 3D Vector
-            J = - grad_Phi + de.cross(self.u, ez) # quasi-static MHD Ohm’s law
-            Lorentz_force = de.cross(J, ez)
-            I_j = de.Average(Q*np.sqrt(Pr/Ra)*de.dot(Lorentz_force*self.u))
-        # .evaluate() returns a field object
-        # ['g'] accesses the grid data
-        Nu_p_val = Nu_p.evaluate()['g'].real
-        L2_temp_val = L2_temp.evaluate()['g'].real
-        D_val = D.evaluate()['g'].real
-        I_val = I.evaluate()['g'].real
-        I_j_val = I_j.evaluate()['g'].real
+        if self.params.get('scale_Ra_c', False):
+            Ra = Ra*critical_rayleigh(Q)
+        c = np.sqrt(Pr/Ra)
+        # .evaluate() returns a field object; ['g'] accesses the grid data
+        val = {k: op.evaluate()['g'].real for k, op in self._flow_property_operators().items()}
         if self.dist.comm.rank == 0:
-            return {'Nu_p': float(Nu_p_val.item()),
-                    'L2_temp': float(L2_temp_val.item()),
-                    'D': float(D_val.item()),
-                    'I': float(I_val.item()),
-                    'I_j': float(I_j_val.item())}
+            return {'Nu_p': float(val['Nu_p'].item()),
+                    'L2_temp': float(np.sqrt(val['te2'].item())),
+                    'D': float(c*val['grad_u2'].item()),
+                    'I': float(val['I'].item()),
+                    'I_j': float(Q*c*val['lorentz_u'].item())}
         else:
             return {}
 
@@ -345,7 +346,8 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
         flowproperties = solver.evaluator.add_file_handler(self.odir+'flowproperties', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
         flowproperties.add_task(1-h_mean(dz(self.te))(z=0), name='Nu') # Nusselt number
         grad_u = de.grad(self.u)
-        flowproperties.add_task(np.sum(de.Average(np.sqrt(Pr/Ra)*(de.dot(grad_u @ ex, grad_u @ ex) + de.dot(grad_u @ ez, grad_u @ ez)))), name='D') # Viscous dissipation
+        grad_u2 = sum(de.dot(grad_u @ e, grad_u @ e) for e in self.coords.unit_vector_fields(self.dist)) # |grad u|^2, all components
+        flowproperties.add_task(de.Average(np.sqrt(Pr/Ra)*grad_u2), name='D') # Viscous dissipation
         flowproperties.add_task(de.Average(self.te*w), name='I') # kinetic energy input by bouyancy
 
     def set_meanprofiles(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
@@ -462,28 +464,86 @@ class MagnetoConvection_SingleMode(FluidModel):
         # Newton solver now sees [u, Phi, te], save 'te' as last element for preview if needed
         self.fields = [self.u, self.v, self.w, self.U0, self.V0, \
                        self.te, self.T0] # for ECS
-        
+
+    # ------------------------------------------------------------------
+    # State vector: the mode amplitudes (u, v, w, te) are complex, the horizontal means
+    # (U0, V0, T0) real. The state holds [Re, Im] of each amplitude and the means, so that
+    # Newton, continuation and stability (which work on real vectors) see the whole state.
+    # ------------------------------------------------------------------
+    complex_fields = ('u', 'v', 'w', 'te')
+
+    def size(self, dealias=False):
+        n = int(np.prod(self.get_grid_shape(dealias=dealias)))
+        return n*sum(2 if f.name in self.complex_fields else 1 for f in self.fields)
+
+    def _pack(self, fields_data):
+        parts = []
+        for field, g in zip(self.fields, fields_data):
+            parts.append(g.real.ravel())
+            if field.name in self.complex_fields:
+                parts.append(g.imag.ravel())
+        return np.concatenate(parts)
+
+    def get_state(self, dealias=False):
+        data = []
+        for field in self.fields:
+            if not dealias: field.change_scales(1.0)
+            data.append(field.allgather_data('g'))
+        return self._pack(data)
+
+    def current_state(self):
+        return self._pack([self._grid_data(field.copy()) for field in self.fields])
+
+    def set_state(self, state_vector):
+        n = int(np.prod(self.get_grid_shape()))
+        cursor = 0
+        for field in self.fields:
+            data = np.array(state_vector[cursor:cursor+n], dtype=np.complex128)
+            cursor += n
+            if field.name in self.complex_fields:
+                data = data + 1j*np.asarray(state_vector[cursor:cursor+n])
+                cursor += n
+            field.load_from_global_grid_data(data.reshape(self.get_grid_shape()))
+
+    def _phase_derivative(self, x, k):
+        """d/dx (k = kx) or d/dy (k = ky) of the state x: i k times each amplitude, 0 for the means."""
+        self.set_state(x)
+        data = []
+        for field in self.fields:
+            field.change_scales(1.0)
+            g = field.allgather_data('g')
+            data.append(1j*k*g if field.name in self.complex_fields else np.zeros_like(g))
+        return self._pack(data)
+
+    def x_derivative(self, x):
+        return self._phase_derivative(x, self.params['kx'])
+
+    def y_derivative(self, x):
+        return self._phase_derivative(x, self.params['ky'])
+
     def preview(self):
-        """ Preview the current state using last field of the system. """
+        """ Preview the temperature over one wavelength along the wavevector (kx, ky). """
+        # gather on the same (dealiased) grid as zaxis; keep te complex (its phase matters)
+        self.T0.change_scales(self.dealias)
+        self.te.change_scales(self.dealias)
         T0_g = self.T0.allgather_data('g').real
-        te_g = self.te.allgather_data('g').real
+        te_g = self.te.allgather_data('g')
         if self.dist.comm.rank == 0:
             zaxis = self.bases[-1].global_grid(self.dist, scale=self.dealias)
             kx = self.params['kx']
             ky = self.params['ky']
-            Nz, = self.sizes
-            x = np.linspace(0, 2*np.pi/kx, Nz)
-            y = 0.0
-            # plot slice y=0
-            ##  temperature = T0(z) + te(z) * exp(i*kx*x + i*ky*y) 
-            temperature = (T0_g[:, None] + te_g[:, None] * np.exp(1j*kx*x[None, :] + 1j*ky*y)).real
+            k = np.hypot(kx, ky)
+            # s: coordinate along the wavevector, kx*x + ky*y = k*s (x itself when ky = 0)
+            s = np.linspace(0, 2*np.pi/k if k > 0 else 1.0, 128)
+            ##  temperature = T0(z) + te(z) * exp(i*k*s) + c.c. = T0 + 2*Re(te*exp(i*k*s))
+            temperature = T0_g[:, None] + 2*(te_g[:, None] * np.exp(1j*k*s[None, :])).real
             # Initialize the figure only once
             if self.preview_fig is None:
                 plt.ion()  # Turn on interactive mode
                 self.preview_fig, self.preview_ax = plt.subplots(figsize=(4,3))
-                self.preview_im = self.preview_ax.pcolormesh(x, zaxis.ravel(), temperature, 
+                self.preview_im = self.preview_ax.pcolormesh(s, zaxis.ravel(), temperature,
                                              cmap='RdBu_r', shading='auto')
-                self.preview_ax.set_xlabel('x')
+                self.preview_ax.set_xlabel('x' if ky == 0 else 'along (kx, ky)')
                 self.preview_ax.set_ylabel('z')
                 self.preview_fig.colorbar(self.preview_im)
                 # self.preview_ax.set_title("Salt Concentration") 
@@ -498,8 +558,6 @@ class MagnetoConvection_SingleMode(FluidModel):
                 self.preview_fig.canvas.flush_events()  
     
 class BoundedQuasiStaticMagnetoConvection_SingleMode(MagnetoConvection_SingleMode):
-    def build_problems(self):
-        self.build_ivp_problem()
     def build_ivp_problem(self):
         # Tau fields (scalars, no basis)
         tau_p = self.dist.Field(name='tau_p')
@@ -526,17 +584,18 @@ class BoundedQuasiStaticMagnetoConvection_SingleMode(MagnetoConvection_SingleMod
         Q = self.params['Q']
         Pr = self.params['Pr']
         Ra = self.params['Ra']
-        if self.params.get('scale_Ra_c', False):
-            Rac = critical_rayleigh(Q)
-            Ra = Ra*Rac
+        # Ra_param holds Ra as given (Ra/Ra_c with scale_Ra_c), so set_param('Ra', ...) can write it
+        # directly; the equations use Ra*Rac, as in the full model.
+        Rac = critical_rayleigh(Q) if self.params.get('scale_Ra_c', False) else 1.0
 
         # PARAMETERS / BACKGROUND FIELDS (The Knowns)
         self.Ra_param = self.dist.Field(name='Ra_param'); self.Ra_param['g'] = Ra
+        self.Rac_param = self.dist.Field(name='Rac_param'); self.Rac_param['g'] = Rac
         self.Pr_param = self.dist.Field(name='Pr_param'); self.Pr_param['g'] = Pr
         self.Q_param = self.dist.Field(name='Q_param'); self.Q_param['g'] = Q
 
         ns = {'np': np,
-              'Ra': self.Ra_param, 'Pr': self.Pr_param, 'Q': self.Q_param,
+              'Ra': self.Ra_param*self.Rac_param, 'Pr': self.Pr_param, 'Q': self.Q_param,
               'kx': self.params['kx'], 'ky': self.params['ky'], 
               'k2': self.params['kx']**2 + self.params['ky']**2,
               'dz': dz,
@@ -555,15 +614,18 @@ class BoundedQuasiStaticMagnetoConvection_SingleMode(MagnetoConvection_SingleMod
         self.ivp_problem = de.IVP(vars, namespace=ns)
         # Governing Equations
         ## momentum equation
-        self.ivp_problem.add_equation("dt(u) + i*kx*p - np.sqrt(Pr/Ra)*(dz(dz(u))-k2*u) - Q*np.sqrt(Pr/Ra)*Jy + lift1(tau_u1) + lift2(tau_u2) = - U0*i*kx*u - V0*i*ky*u - w*dz(U0)")
-        self.ivp_problem.add_equation("dt(v) + i*ky*p - np.sqrt(Pr/Ra)*(dz(dz(v))-k2*v) + Q*np.sqrt(Pr/Ra)*Jx + lift1(tau_v1) + lift2(tau_v2) = - U0*i*kx*v - V0*i*ky*v - w*dz(V0)")
-        self.ivp_problem.add_equation("dt(w) + dz(p) - np.sqrt(Pr/Ra)*(dz(dz(w))-k2*w) - te  + lift1(tau_w1) + lift2(tau_w2) = - U0*i*kx*w - V0*i*ky*w")
-        self.ivp_problem.add_equation("i*kx*u+i*ky*v+dz(w) + lift1(tau_p) = 0")
-        self.ivp_problem.add_equation("dt(U0) - np.sqrt(Pr/Ra)*dz(dz(U0)) - Q*np.sqrt(Pr/Ra)*Jy0 + lift1(tau_U01) + lift2(tau_U02) = -dz(conj(w)*u+w*conj(u))")
-        self.ivp_problem.add_equation("dt(V0) - np.sqrt(Pr/Ra)*dz(dz(V0)) + Q*np.sqrt(Pr/Ra)*Jx0 + lift1(tau_V01) + lift2(tau_V02) = -dz(conj(w)*v+w*conj(v))")
+        # First-order tau formulation (as in the full model): tau_*1 enters through the first
+        # derivative, tau_*2 through the equation, and continuity uses the same reduced dz(w).
+        # Lifting both taus directly into each equation (lift1 + lift2) made stress-free walls blow up.
+        self.ivp_problem.add_equation("dt(u) + i*kx*p - np.sqrt(Pr/Ra)*(dz(dz(u)+lift1(tau_u1))-k2*u) - Q*np.sqrt(Pr/Ra)*Jy + lift1(tau_u2) = - U0*i*kx*u - V0*i*ky*u - w*dz(U0)")
+        self.ivp_problem.add_equation("dt(v) + i*ky*p - np.sqrt(Pr/Ra)*(dz(dz(v)+lift1(tau_v1))-k2*v) + Q*np.sqrt(Pr/Ra)*Jx + lift1(tau_v2) = - U0*i*kx*v - V0*i*ky*v - w*dz(V0)")
+        self.ivp_problem.add_equation("dt(w) + dz(p) - np.sqrt(Pr/Ra)*(dz(dz(w)+lift1(tau_w1))-k2*w) - te  + lift1(tau_w2) = - U0*i*kx*w - V0*i*ky*w")
+        self.ivp_problem.add_equation("i*kx*u+i*ky*v+dz(w) + lift1(tau_w1) + tau_p = 0")
+        self.ivp_problem.add_equation("dt(U0) - np.sqrt(Pr/Ra)*dz(dz(U0)+lift1(tau_U01)) - Q*np.sqrt(Pr/Ra)*Jy0 + lift1(tau_U02) = -dz(conj(w)*u+w*conj(u))")
+        self.ivp_problem.add_equation("dt(V0) - np.sqrt(Pr/Ra)*dz(dz(V0)+lift1(tau_V01)) + Q*np.sqrt(Pr/Ra)*Jx0 + lift1(tau_V02) = -dz(conj(w)*v+w*conj(v))")
         ## temperature equation
-        self.ivp_problem.add_equation("dt(te) - (1.0/np.sqrt(Pr*Ra))*(dz(dz(te))-k2*te) - w + lift1(tau_te1) + lift2(tau_te2) = - U0*i*kx*te - V0*i*ky*te - w*dz(T0)")
-        self.ivp_problem.add_equation("dt(T0) - (1.0/np.sqrt(Pr*Ra))*dz(dz(T0)) + lift1(tau_T01) + lift2(tau_T02) = -dz(conj(w)*te+w*conj(te))")
+        self.ivp_problem.add_equation("dt(te) - (1.0/np.sqrt(Pr*Ra))*(dz(dz(te)+lift1(tau_te1))-k2*te) - w + lift1(tau_te2) = - U0*i*kx*te - V0*i*ky*te - w*dz(T0)")
+        self.ivp_problem.add_equation("dt(T0) - (1.0/np.sqrt(Pr*Ra))*dz(dz(T0)+lift1(tau_T01)) + lift1(tau_T02) = -dz(conj(w)*te+w*conj(te))")
         ##
         self.ivp_problem.add_equation("Jx + i*kx*Phi = v")
         self.ivp_problem.add_equation("Jy + i*ky*Phi = - u")
