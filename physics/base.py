@@ -492,8 +492,8 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
     # ------------------------------------------------------------------
     # Time integration
     # ------------------------------------------------------------------
-    def _new_ivp_solver(self, x0, stop_time, reuse=False):
-        """RK222 IVP solver starting from state x0 at t = 0.
+    def _new_ivp_solver(self, x0, stop_time, reuse=False, scheme=de.RK222):
+        """IVP solver (RK222; SBDF1 for step_map) starting from state x0 at t = 0.
         reuse: return the cached solver (built once per IVP problem; set_param drops it),
         which avoids rebuilding the matrices on every call. RK222 keeps no history between
         steps, so a reused solver gives the same result as a fresh one. Use reuse=False
@@ -503,10 +503,12 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         build solvers from model.ivp_problem directly between flow_map calls."""
         if not reuse:
             self._ivp_cache = None
-            solver = self.ivp_problem.build_solver(de.RK222)
+            solver = self.ivp_problem.build_solver(scheme)
         else:
-            if self._ivp_cache is None or self._ivp_cache[0] is not self.ivp_problem:
-                self._ivp_cache = (self.ivp_problem, self.ivp_problem.build_solver(de.RK222))
+            # one cached solver: a change of scheme (flow_map <-> step_map) rebuilds it
+            if (self._ivp_cache is None or self._ivp_cache[0] is not self.ivp_problem
+                    or self._ivp_cache[2] is not scheme):
+                self._ivp_cache = (self.ivp_problem, self.ivp_problem.build_solver(scheme), scheme)
             solver = self._ivp_cache[1]
             # Handlers (incl. the nonlinear terms F and the CFL) fire only when their schedule
             # counter increases; reset them, or the first step after iteration = 0 would reuse
@@ -555,6 +557,18 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         self.comm.Barrier()
         solver = self._new_ivp_solver(x0, Tp, reuse=True)
         self._integrate(solver, Tp, callback)
+        return self.get_state()
+
+    def step_map(self, x0, dt):
+        """One first-order IMEX step (SBDF1: implicit linear terms, explicit nonlinear terms)
+        of size dt from x0. It is not time accurate for large dt, but has the same fixed
+        points as the flow (the steady states), and
+            step_map(x) - x = (M + dt L)^-1 dt (F(x) - L x),
+        the steady residual preconditioned by the linear (Stokes) operator (Tuckerman's
+        Stokes preconditioning). Used by ECSSolver with steady_dt for equilibria."""
+        self.comm.Barrier()
+        solver = self._new_ivp_solver(x0, dt, reuse=True, scheme=de.SBDF1)
+        solver.step(dt)
         return self.get_state()
 
     def save_time_dependent_solution(self, x0, Tp:float, ax=0, ay=0, az=0):

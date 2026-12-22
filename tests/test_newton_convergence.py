@@ -33,6 +33,7 @@ def make_solver(monkeypatch, max_iter, tol, r0=1.0):
     solver = ECSSolver.__new__(ECSSolver)
     solver.model, solver.max_iter, solver.tol = FakeModel(), max_iter, tol
     solver.odir, solver.save_ecs_history, solver.trust_radius = 'out/', False, 1.0
+    solver.steady_dt = None
     solver.converged_calls = []
     solver._on_converged = lambda xi: solver.converged_calls.append(xi.copy())
     solver._evaluate = lambda xi: (np.full(4, r0/2), None)          # ||residual|| = r0
