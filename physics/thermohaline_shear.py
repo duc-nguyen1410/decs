@@ -60,12 +60,12 @@ class ThermohalineShear(DoubleDiffusion):
              }
         if self.params.get('infinite-Pr', False):
             ns.update({'Ra': self.Ra_param})
-        # Background-shear terms: implicit (left-hand side) with real fields ('sim'). With complex
-        # fields ('ecs') the implicit product with baru(z) treats the highest +kz and -kz modes
+        # Background-shear terms: implicit (left-hand side) with real fields. With complex
+        # fields (the copy solve_evp builds) the implicit product with baru(z) treats the highest +kz and -kz modes
         # differently, so real fields grow an imaginary part that get_state drops (the flow map
         # then depends on where it is restarted): keep the terms explicit there.
         def shear(term):
-            return (f" + {term}", "") if self.mode == 'sim' else ("", f" - ({term})")
+            return (f" + {term}", "") if not self._complex else ("", f" - ({term})")
         (lu, ru), (lte, rte), (lsa, rsa) = (shear(t) for t in ("baru*dx(u) + w*dz(baru)*ex", "baru*dx(te)", "baru*dx(sa)"))
         self.shear_velocity = baru*ex
         vars = [self.p, self.u, self.te, self.sa, 
@@ -98,7 +98,7 @@ class ThermohalineShear(DoubleDiffusion):
 
     def set_cfl(self, solver):
         super().set_cfl(solver)
-        if self.mode != 'sim': # the explicit background shear limits the time step too
+        if self._complex: # the explicit background shear limits the time step too
             self.CFL.add_velocity(self.shear_velocity)
 
     def build_evp_problem(self, coupled=True):

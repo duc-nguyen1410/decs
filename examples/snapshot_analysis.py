@@ -22,7 +22,7 @@ sizes, bounds = (128, 128), (0.8, 1.0)
 snap_dir = params['odir'] + 'snapshots'
 
 # 1. a simulation writing snapshots, as in simulate.py (4 periods, 25 snapshots per period)
-sim = SaltFinger(params=params, sizes=sizes, bounds=bounds, mode='sim')
+sim = SaltFinger(params=params, sizes=sizes, bounds=bounds)
 solver = sim.ivp_problem.build_solver(de.RK222)
 sim.load_state('Lx0.8_RPO2/solution')
 sim.set_cfl(solver)

@@ -48,7 +48,7 @@ MODELS = ('full', 'LPN', 'IFSC', 'MIFSC')
 
 
 class SaltFingerFraser(DoubleDiffusion):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='sim', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         params = dict(params)
         if 'Sc' not in params:
             if 'Pr' not in params:
@@ -66,7 +66,7 @@ class SaltFingerFraser(DoubleDiffusion):
         if model not in names:
             raise ValueError(f"params['model'] = {params['model']!r}; choose one of {MODELS}")
         params['model'] = names[model]
-        super().__init__(params, sizes, bounds, bounded, mode, dealias, comm)
+        super().__init__(params, sizes, bounds, bounded, dealias, comm)
 
     @property
     def model_name(self):

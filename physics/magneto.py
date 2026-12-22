@@ -28,9 +28,9 @@ def critical_rayleigh(Q_val):
     return Ra_c
 
 class MagnetoConvection(FluidModel):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='sim', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         # Call the FluidModel __init__ first
-        super().__init__(params, sizes, bounds, bounded, mode, dealias, comm)
+        super().__init__(params, sizes, bounds, bounded, dealias, comm)
         
         # Add additional fields
         # pressure p (scalar)
@@ -67,12 +67,12 @@ class MagnetoConvection(FluidModel):
             else:
                 self.coords = de.CartesianCoordinates('x', 'y', 'z')
 
-            dtype = np.float64 if self.mode == 'sim' else np.complex128
+            dtype = np.float64 if not self._complex else np.complex128
             self.dist = de.Distributor(self.coords, dtype=dtype, comm=self.comm)
 
         # Horizontal x-basis (Always periodic)
         self.x_basis = None
-        if self.mode=='sim':
+        if not self._complex:
             x_basis = de.RealFourier(self.coords['x'], size=Nx, bounds=(0, Lx), dealias=self.dealias)
         else:
             x_basis = de.ComplexFourier(self.coords['x'], size=Nx, bounds=(0, Lx), dealias=self.dealias)
@@ -80,7 +80,7 @@ class MagnetoConvection(FluidModel):
         # Only if 3D, Always periodic
         if self.dim == 3:
             self.y_basis = None
-            if self.mode=='sim':
+            if not self._complex:
                 y_basis = de.RealFourier(self.coords['y'], size=Ny, bounds=(0, Ly), dealias=self.dealias)
             else:
                 y_basis = de.ComplexFourier(self.coords['y'], size=Ny, bounds=(0, Ly), dealias=self.dealias)
@@ -91,7 +91,7 @@ class MagnetoConvection(FluidModel):
             z_basis = de.ChebyshevT(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)
         else:
             # Use Fourier for fully periodic domains
-            if self.mode=='sim':
+            if not self._complex:
                 z_basis = de.RealFourier(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)
             else:
                 z_basis = de.ComplexFourier(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)
@@ -367,9 +367,9 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
 # Single-mode ansatz
 # ----------------------------------------------------------------------
 class MagnetoConvection_SingleMode(FluidModel):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='sim', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         # Call the FluidModel __init__ first
-        super().__init__(params, sizes, bounds, bounded, mode, dealias, comm)
+        super().__init__(params, sizes, bounds, bounded, dealias, comm)
 
         ## sigle-mode ansatz for the horizontal direction
         ##  ux = U0(z,t) + u(z,t) * exp(i*kx*x + i*ky*y) + c.c.

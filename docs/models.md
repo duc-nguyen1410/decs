@@ -4,7 +4,7 @@ All models are imported from the `physics` package and share the same constructo
 
 ```python
 from physics import SaltFinger
-model = SaltFinger(params, sizes, bounds, bounded=False, mode='sim', dealias=3/2, build=True)
+model = SaltFinger(params, sizes, bounds, bounded=False, dealias=3/2, build=True)
 ```
 
 | Argument | Meaning |
@@ -13,9 +13,10 @@ model = SaltFinger(params, sizes, bounds, bounded=False, mode='sim', dealias=3/2
 | `sizes` | grid `(Nx, Nz)` or `(Nx, Ny, Nz)` |
 | `bounds` | domain size `(Lx, Lz)` or `(Lx, Ly, Lz)` |
 | `bounded` | `False`: Fourier in $z$ (periodic); `True`: Chebyshev in $z$ (walls) |
-| `mode` | `'sim'` (default): real Fourier bases, for simulations and for the ECS solver (faster time steps); `'ecs'`: complex Fourier bases, the former default, used by `solve_evp` (a model with real fields builds a complex copy for it) |
 | `dealias` | dealiasing factor |
 | `build` | `True` (default): build the problems on construction; `False`: skip that, for a model used only to load, regrid or compare states |
+
+Fields are real (real Fourier bases). `solve_evp` needs complex fields and builds a complex copy of the model itself.
 
 Run options shared by all models (in `params`): `init_dt` (time step, default `2e-4`), `ext` (format of saved states: `'.nc'`, the default and preferred, opens directly in ParaView and post-processes quickly; or `'.h5'`), `odir`, `use_CFL` and the CFL settings `cadence`, `safety`, `threshold`, `min_change`, `max_change`, `max_dt`, and `save_snapshots`, `save_flowproperties`, `save_meanprofiles` (time histories written after a TW / PO / RPO converges).
 
@@ -177,8 +178,7 @@ params = {'Ra': 1e4, 'Pr': 7.0, 'tau': 0.01, 'Lambda': 2.0, 'Ri': 4.0,
 model = ShearedDiffusiveConvection(params=params,
                                    sizes=(128, 128),
                                    bounds=(2*np.pi, 1.0),
-                                   bounded=True,
-                                   mode='sim')
+                                   bounded=True)
 ```
 
 # Magnetoconvection

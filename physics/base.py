@@ -42,11 +42,14 @@ class _BuildOnInit(type):
 
 
 class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
+    # Fields are real (float64, RealFourier). solve_evp needs complex fields (complex128,
+    # ComplexFourier) and runs on a copy of the model made from _complex_class().
+    _complex = False
     # False in models periodic in z whose equations depend on z (e.g. a background shear
     # baru(z)): a z shift of a solution is then no solution, and d/dz is not a neutral direction.
     z_shift_symmetry = True
 
-    def __init__(self, params, sizes, bounds, bounded=False, mode='sim', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         """
         The problems are built on construction (build_problems); pass build=False to skip that
         when the model only loads, regrids or compares states.
@@ -54,7 +57,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         :param float sizes: Grid mesh of domain (Nx, Nz) or (Nx, Ny, Nz)
         :param float bounds: Domain size (Lx, Lz) or (Lx, Ly, Lz)
         :param bool bounded: Is this a domain bounded in vertical (z) direction? If yes, model will use Chebyshev grid instead of Fourier mode
-        :param str mode: 'sim' (default): real fields (dtype=float64, de.RealFourier), used for simulations and by the ECS solver; each time step is faster than with complex fields and CFL(u) stays stable in long simulations. 'ecs': complex fields (dtype=np.complex128, de.ComplexFourier), the former default; solve_evp needs them and builds a complex copy itself when the model is real. 
+        Fields are real (dtype=float64, de.RealFourier), for simulations and for the ECS solver. solve_evp needs complex fields and builds a complex copy of the model itself. 
         :param float dealias: Grid will be scaled for enhancing convective term
         :param comm: MPI communicator of the model (default MPI.COMM_WORLD)
         """
@@ -64,7 +67,6 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         self.bounds = bounds
         self.dim = len(sizes)
         self.bounded = bounded
-        self.mode = mode
         self.dealias = dealias
         self.coords = None
         self.dist = None
@@ -442,12 +444,17 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         field.change_scales(1)
         return field.allgather_data('g')
 
+    @classmethod
+    def _complex_class(cls):
+        """This model class with complex fields (for solve_evp)."""
+        return cls if cls._complex else type(cls.__name__, (cls,), {'_complex': True})
+
     def _complex_copy(self):
-        """Copy of this model with complex fields (mode='ecs') on the same communicator, for
-        solve_evp; rebuilt only when the parameters or the domain change."""
+        """Copy of this model with complex fields on the same communicator, for solve_evp;
+        rebuilt only when the parameters or the domain change."""
         key = (repr(sorted(self.params.items())), tuple(self.sizes), tuple(self.bounds))
         if self._evp_complex is None or self._evp_complex[0] != key:
-            copy = type(self)(dict(self.params), self.sizes, self.bounds, self.bounded, 'ecs',
+            copy = self._complex_class()(dict(self.params), self.sizes, self.bounds, self.bounded,
                               self.dealias, comm=self.comm)
             self._evp_complex = (key, copy)
         return self._evp_complex[1]
@@ -457,7 +464,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         rebuilt only when the parameters or the domain change."""
         key = (repr(sorted(self.params.items())), tuple(self.sizes), tuple(self.bounds))
         if self._evp_serial is None or self._evp_serial[0] != key:
-            copy = type(self)(dict(self.params), self.sizes, self.bounds, self.bounded, self.mode,
+            copy = type(self)(dict(self.params), self.sizes, self.bounds, self.bounded,
                               self.dealias, comm=MPI.COMM_SELF)
             self._evp_serial = (key, copy)
         return self._evp_serial[1]

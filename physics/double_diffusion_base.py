@@ -11,9 +11,9 @@ from .base import FluidModel
 
 
 class DoubleDiffusion(FluidModel):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='sim', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         # Call the FluidModel __init__ first
-        super().__init__(params, sizes, bounds, bounded, mode, dealias, comm)
+        super().__init__(params, sizes, bounds, bounded, dealias, comm)
         # Add additional fields
         self.p = None
         self.u = None
@@ -43,12 +43,12 @@ class DoubleDiffusion(FluidModel):
                 self.coords = de.CartesianCoordinates('x', 'z')
             else:
                 self.coords = de.CartesianCoordinates('x', 'y', 'z')
-            dtype = np.float64 if self.mode == 'sim' else np.complex128
+            dtype = np.float64 if not self._complex else np.complex128
             self.dist = de.Distributor(self.coords, dtype=dtype, comm=self.comm)
 
         # Horizontal x-basis (Always periodic)
         self.x_basis = None
-        if self.mode=='sim':
+        if not self._complex:
             self.x_basis = de.RealFourier(self.coords['x'], size=Nx, bounds=(0, Lx), dealias=self.dealias)
         else:
             self.x_basis = de.ComplexFourier(self.coords['x'], size=Nx, bounds=(0, Lx), dealias=self.dealias)
@@ -56,7 +56,7 @@ class DoubleDiffusion(FluidModel):
         # Only if 3D, Always periodic
         if self.dim == 3:
             self.y_basis = None
-            if self.mode=='sim':
+            if not self._complex:
                 self.y_basis = de.RealFourier(self.coords['y'], size=Ny, bounds=(0, Ly), dealias=self.dealias)
             else:
                 self.y_basis = de.ComplexFourier(self.coords['y'], size=Ny, bounds=(0, Ly), dealias=self.dealias)
@@ -67,7 +67,7 @@ class DoubleDiffusion(FluidModel):
             self.z_basis = de.ChebyshevT(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)
         else:
             # Use Fourier for fully periodic domains
-            if self.mode=='sim':
+            if not self._complex:
                 self.z_basis = de.RealFourier(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)
             else:
                 self.z_basis = de.ComplexFourier(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)

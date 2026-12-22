@@ -31,8 +31,7 @@ params = {'Ra': Ra, 'Pr': Pr, 'tau': tau, 'Rrho': Rrho,
           'ext': '.nc'} # set extension of output file: .nc or .h5
 SFC = SaltFinger(params=params, 
                  sizes=sizes, 
-                 bounds=bounds, 
-                 mode='sim')
+                 bounds=bounds)
 solver = SFC.ivp_problem.build_solver(de.RK222)
 
 SFC.set_initial_conditions(mode='random')
