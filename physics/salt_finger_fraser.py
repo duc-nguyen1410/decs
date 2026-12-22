@@ -48,7 +48,7 @@ MODELS = ('full', 'LPN', 'IFSC', 'MIFSC')
 
 
 class SaltFingerFraser(DoubleDiffusion):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, mode='sim', dealias=3/2, comm=None):
         params = dict(params)
         if 'Sc' not in params:
             if 'Pr' not in params:

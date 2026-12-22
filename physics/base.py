@@ -46,7 +46,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
     # baru(z)): a z shift of a solution is then no solution, and d/dz is not a neutral direction.
     z_shift_symmetry = True
 
-    def __init__(self, params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, mode='sim', dealias=3/2, comm=None):
         """
         The problems are built on construction (build_problems); pass build=False to skip that
         when the model only loads, regrids or compares states.
@@ -54,7 +54,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         :param float sizes: Grid mesh of domain (Nx, Nz) or (Nx, Ny, Nz)
         :param float bounds: Domain size (Lx, Lz) or (Lx, Ly, Lz)
         :param bool bounded: Is this a domain bounded in vertical (z) direction? If yes, model will use Chebyshev grid instead of Fourier mode
-        :param str mode: The model will build dist with dtype=np.complex128 and bases with de.ComplexFourier as defaults to impose ECS's symmetry. However, CFL(u) will loss stability during long-term simulation due to ComplexFourier. Therefore, you need to set mode='sim' to use dtype=float64 and RealFourier instead, to get stability of CFL(u) operator for long-time simulation. 
+        :param str mode: 'sim' (default): real fields (dtype=float64, de.RealFourier), used for simulations and by the ECS solver; each time step is faster than with complex fields and CFL(u) stays stable in long simulations. 'ecs': complex fields (dtype=np.complex128, de.ComplexFourier), the former default; solve_evp needs them and builds a complex copy itself when the model is real. 
         :param float dealias: Grid will be scaled for enhancing convective term
         :param comm: MPI communicator of the model (default MPI.COMM_WORLD)
         """
@@ -85,6 +85,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         self._evp_problems = {}      # coupled (True/False) -> EVP built by build_evp_problem
         self.frame_velocity = None   # constant vector field: velocity of the co-moving frame (TW)
         self._evp_serial = None      # (key, single-process copy) for coupled EVPs under MPI
+        self._evp_complex = None     # (key, complex copy) for solve_evp on a model with real fields
 
         # CFL function
         self.use_CFL = (params or {}).get('use_CFL', False)
@@ -350,8 +351,11 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         as get_state()). The model's state fields are overwritten.
         """
         comm = self.dist.comm
-        if self.dist.dtype != np.complex128:
-            raise ValueError("solve_evp needs complex fields: build the model with mode='ecs'.")
+        if self.dist.dtype != np.complex128:      # real fields: the EVP is solved on a complex copy
+            return self._complex_copy().solve_evp(
+                x_eq, N=N, target=target, frame_velocity=frame_velocity, coupled=coupled,
+                dense_limit=dense_limit, ncc_cutoff=ncc_cutoff, max_memory=max_memory,
+                exclude=exclude, exclude_overlap=exclude_overlap)
         if coupled is None:
             coupled = self.varies_horizontally(x_eq)
         n, need = self.evp_unknowns(coupled), self.evp_memory_estimate(coupled)
@@ -437,6 +441,16 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         """Global complex grid data of a field at scale 1 (all ranks)."""
         field.change_scales(1)
         return field.allgather_data('g')
+
+    def _complex_copy(self):
+        """Copy of this model with complex fields (mode='ecs') on the same communicator, for
+        solve_evp; rebuilt only when the parameters or the domain change."""
+        key = (repr(sorted(self.params.items())), tuple(self.sizes), tuple(self.bounds))
+        if self._evp_complex is None or self._evp_complex[0] != key:
+            copy = type(self)(dict(self.params), self.sizes, self.bounds, self.bounded, 'ecs',
+                              self.dealias, comm=self.comm)
+            self._evp_complex = (key, copy)
+        return self._evp_complex[1]
 
     def _serial_copy(self):
         """Single-process copy of this model (same class, parameters and domain) on rank 0,

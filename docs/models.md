@@ -4,7 +4,7 @@ All models are imported from the `physics` package and share the same constructo
 
 ```python
 from physics import SaltFinger
-model = SaltFinger(params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, build=True)
+model = SaltFinger(params, sizes, bounds, bounded=False, mode='sim', dealias=3/2, build=True)
 ```
 
 | Argument | Meaning |
@@ -13,7 +13,7 @@ model = SaltFinger(params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2
 | `sizes` | grid `(Nx, Nz)` or `(Nx, Ny, Nz)` |
 | `bounds` | domain size `(Lx, Lz)` or `(Lx, Ly, Lz)` |
 | `bounded` | `False`: Fourier in $z$ (periodic); `True`: Chebyshev in $z$ (walls) |
-| `mode` | `'ecs'`: complex Fourier bases, needed for symmetries and shifts in the ECS solver; `'sim'`: real Fourier bases, more robust for long simulations with CFL |
+| `mode` | `'sim'` (default): real Fourier bases, for simulations and for the ECS solver (faster time steps); `'ecs'`: complex Fourier bases, the former default, used by `solve_evp` (a model with real fields builds a complex copy for it) |
 | `dealias` | dealiasing factor |
 | `build` | `True` (default): build the problems on construction; `False`: skip that, for a model used only to load, regrid or compare states |
 
