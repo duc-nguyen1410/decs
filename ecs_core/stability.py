@@ -21,14 +21,14 @@ logger = logging.getLogger(__name__)
 
 def neutral_basis(solver, x_base):
     """Orthonormal basis of the neutral directions of x_base: spatial shifts
-    (d/dx, d/dy in 3-D, d/dz if periodic in z) and, for orbits, d/dt."""
+    (d/dx, d/dy in 3-D, d/dz if the model is invariant under z shifts) and, for orbits, d/dt."""
     model = solver.model
     if np.linalg.norm(x_base) < 1e-6:
         return []
     candidates = [model.x_derivative(x_base)]
     if model.dim == 3:
         candidates.append(model.y_derivative(x_base))
-    if not model.bounded:
+    if not model.bounded and model.z_shift_symmetry:
         candidates.append(model.z_derivative(x_base))
     if solver.Tsearch:
         candidates.append(model.t_derivative(x_base, solver.eps_t))

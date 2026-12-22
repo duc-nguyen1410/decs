@@ -42,6 +42,10 @@ class _BuildOnInit(type):
 
 
 class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
+    # False in models periodic in z whose equations depend on z (e.g. a background shear
+    # baru(z)): a z shift of a solution is then no solution, and d/dz is not a neutral direction.
+    z_shift_symmetry = True
+
     def __init__(self, params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, comm=None):
         """
         The problems are built on construction (build_problems); pass build=False to skip that
