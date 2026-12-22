@@ -57,7 +57,7 @@ from .base import FluidModel
 
 
 class MyFamily(FluidModel):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2):
+    def __init__(self, params, sizes, bounds, bounded=False, mode='sim', dealias=3/2):
         super().__init__(params, sizes, bounds, bounded, mode, dealias)
         self.create_domain()
         self.build_fields()

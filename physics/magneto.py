@@ -28,7 +28,7 @@ def critical_rayleigh(Q_val):
     return Ra_c
 
 class MagnetoConvection(FluidModel):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, mode='sim', dealias=3/2, comm=None):
         # Call the FluidModel __init__ first
         super().__init__(params, sizes, bounds, bounded, mode, dealias, comm)
         
@@ -367,7 +367,7 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
 # Single-mode ansatz
 # ----------------------------------------------------------------------
 class MagnetoConvection_SingleMode(FluidModel):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, mode='sim', dealias=3/2, comm=None):
         # Call the FluidModel __init__ first
         super().__init__(params, sizes, bounds, bounded, mode, dealias, comm)
 
