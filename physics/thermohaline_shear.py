@@ -59,6 +59,14 @@ class ThermohalineShear(DoubleDiffusion):
              }
         if self.params.get('infinite-Pr', False):
             ns.update({'Ra': self.Ra_param})
+        # Background-shear terms: implicit (left-hand side) with real fields ('sim'). With complex
+        # fields ('ecs') the implicit product with baru(z) treats the highest +kz and -kz modes
+        # differently, so real fields grow an imaginary part that get_state drops (the flow map
+        # then depends on where it is restarted): keep the terms explicit there.
+        def shear(term):
+            return (f" + {term}", "") if self.mode == 'sim' else ("", f" - ({term})")
+        (lu, ru), (lte, rte), (lsa, rsa) = (shear(t) for t in ("baru*dx(u) + w*dz(baru)*ex", "baru*dx(te)", "baru*dx(sa)"))
+        self.shear_velocity = baru*ex
         vars = [self.p, self.u, self.te, self.sa, 
                 tau_p, tau_u, tau_te, tau_sa]
         self.ivp_problem = de.IVP(vars, namespace=ns)
@@ -72,20 +80,25 @@ class ThermohalineShear(DoubleDiffusion):
         elif self.params.get('infinite-Pr', False):
             self.ivp_problem.add_equation("grad(p) - 1.0/Pe*lap_u - Ra/(Pe**2)*(te-sa)*ez + tau_u = 0")
         else:
-            self.ivp_problem.add_equation("dt(u) + baru*dx(u) + w*dz(baru)*ex + grad(p) - Pr/Pe*lap_u - (4*(np.pi**2)*Ri)/(Lambda-1)*(te-sa)*ez + tau_u = - u@grad(u)")
+            self.ivp_problem.add_equation(f"dt(u){lu} + grad(p) - Pr/Pe*lap_u - (4*(np.pi**2)*Ri)/(Lambda-1)*(te-sa)*ez + tau_u = - u@grad(u){ru}")
         # Temperature
         if self.params.get('zero-temp-feedback', False):
             self.ivp_problem.add_equation("dt(te) - (1.0/Pe)*lap_te - w + tau_te = 0")
         elif self.params.get('fully-zero-temp-feedback', False):
             self.ivp_problem.add_equation("- (1.0/Pe)*lap_te - w + tau_te = 0")
         else: 
-            self.ivp_problem.add_equation("dt(te) + baru*dx(te) - (1.0/Pe)*lap_te - w + tau_te = - u@grad(te)")
+            self.ivp_problem.add_equation(f"dt(te){lte} - (1.0/Pe)*lap_te - w + tau_te = - u@grad(te){rte}")
         # Salinity
-        self.ivp_problem.add_equation("dt(sa) + baru*dx(sa) - (tau/Pe)*lap_sa - Lambda*w + tau_sa = - u@grad(sa)")
+        self.ivp_problem.add_equation(f"dt(sa){lsa} - (tau/Pe)*lap_sa - Lambda*w + tau_sa = - u@grad(sa){rsa}")
         # Constraints
         self.ivp_problem.add_equation("integ(u) = 0") 
         self.ivp_problem.add_equation("integ(te) = 0") 
         self.ivp_problem.add_equation("integ(sa) = 0")
+
+    def set_cfl(self, solver):
+        super().set_cfl(solver)
+        if self.mode != 'sim': # the explicit background shear limits the time step too
+            self.CFL.add_velocity(self.shear_velocity)
 
     def build_evp_problem(self, coupled=True):
         """Linearisation of the IVP about the base state (u_eq, te_eq, sa_eq) on top of the
