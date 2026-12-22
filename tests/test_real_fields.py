@@ -1,4 +1,4 @@
-"""Real fields (mode='sim', the default: float64, RealFourier) in the ECS solver. The symmetry operations
+"""Real fields (float64, RealFourier) in the ECS solver, against the complex-field copy of the model that solve_evp uses. The symmetry operations
 (physics/symmetry.py) act on Fourier coefficients, stored differently for real and complex
 fields; both must give the same state. The flow map and a Newton solve must agree too.
 Run: python -m pytest tests"""
@@ -28,7 +28,7 @@ def smooth_state(model, seed=0):
 
 
 def pair(Model, params, sizes, bounds, **kw):
-    return [Model(params, sizes=sizes, bounds=bounds, mode=mode, **kw) for mode in ('ecs', 'sim')]
+    return [M(params, sizes=sizes, bounds=bounds, **kw) for M in (Model._complex_class(), Model)]
 
 
 SYMMETRIES = [dict(sx=-1), dict(sy=-1), dict(sz=-1), dict(ax=0.3), dict(ay=0.25), dict(az=0.4),

@@ -64,7 +64,7 @@ class RunLog:
                  '---------------------------------']
         lines += [f"{key}: {value}" for key, value in model.params.items()]
         lines += [f"dim: {model.dim}", f"sizes: {model.sizes}", f"bounds: {model.bounds}",
-                  f"bounded: {model.bounded}", f"dealias: {model.dealias}", f"mode: {model.mode}",
+                  f"bounded: {model.bounded}", f"dealias: {model.dealias}",
                   f"CFL: {model.use_CFL}", f"initial dt: {model.init_dt}"]
         if solver.sigma.is_nontrivial():
             # a SymmetryGroup lists all its generators (imposed together by projection)
