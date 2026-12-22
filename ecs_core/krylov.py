@@ -94,10 +94,20 @@ def hookstep(H, beta, k, radius):
     return res.x, res.fun
 
 
-def gmres_hookstep(matvec, b, kmax, radius, kmin=1, min_error=0.0, comm=None):
+def linear_residual(H, beta, k):
+    """Relative GMRES residual min_y || H[:k+1, :k] y + beta e1 || / beta of the linear system
+    (no trust region)."""
+    e1 = np.zeros(k+1)
+    e1[0] = beta
+    y = np.linalg.lstsq(H[:k+1, :k], -e1, rcond=None)[0]
+    return np.linalg.norm(np.matmul(H[:k+1, :k], y) + e1)/beta if beta > 0 else 0.0
+
+
+def gmres_hookstep(matvec, b, kmax, radius, kmin=1, min_error=0.0, comm=None, rel_tol=None):
     """Build a Krylov basis for A dx = -b, solving the trust-region (hookstep)
     problem after every step. Stops after kmax steps, or once k >= kmin and the
-    linear-model error drops below min_error.
+    linear-model error drops below min_error, or (rel_tol given) the relative GMRES
+    residual of the linear system (linear_residual) drops below rel_tol.
 
     matvec(v) is called on every rank with the same v (collective); b is only read on rank 0.
     Returns (Q, H, k, beta, w, res_sq) with Q of shape (n, k+1); with a multi-rank comm,
@@ -117,10 +127,16 @@ def gmres_hookstep(matvec, b, kmax, radius, kmin=1, min_error=0.0, comm=None):
         if root:
             v, h = orthogonalize(Q, k, v)
             Q[:, k], H[:k+1, k-1] = v/h[k], h
-            w, res_sq = hookstep(H, beta, k, radius)
-            # NOTE: res_sq is the *squared* linear-model residual (logged as "residual norm")
-            logger.info(f"GMRES iteration {k}, residual norm: {np.abs(res_sq):.5e}")
-            stop = kmin <= k and np.abs(res_sq) < min_error
+            if rel_tol is not None:
+                rel = linear_residual(H, beta, k)
+                logger.info(f"GMRES iteration {k}, relative residual: {rel:.5e}")
+                stop = kmin <= k and rel < rel_tol
+            # the hookstep is only needed for the min_error test and at the last step
+            if min_error > 0 or stop or k == kmax:
+                w, res_sq = hookstep(H, beta, k, radius)
+                # NOTE: res_sq is the *squared* linear-model residual (logged as "residual norm")
+                logger.info(f"GMRES iteration {k}, residual norm: {np.abs(res_sq):.5e}")
+                stop = stop or (kmin <= k and np.abs(res_sq) < min_error)
         if bcast_value(comm, stop):
             break
     return (Q[:, :k+1] if root else None), H, k, beta, w, res_sq
