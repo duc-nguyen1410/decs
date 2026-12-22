@@ -5,7 +5,7 @@ A **Dedalus**-based solver finding **E**xact **C**oherent **S**tructures in Flui
 DECS couples physical models written with [Dedalus](https://dedalus-project.org/) (`physics/`) to a Newton–Krylov solver (`ecs_core/`) that finds exact coherent structures — equilibria, traveling waves, periodic orbits and relative periodic orbits — computes their linear stability, and continues them in a parameter.
 
 This code was used for the paper:
-- Van Duc Nguyen, Chang Liu (2026) "Exact Coherent Structures of Salt-Finger Convection: Layering and Shear Generation." (In preparation for submission to Physical Review Letters).
+- Van Duc Nguyen, Chang Liu (2026) "Exact Coherent Structures of Salt-Finger Convection: Layering and Shear Generation." (Under review by Journal of Fluid Mechanics).
 
 For example, some solutions identified in salt-finger convection include:
 
