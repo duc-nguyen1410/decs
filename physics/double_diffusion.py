@@ -280,6 +280,7 @@ class DiffusiveConvection(DoubleDiffusion):
 
 class ShearedDiffusiveConvection(DoubleDiffusion):
     ''' Thermohaline-shear instability in paper Radko (2019) '''
+    z_shift_symmetry = False  # background shear A_s sin(2 pi z)
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')
         tau_u = self.dist.VectorField(self.coords, name='tau_u') # velocity

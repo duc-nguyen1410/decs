@@ -12,6 +12,7 @@ from .double_diffusion_base import DoubleDiffusion
 
 class ThermohalineShear(DoubleDiffusion):
     ''' Thermohaline-shear instability. Read paper Radko (2019) JFM '''
+    z_shift_symmetry = False  # background shear sin(2 pi z)
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')
         tau_u = self.dist.VectorField(self.coords, name='tau_u') # velocity
