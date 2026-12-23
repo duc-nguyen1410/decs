@@ -76,6 +76,9 @@ class ECSSolver:
         self.trust_radius_max = p.get('trust_radius_max', self.trust_radius)
         # GMRES: also stop at this relative residual of the linear system (None: min_error only)
         self.gmres_rel_tol = p.get('gmres_rel_tol', None)
+        # automatic time step: solve() sets the model's init_dt from the initial guess for this CFL
+        # number, e.g. 0.3, and keeps it fixed (None: the init_dt given to the model)
+        self.cfl_number = p.get('cfl_number', None)
         # precondition each linear solve with the vectors of the previous Newton steps of the same
         # solve() (krylov.KrylovReuse): number of (vector, image) pairs kept on rank 0, 0 = off
         self.krylov_reuse = p.get('krylov_reuse', 0)
@@ -106,7 +109,7 @@ class ECSSolver:
         self.stability_method = p.get('stability_method', 'arnoldi')  # 'arnoldi', 'coarse' or 'evp'
         # 'coarse' (coarse.py): coarse grid, its time step (None: the model's) and its maximum number
         # of Arnoldi vectors; Neigen, arnoldi_tol and arnoldi_nconv then refer to the fine grid
-        self.coarse_sizes = p.get('coarse_sizes', None)
+        self.coarse_sizes = p.get('coarse_sizes', 1/2)
         self.coarse_dt = p.get('coarse_dt', None)
         self.coarse_krylov = p.get('coarse_krylov', 250)
         self._coarse = None  # (key, coarse model), see coarse.py
@@ -280,6 +283,8 @@ class ECSSolver:
         if np.size(x0) != N:
             raise ValueError(f"Initial guess x0 has size {np.size(x0)}, but expected size is {N}.")
 
+        if self.cfl_number:
+            self.model.init_dt = self.model.cfl_timestep(x0, self.Tp, self.cfl_number)
         log = output.RunLog(self)
         log.write_header(self)
         output.reset_flow_properties(self)  # one CSV per run, like output.log

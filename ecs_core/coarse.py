@@ -138,11 +138,19 @@ def _solve_coarse(basis, b, s, tol=0.1, max_new=40):
     return basis.combine(y) - (b - basis.combine(c))/s
 
 
+def coarse_grid(sizes, coarse, smallest=16):
+    """The coarse grid of `sizes`: `coarse` itself if it is a grid, else that fraction of the points in
+    each direction (even, and not below `smallest`: a direction with few points is kept)."""
+    if np.ndim(coarse) > 0:
+        return tuple(coarse)
+    return tuple(min(n, max(2*round(n*coarse/2), smallest)) for n in sizes)
+
+
 def _coarse_model(solver):
-    """The solver's model on the grid solver.coarse_sizes, rebuilt only when something changes."""
-    model, sizes = solver.model, solver.coarse_sizes
-    if sizes is None or len(sizes) != model.dim or any(c > f for c, f in zip(sizes, model.sizes)):
-        raise ValueError(f"stability_method='coarse' needs coarse_sizes, a grid no finer than {tuple(model.sizes)}; got {sizes}")
+    """The solver's model on its coarse grid, rebuilt only when something changes."""
+    model, sizes = solver.model, coarse_grid(solver.model.sizes, solver.coarse_sizes)
+    if len(sizes) != model.dim or any(c > f for c, f in zip(sizes, model.sizes)):
+        raise ValueError(f"coarse_sizes must be a fraction (e.g. 1/2) or a grid no finer than {tuple(model.sizes)}; got {sizes}")
     params = dict(model.params, init_dt=solver.coarse_dt or model.init_dt)
     key = (type(model), repr(sorted(params.items(), key=lambda kv: kv[0])), tuple(sizes), tuple(model.bounds))
     if solver._coarse is None or solver._coarse[0] != key:
@@ -171,6 +179,10 @@ def stability_coarse(solver, xi):
 
     down = lambda v: move(model, cmodel, v)
     up = lambda v: move(cmodel, model, v)
+    if not solver.coarse_dt and not model.use_CFL and len(model.fields[0].tensorsig) > 0:
+        freq, cfreq = model.cfl_frequency(x0), cmodel.cfl_frequency(down(x0))
+        if cfreq > 0:                          # the CFL number of the fine grid
+            cmodel.init_dt = model.init_dt*freq/cfreq
     fine = _Level(solver, model, x0, Tp, shifts, neutral_basis)
     coarse = _Level(solver, cmodel, down(x0), Tp, shifts, neutral_basis)
 

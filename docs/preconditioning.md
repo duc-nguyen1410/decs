@@ -120,11 +120,11 @@ Only the return map is used, so equilibria, traveling waves and (relative) perio
 
 ```python
 solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True,
-                           'stability_method': 'coarse', 'coarse_sizes': (128, 32), 'coarse_dt': 4e-3,
+                           'stability_method': 'coarse', 'coarse_sizes': 1/2,
                            'Neigen': 40, 'arnoldi_tol': 1e-5, 'arnoldi_nconv': 3})
 ```
 
-**Choosing the coarse grid.** Take the coarsest grid that still resolves the leading modes, typically 1/2 to 1/3 of the points in each direction, and the largest stable `coarse_dt`. A better coarse grid needs fewer fine flow maps but makes the coarse work dearer.
+**Choosing the coarse grid.** `coarse_sizes` is a fraction of the points in each direction (default 1/2; a direction with 16 points or fewer is kept) or a grid such as `(128, 32)`. The best choice is the coarsest grid that still resolves the leading modes: a finer one needs fewer fine flow maps but makes the coarse work dearer. Its time step follows from the CFL number of the fine grid unless `coarse_dt` is given. On the case measured below, 1/2 and 1/3 took the same time (15 fine and 109 coarse flow maps against 22 and 138), but the leading modes of the 1/3 grid were much less accurate.
 
 **Limits**
 
@@ -133,7 +133,7 @@ solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True
 - If the leading modes are well separated, or the fine grid is small, plain Arnoldi is faster.
 - Only the `arnoldi_nconv` leading modes are converged. The other values in the output are rough estimates; see `residual.mtx`.
 
-**Measured** (thermohaline shear, equilibrium at Ri = 10.5, 384×64, coarse grid 128×32, $T_p = 1$, three leading modes to 1e-5, 3 MPI ranks, both runs at the same time on the same machine):
+**Measured** (thermohaline shear, equilibrium at Ri = 10.5, 384×64, coarse grid 128×32 with `coarse_dt` 4e-3, $T_p = 1$, three leading modes to 1e-5, 3 MPI ranks, both runs at the same time on the same machine):
 
 | | Fine flow maps | Time | Leading growth rates |
 |---|---|---|---|

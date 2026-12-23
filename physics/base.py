@@ -89,6 +89,8 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         self._evp_serial = None      # (key, single-process copy) for coupled EVPs under MPI
         self._evp_complex = None     # (key, complex copy) for solve_evp on a model with real fields
 
+        self.shear_velocity = None   # background flow on top of fields[0], set by the models that have one
+
         # CFL function
         self.use_CFL = (params or {}).get('use_CFL', False)
         self.CFL = None
@@ -583,6 +585,31 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         solver = self._new_ivp_solver(x0, Tp, reuse=True)
         self._integrate(solver, Tp, callback)
         return self.get_state()
+
+    def cfl_frequency(self, x):
+        """Largest grid-crossing frequency max(sum_i |u_i|/dx_i) of the velocity of state x, with
+        the background flow (shear_velocity) of the models that have one."""
+        self.set_state(x)
+        u = self.fields[0].copy()
+        if self.shear_velocity is not None:
+            u = (u + self.shear_velocity).evaluate().copy()
+        freq = de.AdvectiveCFL(u, u.tensorsig[0]).evaluate()
+        return self.comm.allreduce(np.max(np.abs(freq['g']), initial=0.0), op=MPI.MAX)
+
+    def cfl_timestep(self, x0, Tp, safety=0.3, samples=20):
+        """Fixed time step for flow maps of length Tp from x0: safety / (largest CFL frequency at
+        `samples` times along the flow), at most CFL_max_dt. Costs about one flow map.
+        Measured limit of safety: 0.4 (2-D) and between 0.3 and 0.4 (3-D) for thermohaline shear."""
+        saved, x, freq = self.init_dt, x0, self.cfl_frequency(x0)
+        limit = lambda: min(safety/freq if freq > 0 else np.inf, self.CFL_max_dt)
+        try:
+            for _ in range(samples):
+                self.init_dt = limit()
+                x = self.flow_map(x, Tp/samples)
+                freq = max(freq, self.cfl_frequency(x))
+        finally:
+            self.init_dt = saved
+        return limit()
 
     def step_map(self, x0, dt):
         """One first-order IMEX step (SBDF1: implicit linear terms, explicit nonlinear terms)

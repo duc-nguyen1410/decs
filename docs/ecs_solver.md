@@ -41,6 +41,7 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 | `gmres_min_error` | `1e-20` | GMRES stopping threshold (squared linear-model residual) |
 | `gmres_rel_tol` | `None` | stop GMRES at this relative residual of the linear system, e.g. `1e-3` (`None`: use `krylov_dim` vectors) |
 | `krylov_reuse` | `0` | reuse the GMRES vectors of the previous Newton steps to precondition the next one: number of pairs kept (0: off), see [here](preconditioning.md#2-reusing-gmres-vectors-krylov_reuse) |
+| `cfl_number` | `None` | automatic time step: `solve()` sets the model's `init_dt` from the initial guess for this CFL number, e.g. `0.3`, see [below](#automatic-time-step) (`None`: the `init_dt` given to the model) |
 | `steady_dt` | `None` | equilibria only: Newton on one implicit time step of this size instead of the flow map, see [here](preconditioning.md#1-one-implicit-step-steady_dt) |
 | `steady_krylov_dim` | `200` | maximum Krylov vectors per Newton step with `steady_dt` |
 | `trust_radius` | `1.0` | initial trust radius of the hookstep |
@@ -56,8 +57,8 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 | `stability_guess` | `None` | Arnoldi: list of state vectors close to the wanted modes, used as the start vector (`None`: random) |
 | `arnoldi_warm_start` | `False` | Arnoldi: each analysis keeps its `arnoldi_nconv` leading modes as `stability_guess` for the next one (continuation) |
 | `Nsave_modes` | `5` | number of unstable modes written to disk, most unstable first (`None`: all); the eigenvalue files list all the modes computed |
-| `coarse_sizes` | `None` | with `'coarse'` (required): the coarse grid, e.g. `(128, 32)` for a `(384, 64)` model |
-| `coarse_dt` | `None` | with `'coarse'`: time step of the coarse grid (`None`: the model's `init_dt`); a coarse grid usually allows a larger one |
+| `coarse_sizes` | `1/2` | with `'coarse'`: the coarse grid, as a fraction of the points in each direction (a direction with 16 points or fewer is kept) or as a grid, e.g. `(128, 32)` for a `(384, 64)` model |
+| `coarse_dt` | `None` | with `'coarse'`: time step of the coarse grid (`None`: the CFL number of the fine grid, so about twice its `init_dt` on a grid of 1/2) |
 | `coarse_krylov` | `250` | with `'coarse'`: maximum number of Arnoldi vectors on the coarse grid |
 | `evp_target` | `0.0` | with `'evp'`: the sparse eigenvalue search returns eigenvalues nearest this value (keep 0, see below) |
 | `projectNeutralDrift` | `False` | Arnoldi: project neutral (shift / time) directions out of the analysis; EVP: drop the modes that are neutral shifts of the base state and return `Neigen` other modes |
@@ -73,6 +74,21 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 - `ax`, `ay`, `az`: initial shifts as fractions of the domain length (used when the matching `R*search` is on).
 
 Returns `(xi, success, residual, norm, properties)`: the final unknowns, whether `tol` was reached, the residual norm, $\lVert x\rVert$, and a dict of searched parameters plus the model's flow properties. Use `solver.unpack_xi(xi)` to get `(x, Tp, ax, ay, az)`.
+
+### Automatic time step
+
+With `cfl_number`, `solve()` chooses the model's `init_dt` before the first Newton step and then keeps it fixed:
+
+$$\Delta t = \frac{C}{f}, \qquad f = \max_{\mathbf{x},\,t}\ \sum_i \frac{|u_i|}{\Delta x_i},$$
+
+where $C$ is `cfl_number` and $f$ is the largest grid-crossing frequency at 20 times along the flow of the initial guess over $T_p$, with the background shear included. This costs about one flow map. The step used is printed in `output.log` (`initial dt`).
+
+- **Why fixed.** Newton needs the same flow map in every evaluation: a step that changes with the state (`use_CFL`) adds small jumps to $G$, which spoil the finite differences.
+- **Why not an automatic $C$.** $C$ belongs to the time scheme (RK222) and varies much less between flows than the step itself. Recommended: 0.3. Measured for thermohaline shear: in 2-D (192×32) 0.4 is stable and 0.5 is not; in 3-D (128×16×48) 0.4 is not stable, and at 0.3 the leading eigenvalues of the flow map are those at 0.25.
+- **Accuracy.** An equilibrium does not depend on the step. A traveling wave or an orbit does: the flow map of three salt-finger solutions changed by 1e-4 to 4e-4 (relative) at $C = 0.5$ and by about four times less at 0.25. Use a smaller $C$ for final values.
+- The step comes from the initial guess. If the solution is much stronger than the guess (e.g. a base state plus a small eigenmode), give `init_dt` yourself.
+
+`model.cfl_timestep(x0, Tp, safety)` gives the same step without a solver.
 
 ### Faster solves
 
@@ -199,7 +215,7 @@ For slow modes whose multipliers cluster near 1, where Arnoldi needs many fine-g
 
 ```python
 solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True,
-                           'stability_method': 'coarse', 'coarse_sizes': (128, 32), 'coarse_dt': 4e-3,
+                           'stability_method': 'coarse', 'coarse_sizes': 1/2,
                            'Neigen': 40, 'arnoldi_tol': 1e-5, 'arnoldi_nconv': 3})
 ```
 
