@@ -9,7 +9,7 @@ pytest.importorskip("dedalus.public")
 from physics import ThermohalineShear
 from ecs_core import ECSSolver
 from ecs_core.stability import _stability_arnoldi, neutral_basis
-from ecs_core.coarse import stability_coarse
+from ecs_core.coarse import coarse_grid, stability_coarse
 
 SHEAR = {'Pe': 10.0, 'Pr': 10.0, 'tau': 0.01, 'Lambda': 2.0, 'Ri': 10.0, 'init_dt': 1e-2, 'ext': '.nc'}
 TYPES = {'EQ': {}, 'TW': dict(Rxsearch=True, ax=0.05),
@@ -55,9 +55,16 @@ def test_same_leading_modes_as_arnoldi(shear, tmp_path, name):
     assert np.linalg.norm(r) < 1e-4*np.linalg.norm(u)
 
 
+def test_default_coarse_grid_halves_all_but_short_directions():
+    assert coarse_grid((384, 64), 1/2) == (192, 32)
+    assert coarse_grid((128, 16, 48), 1/2) == (64, 16, 24)
+    assert coarse_grid((384, 64), 1/3) == (128, 22)
+    assert coarse_grid((384, 64), (128, 32)) == (128, 32)
+
+
 def test_grid_must_be_coarser(shear, tmp_path):
     model, x = shear
-    for sizes in (None, (64, 16), (24,)):
+    for sizes in ((64, 16), (24,)):
         solver, xi = solver_at(model, x, tmp_path, 1.0, {}, coarse_sizes=sizes)
         with pytest.raises(ValueError, match='coarse_sizes'):
             stability_coarse(solver, xi)
