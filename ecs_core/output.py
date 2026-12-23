@@ -6,7 +6,6 @@ All writes happen on MPI rank 0 only.
 import os
 import json
 import logging
-import numpy as np
 from physics.symmetry import SymmetryGroup
 
 logger = logging.getLogger(__name__)

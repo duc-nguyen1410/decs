@@ -55,6 +55,8 @@ ecs_core/                   ECS solver
   multishoot.py             MultiShootECSSolver: multiple shooting for PO / RPO
   krylov.py                 GMRES, hookstep and trust region (pure numpy)
   stability.py              Floquet stability analysis
+  arnoldi.py                Arnoldi iteration, Ritz values, neutral directions
+  coarse.py                 coarse-grid preconditioned stability
   continuation.py           Continuation: natural / pseudo-arclength continuation
   output.py                 logs, CSV and parameter files
 tools/                      tools around the solver (need only a model)

@@ -12,9 +12,6 @@ Base class: double_diffusion_base.py. Validated models live in their own files:
 """
 import dedalus.public as de
 import numpy as np
-from mpi4py import MPI
-import h5py
-import matplotlib.pyplot as plt
 from .double_diffusion_base import DoubleDiffusion 
 
 
@@ -180,17 +177,6 @@ class BoundedSaltFinger(DoubleDiffusion):
         flowproperties.add_task(de.Average(Pr*Ra*(self.te-self.sa/Rrho)*w), name='I') # kinetic energy input by bouyancy
         flowproperties.add_task(de.Average(Pr*Ra*self.te*w), name='I_t') # kinetic energy input by temperature-induced bouyancy
         flowproperties.add_task(de.Average(-Pr*Ra*self.sa*w/Rrho), name='I_s') # kinetic energy input by salinity-induced bouyancy
-
-    def set_meanprofiles(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
-        if self.dim == 2:
-            h_mean = lambda A: de.Average(A,'x')
-        else:
-            h_mean = lambda A: de.Average(A,('x', 'y'))
-        meanprofiles = solver.evaluator.add_file_handler(self.odir+'meanprofiles', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
-        meanprofiles.add_task(h_mean(self.u), name='u') # horizontal averaged x-axis velocity
-        meanprofiles.add_task(h_mean(self.te), name='te') # horizontal averaged temperature
-        meanprofiles.add_task(h_mean(self.sa), name='sa') # horizontal averaged sanility
-
 
 class DiffusiveConvection(DoubleDiffusion):
     def build_problems(self):
@@ -429,17 +415,6 @@ class ShearedDiffusiveConvection(DoubleDiffusion):
         flowproperties.add_task(de.Average(self.te*w), name='I_t') # kinetic energy input by temperature-induced bouyancy
         flowproperties.add_task(de.Average(-Lambda*self.sa*w), name='I_s') # kinetic energy input by salinity-induced bouyancy
 
-    def set_meanprofiles(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
-        if self.dim == 2:
-            h_mean = lambda A: de.Average(A,'x')
-        else:
-            h_mean = lambda A: de.Average(A,('x', 'y'))
-        meanprofiles = solver.evaluator.add_file_handler(self.odir+'meanprofiles', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
-        meanprofiles.add_task(h_mean(self.u), name='u') # horizontal averaged x-axis velocity
-        meanprofiles.add_task(h_mean(self.te), name='te') # horizontal averaged temperature
-        meanprofiles.add_task(h_mean(self.sa), name='sa') # horizontal averaged sanility
-
-
 class WallShearedDiffusiveConvection(DoubleDiffusion):
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')
@@ -615,13 +590,3 @@ class WallShearedDiffusiveConvection(DoubleDiffusion):
         flowproperties.add_task(de.Average((self.te-Lambda*self.sa)*w), name='I') # kinetic energy input by bouyancy
         flowproperties.add_task(de.Average(self.te*w), name='I_t') # kinetic energy input by temperature-induced bouyancy
         flowproperties.add_task(de.Average(-Lambda*self.sa*w), name='I_s') # kinetic energy input by salinity-induced bouyancy
-
-    def set_meanprofiles(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
-        if self.dim == 2:
-            h_mean = lambda A: de.Average(A,'x')
-        else:
-            h_mean = lambda A: de.Average(A,('x', 'y'))
-        meanprofiles = solver.evaluator.add_file_handler(self.odir+'meanprofiles', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
-        meanprofiles.add_task(h_mean(self.u), name='u') # horizontal averaged x-axis velocity
-        meanprofiles.add_task(h_mean(self.te), name='te') # horizontal averaged temperature
-        meanprofiles.add_task(h_mean(self.sa), name='sa') # horizontal averaged sanility
