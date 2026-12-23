@@ -188,9 +188,9 @@ For the periodic orbit [Lx0.8_PO3](../examples/Lx0.8_PO3) (128×128, coarse grid
 
 | Task | Suggestion |
 |---|---|
-| Equilibrium, salt-finger models | `steady_dt` |
-| Equilibrium with strong shear | `krylov_reuse` with `gmres_rel_tol` |
-| Traveling wave, periodic orbit | `krylov_reuse` with `gmres_rel_tol` |
+| Equilibrium or traveling wave, salt-finger models | `steady_dt` |
+| Equilibrium or traveling wave with strong shear | `krylov_reuse` with `gmres_rel_tol` |
+| Periodic orbit | `krylov_reuse` with `gmres_rel_tol` |
 | Stability, large grid and slow modes | `stability_method='coarse'` |
 | Stability, small grid or well-separated modes | `'arnoldi'` with `arnoldi_tol` |
 
