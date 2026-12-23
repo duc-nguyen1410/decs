@@ -647,7 +647,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         points as the flow (the steady states), and
             step_map(x) - x = (M + dt L)^-1 dt (F(x) - L x),
         the steady residual preconditioned by the linear (Stokes) operator (Tuckerman's
-        Stokes preconditioning). Used by ECSSolver with steady_dt for equilibria."""
+        Stokes preconditioning). Used by ECSSolver with steady_dt."""
         self.comm.Barrier()
         solver = self._new_ivp_solver(x0, dt, reuse=True, scheme=de.SBDF1)
         solver.step(dt)

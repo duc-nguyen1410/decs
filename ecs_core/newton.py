@@ -11,8 +11,8 @@ ax, ay, az are appended only when searched (Tsearch, Rxsearch, ...).
 Equations
 ---------
     residual(xi) = x - G(x),   G(x) = sigma S(ax, ay, az) F^Tp(x)
-(equilibria with steady_dt: G(x) = sigma step_dt(x), one first-order time step of size steady_dt,
-which has the same fixed points; see ECSSolver.__init__)
+(equilibria and travelling waves with steady_dt: one first-order time step of size steady_dt, for
+waves in the moving frame, instead of S F^Tp; same solutions, see ECSSolver.__init__)
 (with a SymmetryGroup in solver.sigma: G(x) = P S(ax, ay, az) F^Tp(x), P the projection
 onto the states invariant under all its generators)
 plus one phase condition per searched parameter, orthogonal to the
@@ -83,13 +83,15 @@ class ECSSolver:
         # solve() (krylov.KrylovReuse): number of (vector, image) pairs kept on rank 0, 0 = off
         self.krylov_reuse = p.get('krylov_reuse', 0)
         self._reuse = None
-        # Equilibria only (no searched period / shift): Newton on one first-order time step of
-        # size steady_dt (model.step_map) instead of the flow map over Tp. The step is the steady
+        # Equilibria and travelling waves (no searched period): Newton on one first-order time step
+        # of size steady_dt (model.step_map) instead of the flow map over Tp; for waves in the frame
+        # moving with them (_drift, one more step per searched shift). The step is the steady
         # residual preconditioned by the linear operator (Stokes preconditioning), so one Krylov
         # vector costs one time step; it needs more vectors (steady_krylov_dim) and GMRES stops
         # at the relative residual gmres_rel_tol (1e-3 if None). The solution is accepted on the
-        # usual residual over Tp. If GMRES does not reach its tolerance within steady_krylov_dim,
-        # or the residual over Tp stops decreasing, the solve continues with the flow map.
+        # usual residual over Tp (waves: or if the rest of it is the time error of the flow map, see
+        # _flow_check). If GMRES does not reach its tolerance within steady_krylov_dim, or the
+        # residual over Tp stops decreasing, the solve continues with the flow map.
         self.steady_dt = p.get('steady_dt', None)
         self.steady_krylov_dim = p.get('steady_krylov_dim', 200)
         self._steady = False  # True while solve() uses the one-step map
@@ -157,16 +159,31 @@ class ECSSolver:
     # ------------------------------------------------------------------
     def return_map(self, x0, Tp: float, ax: float = 0, ay: float = 0, az: float = 0):
         """sigma S(ax, ay, az) F^Tp(x0) (P S(ax, ay, az) F^Tp(x0) for a SymmetryGroup).
-        During a steady_dt solve: sigma step_dt(x0)."""
-        x = self.model.step_map(x0, self.steady_dt) if self._steady else self.model.flow_map(x0, Tp)
-        # relative symmetry (shift) for travelling waves / relative periodic orbits
-        relative_sigma = Symmetry(ax=ax, ay=ay, az=az)
-        if relative_sigma.is_nontrivial():
-            x = self.model.apply_symmetry(x, relative_sigma)
+        During a steady_dt solve: sigma [step_dt(x0) + ax*drift_x + ay*drift_y + az*drift_z]."""
+        if self._steady:
+            x = self.model.step_map(x0, self.steady_dt)
+            for name, a in (('ax', ax), ('ay', ay), ('az', az)):
+                if a:
+                    x = x + a*self._drift(name, x0)
+        else:
+            x = self.model.flow_map(x0, Tp)
+            # relative symmetry (shift) for travelling waves / relative periodic orbits
+            relative_sigma = Symmetry(ax=ax, ay=ay, az=az)
+            if relative_sigma.is_nontrivial():
+                x = self.model.apply_symmetry(x, relative_sigma)
         # imposed symmetry constraint (one symmetry, or the projection for a SymmetryGroup)
         if self.sigma.is_nontrivial():
             x = self.sigma.impose(self.model, x)
         return x
+
+    def _drift(self, name, x):
+        """Steady solve of a travelling wave: derivative of the one-step map with respect to the
+        shift `name`. The wave is steady in the frame moving with it, 0 = F(x) + a/Tp*L*dx/dz
+        (shift a over Tp), so the step gets the term a*dt/Tp P^-1 M (L dx/dz), with P = M + dt*(linear
+        terms). P^-1 M g is one step from the state eps*g: its nonlinear terms are of order eps^2."""
+        g = self._derivative(name, x)
+        eps = 1e-12*np.sqrt(g.size)/(np.linalg.norm(g) or 1.0)
+        return self.model.step_map(eps*g, self.steady_dt)*self.steady_dt/(eps*self.Tp)
 
     def _fd_step(self, x):
         """Size ||eps v|| of the finite-difference perturbation of x: eps_x, or relative to ||x||."""
@@ -208,11 +225,11 @@ class ECSSolver:
         """Return matvec(v): the Newton Jacobian at xi acting on v = [dx, dTp, dax, ...]:
             rows 0..N-1 : DG dx - dx + sum_p dG/dp * dp
             row  N+i    : <d_p x, dx>   (phase condition of the i-th searched parameter)
-        The parameter derivatives are computed once here and reused for every Krylov vector."""
+        with dG/dp = d_p G(x) for the flow map, _drift for a steady solve. The parameter derivatives are computed once here and reused for every Krylov vector."""
         N = self.model.size()
         x0, Tp, ax, ay, az = self.unpack_xi(xi)
-        tangents = [(self._derivative(name, phi_base), np.conj(self._derivative(name, x0)))
-                    for name in self._searched()]
+        tangents = [(self._drift(name, x0) if self._steady else self._derivative(name, phi_base),
+                     np.conj(self._derivative(name, x0))) for name in self._searched()]
 
         def matvec(v):
             dx = v[:N]
@@ -275,13 +292,15 @@ class ECSSolver:
         self.az = az if Rzsearch else 0.0
         self._reuse = krylov.KrylovReuse(self.krylov_reuse) if self.krylov_reuse else None
         self._steady = self.steady_dt is not None
-        if self._steady and self._searched():
-            raise ValueError("steady_dt is for equilibria only: it cannot be used with a searched "
-                             f"period or shift ({', '.join(self._searched())}).")
+        if self._steady and self.Tsearch:
+            raise ValueError("steady_dt is for equilibria and travelling waves: it cannot be used "
+                             "with a searched period.")
         flow_norm_last = np.inf  # steady solve: residual over Tp at the previous check
         N = self.model.size()
         if np.size(x0) != N:
             raise ValueError(f"Initial guess x0 has size {np.size(x0)}, but expected size is {N}.")
+        if self._steady and self._searched() and np.any(self.model.step_map(np.zeros(N), self.steady_dt)):
+            raise ValueError("steady_dt: travelling waves need a model without constant forcing.")
 
         if self.cfl_number:
             self.model.init_dt = self.model.cfl_timestep(x0, self.Tp, self.cfl_number)
@@ -364,12 +383,24 @@ class ECSSolver:
         return xi, success, norm_b, np.linalg.norm(x), properties
 
     def _flow_check(self, xi, steady_norm, log):
-        """Steady solve: (norm, residual, G) of the usual residual over Tp at xi."""
+        """Steady solve: (norm, residual, G) of the usual residual over Tp at xi.
+        The flow map moves a wave with a time error of order init_dt^2, which the one-step solution
+        does not have. If the residual over Tp of a converged wave is this error (it falls to less
+        than half with half the time step), norm is the one-step residual."""
         self._steady = False
         residual, phi = self._evaluate(xi)
-        self._steady = True
         norm = np.linalg.norm(residual)
         message = f"Steady solve: one-step residual {steady_norm:.5e}, residual over Tp {norm:.5e}"
+        if self._searched() and steady_norm < self.tol <= norm:
+            dt = self.model.init_dt
+            self.model.init_dt = dt/2
+            half = np.linalg.norm(self._evaluate(xi)[0])
+            self.model.init_dt = dt
+            message += f", {half:.5e} with half the time step"
+            if half < 0.5*norm:
+                norm = steady_norm
+                message += ": time error of the flow map, wave accepted"
+        self._steady = True
         logger.info(message)
         log.write(message)
         return norm, residual, phi
