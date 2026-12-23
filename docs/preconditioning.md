@@ -6,7 +6,7 @@ Three options reduce the number, or the cost, of these flow maps. All are off by
 
 | Option | Speeds up | Works for | Section |
 |---|---|---|---|
-| `steady_dt` | Newton | equilibria; good for salt fingers, not for thermohaline shear | [1](#1-one-implicit-step-steady_dt) |
+| `steady_dt` | Newton | equilibria and traveling waves; good for salt fingers, not for thermohaline shear | [1](#1-one-implicit-step-steady_dt) |
 | `krylov_reuse` | Newton | every solution type and model | [2](#2-reusing-gmres-vectors-krylov_reuse) |
 | `stability_method='coarse'` | stability | every solution type and model | [3](#3-coarse-grid-stability-stability_methodcoarse) |
 
@@ -34,13 +34,55 @@ The bracket is the steady residual, so $x^{+} = x$ exactly when $x$ is an equili
 solver = ECSSolver(model, {'steady_dt': 1.0, 'steady_krylov_dim': 200, 'gmres_rel_tol': 1e-3})
 ```
 
-**Where it works.** It is efficient when the stiff part of the problem is inside $L$ (diffusion, pressure, buoyancy). It fails when strong advection, which is explicit, dominates: thermohaline shear has a background shear and nearly undiffused salinity, and GMRES then stalls. It cannot be used with a searched period or shift, because orbits and waves are not fixed points of an arbitrary step.
+**Where it works.** It is efficient when the stiff part of the problem is inside $L$ (diffusion, pressure, buoyancy). It fails when the solution's own flow carries a field much faster than the field diffuses, because $u\cdot\nabla$ is explicit: this is the case for salinity in thermohaline shear, and GMRES then stalls (see below). It cannot be used with a searched period, because orbits are not fixed points of one large step.
 
 | Case | One step | Flow map |
 |---|---|---|
 | Salt finger, 128×128 | converged to 1e-10 in 62 s | residual 6e-5 after 1634 s (stopped) |
 | Fraser's salt-finger model, 128×128 | converged to 1e-10 in 75 s | not measured |
 | Thermohaline shear, 384×64 | not converged after 18 Newton steps | converges |
+
+**Traveling waves.** A wave is not a fixed point of one large step, and shifting the result does not repair this, because the step is not accurate in time: after one step from a converged wave and the best possible shift, the mismatch is 0.7 % for $\Delta t = 0.01$ and 42 % for $\Delta t = 0.1$ (salt finger, 64×64). In the frame moving with the wave, however, the wave is steady:
+
+$$0 = -L x + N(x) + M\,\frac{a L_z}{T_p}\,\partial_z x,$$
+
+with $a$ the shift over $T_p$ in units of the box length $L_z$, i.e. the same unknown `az` as with the flow map (likewise `ax`, `ay`). One step then gets the additional term
+
+$$\frac{a\,\Delta t}{T_p}\,(M + \Delta t\,L)^{-1} M\,(L_z\,\partial_z x).$$
+
+The equations of the model do not change. The solver obtains $(M + \Delta t\,L)^{-1} M\,g$ by one step from the very small state $\varepsilon g$ (amplitude 1e-12), divided by $\varepsilon$: the nonlinear terms are of order $\varepsilon^2$ and drop out. A GMRES vector therefore costs two steps instead of one. Imposed symmetries act on the result as before.
+
+- **Use:** set `steady_dt` and call `solve` with `Rxsearch`, `Rysearch` or `Rzsearch` as usual. A poor guess of the shift is enough (0 worked in the test below), because the residual is linear in it.
+- **Acceptance:** the flow map moves a wave with a time error of order `init_dt`², which the one-step solution does not have, so the residual over $T_p$ of a converged wave stops at this error, well above `tol`. The solver repeats the flow map with half the time step. If the residual falls to less than half (second order: a quarter), the wave is accepted, and the residual reported is that of the one-step equation. Otherwise the solve continues as for equilibria.
+- **Limit:** models with a constant forcing term are refused.
+
+| Salt-finger wave (`examples/Lx0.6_TM1`, one process) | Flow map | One step, $\Delta t = 1$ |
+|---|---|---|
+| 64×64, same parameters | 30 vectors, 31 s | 177 vectors, 13 s |
+| 64×64, continuation step $R_\rho$ 40 → 42 | 75 vectors, 64 s | 252 vectors, 14 s |
+| 128×128, continuation step $R_\rho$ 40 → 42 | 96 vectors, 431 s | 325 vectors, 50 s |
+
+The times include the acceptance check. $\Delta t$ = 0.1, 1 and 10 give the same wave to all digits shown (speed and norm). The shift of the flow map, −0.24470, differs from that of the one-step method, −0.24461, by the time error of the flow map at `init_dt` 2.3e-3.
+
+**Why it fails for thermohaline shear.** The background shear is not the cause. It depends on $z$ only, so it does not couple the horizontal wavenumbers; it is part of $L$ and is inverted together with the diffusion. The flow $u(x,z)$ of the solution itself couples all wavenumbers and stays in $N$. For one wave of wavenumber $k$, carried at speed $u$ and diffused with $\kappa$, a large step gives the eigenvalue
+
+$$-1 - i\,\frac{u}{\kappa k},$$
+
+while a perfect preconditioner would give $-1$. The second term is the ratio of advection to diffusion; when it is large, the eigenvalues spread out and GMRES needs many vectors. (This is a picture for a uniform flow, not a proof for the full operator.)
+
+The table shows the linear system of one implicit step ($\Delta t = 1$, at most 200 vectors) at one 2-D equilibrium of each model, on small grids (salt finger 64×64, thermohaline shear 128×32). The ratio is that of the rms advection to the rms diffusion of salinity, for a smooth perturbation and the total flow. Only the salt diffusivity is changed between cases of one model, the state is kept.
+
+| Linear system | Advection / diffusion of salinity | Vectors to relative residual 1e-2 |
+|---|---|---|
+| Thermohaline shear, background shear only (no flow of the solution) | – | 9 |
+| Thermohaline shear, $\tau = 1$ | 1.2 | 8 |
+| Thermohaline shear, $\tau = 0.1$ | 1.9 | 40 |
+| Salt finger, $\tau = 0.01$ | 3 | 44 |
+| Thermohaline shear, $\tau = 0.01$ | 6.9 | not reached (0.10 after 200) |
+| Thermohaline shear, $\tau = 0.01$, background shear switched off | – | not reached (0.022 after 200) |
+| Salt finger, $\tau = 0.001$ | 12 | not reached (0.012 after 200) |
+
+The ratio decides, not the model: salt fingers with a small enough $\tau$ stall as well. The flow map does not have this limit, because it follows the advection with small steps instead of inverting it. The test has not been repeated on production grids or in 3-D.
 
 ## 2. Reusing GMRES vectors (`krylov_reuse`)
 

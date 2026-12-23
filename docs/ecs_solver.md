@@ -42,7 +42,7 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 | `gmres_rel_tol` | `None` | stop GMRES at this relative residual of the linear system, e.g. `1e-3` (`None`: use `krylov_dim` vectors) |
 | `krylov_reuse` | `0` | reuse the GMRES vectors of the previous Newton steps to precondition the next one: number of pairs kept (0: off), see [here](preconditioning.md#2-reusing-gmres-vectors-krylov_reuse) |
 | `cfl_number` | `None` | automatic time step: `solve()` sets the model's `init_dt` from the initial guess for this CFL number, e.g. `0.3`, see [below](#automatic-time-step) (`None`: the `init_dt` given to the model) |
-| `steady_dt` | `None` | equilibria only: Newton on one implicit time step of this size instead of the flow map, see [here](preconditioning.md#1-one-implicit-step-steady_dt) |
+| `steady_dt` | `None` | equilibria and traveling waves: Newton on one implicit time step of this size instead of the flow map, see [here](preconditioning.md#1-one-implicit-step-steady_dt) |
 | `steady_krylov_dim` | `200` | maximum Krylov vectors per Newton step with `steady_dt` |
 | `trust_radius` | `1.0` | initial trust radius of the hookstep |
 | `trust_radius_max` | `trust_radius` | largest radius the trust region may grow back to |
@@ -92,7 +92,7 @@ where $C$ is `cfl_number` and $f$ is the largest grid-crossing frequency at 20 t
 
 ### Faster solves
 
-[Faster Newton and stability solves](preconditioning.md) explains the three options that reduce the number or the cost of the flow maps: one implicit step for equilibria (`steady_dt`), reuse of GMRES vectors between Newton steps (`krylov_reuse`), and coarse-grid stability (`stability_method='coarse'`).
+[Faster Newton and stability solves](preconditioning.md) explains the three options that reduce the number or the cost of the flow maps: one implicit step for equilibria and traveling waves (`steady_dt`), reuse of GMRES vectors between Newton steps (`krylov_reuse`), and coarse-grid stability (`stability_method='coarse'`).
 
 ## Multiple shooting
 

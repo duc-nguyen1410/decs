@@ -1,7 +1,7 @@
-"""Equilibria with steady_dt (ecs_core/newton.py, FluidModel.step_map): Newton on one first-order
-time step instead of the flow map over Tp (Stokes preconditioning), accepted on the usual residual
-over Tp, with fallback to the flow map. 32^2 SaltFinger, guess = the 128^2 example equilibrium
-(examples/Lx0.6_WF) put on the coarse grid.
+"""Equilibria and travelling waves with steady_dt (ecs_core/newton.py, FluidModel.step_map): Newton
+on one first-order time step instead of the flow map over Tp (Stokes preconditioning), accepted on
+the usual residual over Tp, with fallback to the flow map. 32^2 SaltFinger, guess = the 128^2
+examples Lx0.6_WF (equilibrium) and Lx0.6_TM1 (wave travelling in z) put on the coarse grid.
 Run: python -m pytest tests"""
 import tempfile
 from pathlib import Path
@@ -81,9 +81,9 @@ def test_flow_map_unchanged_after_step_map(model, guess):
     assert np.max(np.abs(model.flow_map(guess, 0.004) - y)) < 1e-12
 
 
-def test_steady_dt_is_for_equilibria_only(model, guess):
+def test_steady_dt_needs_a_fixed_period(model, guess):
     solver = make_solver(model, steady_dt=0.1)
-    with pytest.raises(ValueError, match='equilibria only'):
+    with pytest.raises(ValueError, match='searched period'):
         solver.solve(x0=guess.copy(), Tp=TP, Tsearch=True)
 
 
@@ -98,3 +98,51 @@ def test_fallback_to_flow_map_when_gmres_stalls(model, guess):
     assert not solver._steady
     assert res == pytest.approx(np.linalg.norm(solver.residual(xi)), rel=1e-6)   # the residual over Tp
     assert res < 0.1*r0
+
+
+# ---------------------------------------------------------------- travelling wave
+WAVE = {'Ra': 100000.0, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-3, 'ext': '.nc'}
+TP_WAVE, AZ = 0.2, -0.2447                                       # examples/Lx0.6_TM1
+
+
+def wave_solver(steady_dt, x0, az, **params):
+    from ecs_core import ECSSolver
+    from physics import SaltFinger
+    model = SaltFinger(WAVE, sizes=(32, 32), bounds=(0.6, 1.0))
+    solver = ECSSolver(model, {'max_iter': 12, 'tol': 1e-8, 'trust_radius': 20.0, 'steady_dt': steady_dt,
+                               'odir': tempfile.mkdtemp() + '/', **params})
+    solver.sigma.load_from_file(str(ROOT/'examples'/'Lx0.6_TM1'/'symmetry_pix.sym'))
+    model.save_time_dependent_solution = lambda *args, **kwargs: None    # slow, not tested here
+    return solver, solver.solve(x0=solver.sigma.impose(model, x0), Tp=TP_WAVE, Rzsearch=True, az=az)
+
+
+@pytest.fixture(scope='module')
+def wave():
+    pytest.importorskip("dedalus.public")
+    from physics import SaltFinger
+    from tools.change_grid import change_grid
+    fine = SaltFinger(WAVE, sizes=(128, 128), bounds=(0.6, 1.0))
+    fine.load_state(str(ROOT/'examples'/'Lx0.6_TM1'/'solution'))
+    x0 = change_grid(fine, SaltFinger(WAVE, sizes=(32, 32), bounds=(0.6, 1.0)))
+    return x0, *wave_solver(1.0, x0, AZ)
+
+
+def test_wave_is_accepted_when_the_flow_map_differs_by_its_time_error(wave):
+    x0, solver, (xi, success, res, norm, _) = wave
+    assert success and res < 1e-8
+    log = open(solver.odir + 'output.log').read()
+    assert 'wave accepted' in log and 'continuing with the flow map' not in log
+    r = []
+    for dt in (2e-3, 1e-3, 5e-4):                                # second order in the time step
+        solver.model.init_dt = dt
+        r.append(np.linalg.norm(solver.residual(xi)))
+    solver.model.init_dt = 2e-3
+    assert r[0]/r[1] == pytest.approx(4, rel=0.2) and r[1]/r[2] == pytest.approx(4, rel=0.2)
+
+
+def test_wave_does_not_depend_on_the_step_or_the_speed_guess(wave):
+    x0, solver, (xi, *_) = wave
+    other, (xi2, success, *_) = wave_solver(0.1, x0, 0.0)
+    assert success
+    assert xi2[-1] == pytest.approx(xi[-1], abs=1e-7)
+    assert np.linalg.norm(xi2[:-1]) == pytest.approx(np.linalg.norm(xi[:-1]), rel=1e-7)
