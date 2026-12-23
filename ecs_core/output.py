@@ -80,6 +80,7 @@ class RunLog:
                   f"Neigen: {solver.Neigen}", f"Nsave_modes: {solver.Nsave_modes}",
                   f"arnoldi_tol: {solver.arnoldi_tol}", f"arnoldi_nconv: {solver.arnoldi_nconv}",
                   f"arnoldi_warm_start: {solver.arnoldi_warm_start}",
+                  f"coarse_sizes: {solver.coarse_sizes}", f"coarse_dt: {solver.coarse_dt}",
                   f"save_ecs_history: {solver.save_ecs_history}",
                   f"save_snapshots: {model.save_snapshots}",
                   f"save_flowproperties: {model.save_flowproperties}",

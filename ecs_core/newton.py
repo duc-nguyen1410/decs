@@ -23,6 +23,7 @@ Module layout
     newton.py     ECSSolver: unknowns, maps G / DG, Jacobian, Newton loop
     krylov.py     GMRES with hookstep and trust region (pure numpy)
     stability.py  Floquet stability analysis
+    coarse.py     stability with a coarse-grid preconditioner
     output.py     run log, CSV and parameter files
 """
 import logging
@@ -94,7 +95,13 @@ class ECSSolver:
         self.stability_guess = p.get('stability_guess', None)
         self.arnoldi_warm_start = p.get('arnoldi_warm_start', False)
         self.Nsave_modes = p.get('Nsave_modes', 5)  # save only the N most unstable modes (None: all)
-        self.stability_method = p.get('stability_method', 'arnoldi')  # 'arnoldi' or 'evp'
+        self.stability_method = p.get('stability_method', 'arnoldi')  # 'arnoldi', 'coarse' or 'evp'
+        # 'coarse' (coarse.py): coarse grid, its time step (None: the model's) and its maximum number
+        # of Arnoldi vectors; Neigen, arnoldi_tol and arnoldi_nconv then refer to the fine grid
+        self.coarse_sizes = p.get('coarse_sizes', None)
+        self.coarse_dt = p.get('coarse_dt', None)
+        self.coarse_krylov = p.get('coarse_krylov', 250)
+        self._coarse = None  # (key, coarse model), see coarse.py
         self.evp_target = p.get('evp_target', 0.0)  # sparse EVP: eigenvalues nearest this
 
     @property
