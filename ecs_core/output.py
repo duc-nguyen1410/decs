@@ -73,7 +73,7 @@ class RunLog:
         lines += [f"ecs_odir: {solver.odir}", f"tol: {solver.tol}", f"max_iter: {solver.max_iter}",
                   f"initial Tp: {solver.Tp}", f"trust radius: {solver.trust_radius}",
                   f"krylov_dim: {solver.krylov_dim}", f"krylov_dim_min: {solver.krylov_dim_min}",
-                  f"gmres_rel_tol: {solver.gmres_rel_tol}", f"steady_dt: {solver.steady_dt}",
+                  f"gmres_rel_tol: {solver.gmres_rel_tol}", f"krylov_reuse: {solver.krylov_reuse}", f"steady_dt: {solver.steady_dt}",
                   f"steady_krylov_dim: {solver.steady_krylov_dim}",
                   f"projectNeutralDrift: {solver.projectNeutralDrift}",
                   f"computeStability: {solver.computeStability}", f"stability_method: {solver.stability_method}",

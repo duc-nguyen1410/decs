@@ -106,6 +106,7 @@ Run in parallel with MPI, e.g. `mpiexec -n 4 python3 find_eq.py`.
 | Approach to / escape from an equilibrium (distance vs exp(λt)) | `reference_distances(...)`, `exponential_rate(T, D, window)`, see [docs](docs/ecs_solver.md#approach-to-and-escape-from-an-equilibrium) | [approach_escape.py](examples/approach_escape.py), [approach_escape_snapshots.py](examples/approach_escape_snapshots.py) |
 | Symmetries of a solution, compare with known ones | `find_symmetries(model, x)`, `nearest_solution(model, x, catalogue)`, see [docs](docs/ecs_solver.md#finding-the-symmetry-of-a-solution) | [find_symmetry.py](examples/find_symmetry.py) |
 | Helical (screw-symmetric) states in 3-D | `solver.sigma = screw_symmetry(h)` (= `Symmetry(rz=1, az=0.25*h)`), `helical_guess(...)`, `helical_diagnostics(...)`, see [docs](docs/ecs_solver.md#rotations-about-z-and-helical-screw-states) | [find_helical.py](examples/find_helical.py) |
+| Faster Newton and stability solves | options `steady_dt`, `krylov_reuse`, `stability_method='coarse'`, see [docs](docs/preconditioning.md) | |
 | Change grid / domain size | `change_grid(model_old, model_new)` | [change_grid.py](examples/change_grid.py) |
 | Direct simulation | Dedalus IVP solver of a model | [simulate.py](examples/simulate.py) |
 
