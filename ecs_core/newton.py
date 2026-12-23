@@ -37,6 +37,10 @@ logging.getLogger('solvers').setLevel(logging.WARNING)
 logging.getLogger('subsystems').setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
+# Finite-difference step of DG relative to ||x||: smaller steps are dominated by round-off, larger
+# ones by curvature. Smallest measured error for an equilibrium, a traveling wave and an orbit.
+EPS_REL = 1e-7
+
 
 class ECSSolver:
     def __init__(self, model, params=None):
@@ -61,7 +65,7 @@ class ECSSolver:
         # Newton
         self.tol = p.get('tol', 1e-6)
         self.max_iter = p.get('max_iter', 20)
-        self.eps_x = p.get('eps_x', 1e-7)  # finite-difference step for DG
+        self.eps_x = p.get('eps_x', None)  # finite-difference step ||eps v|| for DG; None: EPS_REL*||x||
         self.eps_t = p.get('eps_t', 1e-6)  # time step for d/dt
         # GMRES + trust region
         self.krylov_dim = p.get('krylov_dim', 50)
@@ -157,13 +161,17 @@ class ECSSolver:
             x = self.sigma.impose(self.model, x)
         return x
 
+    def _fd_step(self, x):
+        """Size ||eps v|| of the finite-difference perturbation of x: eps_x, or relative to ||x||."""
+        return self.eps_x or EPS_REL*max(np.linalg.norm(x), 1.0)
+
     def return_map_derivative(self, x_base, x_perturb, phi_base, Tp: float, ax: float = 0, ay: float = 0, az: float = 0):
         """Finite-difference Jacobian-vector product (G(x_base + eps v) - G(x_base)) / eps,
         with phi_base = G(x_base)."""
         norm_v = np.linalg.norm(x_perturb)
         if norm_v == 0:
             return np.zeros_like(x_perturb)
-        epsilon = self.eps_x/norm_v
+        epsilon = self._fd_step(x_base)/norm_v
         return (self.return_map(x_base + epsilon*x_perturb, Tp, ax, ay, az) - phi_base)/epsilon
 
     def _evaluate(self, xi):
