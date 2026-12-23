@@ -15,6 +15,7 @@ import scipy.linalg
 from physics.symmetry import Symmetry
 from physics.base import EVPTooLargeError
 from .krylov import is_root, bcast_value, bcast_array
+from .coarse import stability_coarse
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +137,7 @@ def modes_to_save(growthrate, nsave=None):
 def stability(solver, xi, residual_tol=1e-6):
     """Linear stability of the converged solution xi, by solver.stability_method:
         'arnoldi' : Arnoldi iteration on the linearised flow map (any solution type);
+        'coarse'  : the same operator, with corrections from a coarser grid (any solution type; coarse.py);
         'evp'     : the model's eigenvalue problem (equilibria and traveling waves only).
     Saves stability/{eigenvalues,growthrate}.mtx (Floquet multipliers exp(lambda Tp) and
     growth rates lambda, most unstable first), residual.mtx (Arnoldi Ritz residuals) and the
@@ -159,10 +161,12 @@ def stability(solver, xi, residual_tol=1e-6):
     try:
         if method == 'arnoldi':
             growthrate, eigenvalues, eigenvectors, res = _stability_arnoldi(solver, xi)
+        elif method == 'coarse':
+            growthrate, eigenvalues, eigenvectors, res = stability_coarse(solver, xi)
         elif method == 'evp':
             growthrate, eigenvalues, eigenvectors, res = _stability_evp(solver, xi)
         else:
-            raise ValueError(f"Unknown stability_method '{method}': use 'arnoldi' or 'evp'.")
+            raise ValueError(f"Unknown stability_method '{method}': use 'arnoldi', 'coarse' or 'evp'.")
 
         if comm.rank == 0:
             scipy.io.mmwrite(os.path.join(out_dir, 'eigenvalues.mtx'), eigenvalues.reshape(1, -1))
@@ -174,7 +178,7 @@ def stability(solver, xi, residual_tol=1e-6):
         if unstable.size > 0:
             keep = modes_to_save(growthrate, solver.Nsave_modes)
             logger.info(f"There are {unstable.size} unstable modes; saving {keep.size}.")
-            if callable(eigenvectors):      # Arnoldi: Ritz vectors formed on rank 0 on demand
+            if callable(eigenvectors):      # Arnoldi, coarse: Ritz vectors formed on rank 0 on demand
                 modes = eigenvectors(keep)
             else:
                 modes = comm.bcast(eigenvectors[:, keep] if comm.rank == 0 else None, root=0)

@@ -1,0 +1,63 @@
+"""stability_method='coarse' (ecs_core/coarse.py): the coarse-grid preconditioned iteration finds the
+leading eigenvalues of the same fine-grid operator as Arnoldi, for the return map of every solution
+type: equilibrium, traveling wave (shift) and relative periodic orbit (shift and d/dt removed).
+Run: python -m pytest tests"""
+import numpy as np
+import pytest
+
+pytest.importorskip("dedalus.public")
+from physics import ThermohalineShear
+from ecs_core import ECSSolver
+from ecs_core.stability import _stability_arnoldi, neutral_basis
+from ecs_core.coarse import stability_coarse
+
+SHEAR = {'Pe': 10.0, 'Pr': 10.0, 'tau': 0.01, 'Lambda': 2.0, 'Ri': 10.0, 'init_dt': 1e-2, 'ext': '.nc'}
+TYPES = {'EQ': {}, 'TW': dict(Rxsearch=True, ax=0.05),
+         'RPO': dict(Tsearch=True, Rxsearch=True, ax=0.05)}
+
+
+@pytest.fixture(scope='module')
+def shear():
+    """32x16 model and a smooth state of finite amplitude (stability only needs the base x)."""
+    model = ThermohalineShear(SHEAR, sizes=(32, 16), bounds=(2*np.pi, 1.0))
+    x = 0.5*np.random.default_rng(0).standard_normal(model.size())
+    x = model.flow_map(x, 1.0)
+    model.init_dt = 2e-2                       # the smooth state allows a larger step than the noise
+    return model, x
+
+
+def solver_at(model, x, odir, Tp, search, **params):
+    solver = ECSSolver(model, {'projectNeutralDrift': True, 'odir': str(odir) + '/', 'save_log': False,
+                               'arnoldi_nconv': 2, **params})
+    solver.Tp, solver.ax, solver.ay, solver.az = Tp, search.get('ax', 0.0), 0.0, 0.0
+    solver.Tsearch, solver.Rxsearch = search.get('Tsearch', False), search.get('Rxsearch', False)
+    solver.Rysearch = solver.Rzsearch = False
+    return solver, solver.pack_xi(x, Tp, ax=solver.ax)
+
+
+@pytest.mark.parametrize('name', TYPES)
+def test_same_leading_modes_as_arnoldi(shear, tmp_path, name):
+    model, x = shear
+    np.random.seed(0)
+    solver, xi = solver_at(model, x, tmp_path, 1.0, TYPES[name], Neigen=80, arnoldi_tol=1e-7)
+    reference = _stability_arnoldi(solver, xi)[0][:2]
+    solver, xi = solver_at(model, x, tmp_path, 1.0, TYPES[name], Neigen=40, arnoldi_tol=1e-5, coarse_sizes=(24, 12), coarse_krylov=60)
+    lam, mu, vectors, res = stability_coarse(solver, xi)
+    assert np.all(res[:2]/np.abs(mu[:2]) < 1e-5)
+    np.testing.assert_allclose(np.sort_complex(lam[:2]), np.sort_complex(reference), atol=1e-4)
+    # the returned vector is an eigenvector of the fine-grid return map
+    u = vectors([0])[:, 0]
+    phi = solver.return_map(x, 1.0, solver.ax)
+    Du = sum(c*solver.return_map_derivative(x, part, phi, 1.0, solver.ax) for c, part in ((1, u.real), (1j, u.imag)))
+    r = Du - mu[0]*u
+    for b in neutral_basis(solver, x):
+        r = r - b*np.vdot(b, r)
+    assert np.linalg.norm(r) < 1e-4*np.linalg.norm(u)
+
+
+def test_grid_must_be_coarser(shear, tmp_path):
+    model, x = shear
+    for sizes in (None, (64, 16), (24,)):
+        solver, xi = solver_at(model, x, tmp_path, 1.0, {}, coarse_sizes=sizes)
+        with pytest.raises(ValueError, match='coarse_sizes'):
+            stability_coarse(solver, xi)
