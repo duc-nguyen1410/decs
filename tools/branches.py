@@ -24,7 +24,6 @@ from pathlib import Path
 import numpy as np
 import scipy.io
 import h5py
-from physics.symmetry import Symmetry
 from .symmetry_search import find_symmetries, symmetry_distance
 
 logger = logging.getLogger(__name__)

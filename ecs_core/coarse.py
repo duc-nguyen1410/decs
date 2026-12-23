@@ -26,6 +26,7 @@ import os
 import numpy as np
 import scipy.linalg
 from tools.change_grid import change_grid
+from .arnoldi import arnoldi, neutral_basis, ritz, start_vector
 from .krylov import is_root, bcast_value, bcast_array
 
 logger = logging.getLogger(__name__)
@@ -165,7 +166,6 @@ def stability_coarse(solver, xi):
     """Leading eigenvalues of DG by the coarse-grid preconditioned Davidson iteration. At most Neigen
     fine-grid vectors; stops once the arnoldi_nconv leading modes have relative residual below
     arnoldi_tol (None: 1e-5). Returns (growthrate, eigenvalues, ritz_vectors, res) as _stability_arnoldi."""
-    from .stability import arnoldi, neutral_basis, ritz, start_vector
     comm, model, root = solver.comm, solver.model, is_root(solver.comm)
     nev, tol = solver.arnoldi_nconv, solver.arnoldi_tol or 1e-5
     x0, Tp, *shifts = solver.unpack_xi(xi)

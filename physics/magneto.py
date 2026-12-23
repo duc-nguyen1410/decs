@@ -6,8 +6,6 @@ Quasi-static magnetoconvection models.
 """
 import dedalus.public as de
 import numpy as np
-from mpi4py import MPI
-import h5py
 import matplotlib.pyplot as plt
 from .base import FluidModel 
 # Helper function
@@ -125,35 +123,6 @@ class MagnetoConvection(FluidModel):
         else: 
             self.fields = [self.u, self.te] # for ECS
             self.eq_fields = [self.u_eq, self.te_eq] # for EVP
-    
-    def preview(self, field_idx=-1):
-        """ Preview the current state using last field of the system. """
-        self.fields[field_idx].change_scales(self.dealias) # same grid as the axes below
-        data_g = self.fields[field_idx].allgather_data('g').real
-        if self.dist.comm.rank == 0:
-            xaxis = self.bases[0].global_grid(self.dist, scale=self.dealias)
-            zaxis = self.bases[-1].global_grid(self.dist, scale=self.dealias)
-            if self.dim == 3:
-                data_g = data_g[:,0,:] # get a 2D slice
-            # Initialize the figure only once
-            if self.preview_fig is None:
-                plt.ion()  # Turn on interactive mode
-                self.preview_fig, self.preview_ax = plt.subplots(figsize=(4,3))
-                self.preview_im = self.preview_ax.pcolormesh(xaxis.ravel(), zaxis.ravel(), data_g.T, 
-                                             cmap='RdBu_r', shading='auto')
-                self.preview_ax.set_xlabel('x')
-                self.preview_ax.set_ylabel('z')
-                self.preview_fig.colorbar(self.preview_im)
-                # self.preview_ax.set_title("Salt Concentration") 
-                self.preview_fig.canvas.draw()
-                self.preview_fig.canvas.flush_events()  
-            else:
-                self.preview_im.set_array(data_g.T.ravel())
-                v_min, v_max = np.min(data_g), np.max(data_g)
-                self.preview_im.set_clim(vmin=v_min, vmax=v_max)
-                # self.preview_ax.set_title(f"Salt Concentration at time {self.sim_time:.2f}")
-                self.preview_fig.canvas.draw()
-                self.preview_fig.canvas.flush_events()  
     
 class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
     def build_ivp_problem(self):

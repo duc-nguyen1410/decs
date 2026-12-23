@@ -4,9 +4,6 @@ Builds on the shared DoubleDiffusion base in double_diffusion_base.py.
 """
 import dedalus.public as de
 import numpy as np
-from mpi4py import MPI
-import h5py
-import matplotlib.pyplot as plt
 from .double_diffusion_base import DoubleDiffusion
 
 
