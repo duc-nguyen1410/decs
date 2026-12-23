@@ -34,6 +34,7 @@ def make_solver(monkeypatch, max_iter, tol, r0=1.0):
     solver.model, solver.max_iter, solver.tol = FakeModel(), max_iter, tol
     solver.odir, solver.save_ecs_history, solver.trust_radius = 'out/', False, 1.0
     solver.steady_dt = None
+    solver.krylov_reuse = 0
     solver.converged_calls = []
     solver._on_converged = lambda xi: solver.converged_calls.append(xi.copy())
     solver._evaluate = lambda xi: (np.full(4, r0/2), None)          # ||residual|| = r0
@@ -68,3 +69,13 @@ def test_not_converged_is_a_failure(monkeypatch):
     _, success, res, _, _ = solver.solve(np.zeros(4))
     assert not success and res > 1e-5
     assert solver.converged_calls == []
+
+
+def test_finite_difference_step_follows_the_norm_unless_given():
+    solver = ECSSolver.__new__(ECSSolver)
+    x = np.full(4, 100.0)                      # ||x|| = 200
+    solver.eps_x = None
+    assert np.isclose(solver._fd_step(x), 200*newton.EPS_REL)
+    assert solver._fd_step(0*x) == newton.EPS_REL
+    solver.eps_x = 1e-6
+    assert solver._fd_step(x) == 1e-6

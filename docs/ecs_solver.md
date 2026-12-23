@@ -42,7 +42,7 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 | `trust_radius` | `1.0` | initial trust radius of the hookstep |
 | `trust_radius_max` | `trust_radius` | largest radius the trust region may grow back to |
 | `trust_radius_min` | `1e-4` | smallest radius |
-| `eps_x` | `1e-7` | finite-difference step for $J v$ |
+| `eps_x` | `None` | finite-difference step $\lVert\epsilon v\rVert$ for $J v$; `None`: $10^{-7}\,\lVert x\rVert$, near the minimum of round-off and curvature error. A number is used as it is |
 | `eps_t` | `1e-6` | time step for $\partial_t x$ (period phase condition) |
 | `computeStability` | `False` | run stability analysis after convergence |
 | `stability_method` | `'arnoldi'` | `'arnoldi'` (any solution), `'coarse'` (any solution, corrections from a coarser grid) or `'evp'` (equilibria and traveling waves), see below |
