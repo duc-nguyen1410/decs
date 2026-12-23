@@ -76,6 +76,10 @@ class ECSSolver:
         self.trust_radius_max = p.get('trust_radius_max', self.trust_radius)
         # GMRES: also stop at this relative residual of the linear system (None: min_error only)
         self.gmres_rel_tol = p.get('gmres_rel_tol', None)
+        # precondition each linear solve with the vectors of the previous Newton steps of the same
+        # solve() (krylov.KrylovReuse): number of (vector, image) pairs kept on rank 0, 0 = off
+        self.krylov_reuse = p.get('krylov_reuse', 0)
+        self._reuse = None
         # Equilibria only (no searched period / shift): Newton on one first-order time step of
         # size steady_dt (model.step_map) instead of the flow map over Tp. The step is the steady
         # residual preconditioned by the linear operator (Stokes preconditioning), so one Krylov
@@ -236,7 +240,8 @@ class ECSSolver:
             kmax, min_error, rel_tol = self.krylov_dim, self.gmres_min_error, self.gmres_rel_tol
         Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(
             matvec, residual, kmax, self.trust_radius,
-            kmin=self.krylov_dim_min, min_error=min_error, comm=comm, rel_tol=rel_tol)
+            kmin=self.krylov_dim_min, min_error=min_error, comm=comm, rel_tol=rel_tol,
+            reuse=None if self._steady else self._reuse)
         # steady solve: did GMRES use all its vectors without reaching the tolerance?
         self._gmres_stalled = self._steady and krylov.bcast_value(
             comm, krylov.linear_residual(H, beta, k) >= rel_tol if krylov.is_root(comm) else None)
@@ -265,6 +270,7 @@ class ECSSolver:
         self.ax = ax if Rxsearch else 0.0
         self.ay = ay if Rysearch else 0.0
         self.az = az if Rzsearch else 0.0
+        self._reuse = krylov.KrylovReuse(self.krylov_reuse) if self.krylov_reuse else None
         self._steady = self.steady_dt is not None
         if self._steady and self._searched():
             raise ValueError("steady_dt is for equilibria only: it cannot be used with a searched "

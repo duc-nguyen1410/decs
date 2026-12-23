@@ -1,5 +1,6 @@
 """ecs_core.krylov on small dense matrices (no Dedalus needed)."""
 import numpy as np
+import pytest
 from ecs_core import krylov
 
 rng = np.random.default_rng(0)
@@ -30,3 +31,44 @@ def test_trust_region_grows_radius_after_good_limited_step():
         radius_min=1e-4, radius_max=4.0)
     assert np.linalg.norm(b - A @ dx) < np.linalg.norm(b)
     assert radius_next == 2*radius
+
+
+def slow_and_fast_modes(m=200, slow=15, last=0.55, change=0.0):
+    """DG - I of a flow with `slow` modes near multiplier 1 and the rest decayed, non-normal.
+    last=0.6: one multiplier is exactly 1 (a neutral direction, such as a shift of the solution)."""
+    gen = np.random.default_rng(1)
+    V = np.eye(m) + 0.3*gen.standard_normal((m, m))/np.sqrt(m)
+    mu = np.concatenate([np.linspace(1.4, last, slow), 0.05*gen.random(m - slow)])
+    return V @ np.diag(mu) @ np.linalg.inv(V) - np.eye(m) + change*gen.standard_normal((m, m))/np.sqrt(m)
+
+
+def test_reuse_needs_fewer_vectors_for_the_next_system():
+    gen = np.random.default_rng(2)
+    b1, b2 = gen.standard_normal(200), gen.standard_normal(200)
+    B1, B2 = slow_and_fast_modes(), slow_and_fast_modes(change=1e-3)    # Jacobians of two Newton steps
+    solve = lambda B, b, reuse: krylov.gmres_hookstep(lambda v: B @ v, b, kmax=60, radius=1e6, rel_tol=1e-6, reuse=reuse)
+    reuse = krylov.KrylovReuse(60)
+    solve(B1, b1, reuse)
+    _, _, k_plain, *_ = solve(B2, b2, None)
+    Q, H, k, beta, w, res_sq = solve(B2, b2, reuse)
+    dx = Q[:, :k] @ w
+    assert k <= k_plain - 5
+    assert np.linalg.norm(B2 @ dx - b2) < 2e-6*np.linalg.norm(b2)       # the true system is solved
+
+
+@pytest.mark.parametrize('last', [0.55, 0.6])
+@pytest.mark.parametrize('radius', [0.5, 1e6])
+def test_reuse_keeps_the_trust_region_model_exact(last, radius):
+    # after a stored solve the returned basis is orthonormal and H is A on it: ||dx|| = ||w|| and
+    # the predicted residual is the true one, also for a step limited by the radius
+    gen = np.random.default_rng(3)
+    B, b = slow_and_fast_modes(last=last), gen.standard_normal(200)
+    reuse = krylov.KrylovReuse(40)
+    krylov.gmres_hookstep(lambda v: B @ v, gen.standard_normal(200), kmax=25, radius=1e6, reuse=reuse)
+    Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(lambda v: B @ v, b, kmax=25, radius=radius, reuse=reuse)
+    dx = Q[:, :k] @ w
+    assert np.allclose(Q[:, :k].T @ Q[:, :k], np.eye(k))
+    assert np.linalg.norm(dx) <= radius*(1 + 1e-6)
+    assert abs(np.linalg.norm(B @ dx - b) - np.sqrt(abs(res_sq))) < 1e-6*np.linalg.norm(b)
+    assert reuse.Z.shape == reuse.W.shape == (200, 40)                  # never more than nmax pairs
+    assert np.allclose(B @ reuse.Z, reuse.W)

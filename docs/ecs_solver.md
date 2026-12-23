@@ -39,6 +39,10 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 | `krylov_dim` | `50` | maximum Krylov vectors per Newton step |
 | `krylov_dim_min` | `20` | minimum Krylov vectors before GMRES may stop on `gmres_min_error` |
 | `gmres_min_error` | `1e-20` | GMRES stopping threshold (squared linear-model residual) |
+| `gmres_rel_tol` | `None` | stop GMRES at this relative residual of the linear system, e.g. `1e-3` (`None`: use `krylov_dim` vectors) |
+| `krylov_reuse` | `0` | reuse the GMRES vectors of the previous Newton steps to precondition the next one: number of pairs kept (0: off), see [here](preconditioning.md#2-reusing-gmres-vectors-krylov_reuse) |
+| `steady_dt` | `None` | equilibria only: Newton on one implicit time step of this size instead of the flow map, see [here](preconditioning.md#1-one-implicit-step-steady_dt) |
+| `steady_krylov_dim` | `200` | maximum Krylov vectors per Newton step with `steady_dt` |
 | `trust_radius` | `1.0` | initial trust radius of the hookstep |
 | `trust_radius_max` | `trust_radius` | largest radius the trust region may grow back to |
 | `trust_radius_min` | `1e-4` | smallest radius |
@@ -69,6 +73,10 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 - `ax`, `ay`, `az`: initial shifts as fractions of the domain length (used when the matching `R*search` is on).
 
 Returns `(xi, success, residual, norm, properties)`: the final unknowns, whether `tol` was reached, the residual norm, $\lVert x\rVert$, and a dict of searched parameters plus the model's flow properties. Use `solver.unpack_xi(xi)` to get `(x, Tp, ax, ay, az)`.
+
+### Faster solves
+
+[Faster Newton and stability solves](preconditioning.md) explains the three options that reduce the number or the cost of the flow maps: one implicit step for equilibria (`steady_dt`), reuse of GMRES vectors between Newton steps (`krylov_reuse`), and coarse-grid stability (`stability_method='coarse'`).
 
 ## Multiple shooting
 
@@ -184,6 +192,8 @@ nsolver.stability_guess = guess
 **Memory under MPI.** The Krylov bases of GMRES (`krylov_dim + 1` vectors) and Arnoldi (`Neigen + 1` vectors) are stored on rank 0 only, which also does the orthogonalisation, the hookstep and the small eigenvalue problem. For each Jacobian- or DG-vector product, rank 0 broadcasts the vector, every rank runs the time stepper on it, and the result comes back. Decisions that change the control flow (GMRES stopping, trust-region shrinking, a closed Krylov subspace) are taken on rank 0 and broadcast. The Arnoldi start vector is drawn on rank 0 (`np.random.seed` reproduces it) and broadcast, so every rank perturbs with the same vector. Only the Ritz vectors of the saved modes (`Nsave_modes`) are formed. The basis therefore costs $8 N (k+1)$ bytes on rank 0 and nothing on the other ranks, whatever their number; $N$ is the length of the state vector (e.g. $N = 5 \cdot 128 \cdot 64 \cdot 48 \approx 2\times10^6$ gives 1.6 GB for `Neigen = 100`). Newton and continuation still keep a few full state vectors (the current iterate, residual and map, the branch history) on every rank.
 
 ### Coarse-grid preconditioner (`'coarse'`)
+
+The method is explained in detail in [Faster Newton and stability solves](preconditioning.md#3-coarse-grid-stability-stability_methodcoarse); in short:
 
 For slow modes whose multipliers cluster near 1, where Arnoldi needs many fine-grid flow maps. The modes are first computed on a coarser grid of the same model, moved to the fine grid, and then corrected there (Davidson iteration): each iteration takes one fine flow map (two for a complex mode) to measure the residual $\mathcal{D}G\,u-\mu u$ and solves for the correction on the coarse grid, because small scales mostly decay within one flow map.
 
