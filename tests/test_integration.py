@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 de = pytest.importorskip("dedalus.public")
-from physics import SaltFinger
+from physics import SaltFinger, ThermohalineShear
 
 PARAMS = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4}
 T = 0.004            # 20 steps of init_dt
@@ -200,3 +200,34 @@ def test_change_grid_2d_to_3d_matches_fields_by_name():
     for j in range(4):
         assert np.allclose(te3[:, j], te2, rtol=0, atol=1e-13)
         assert np.allclose(u3[[0, 2], :, j], u2, rtol=0, atol=1e-13)
+
+
+def flow(model, f):
+    """State of model with velocity f(x, z) = (u, w) and zero scalars."""
+    x, z = model.dist.local_grids(*model.bases)
+    for field in model.fields:
+        field.change_scales(1)
+        field['g'] = 0
+    model.fields[0]['g'][0], model.fields[0]['g'][1] = f(x, z)
+    return model.get_state()
+
+
+def test_cfl_frequency_is_velocity_over_grid_spacing(model):
+    dx, dz = 0.6/32, 1.0/32
+    x0 = flow(model, lambda x, z: (3.0 + 0*x*z, 2.0 + 0*x*z))
+    assert np.isclose(model.cfl_frequency(x0), 3.0/dx + 2.0/dz, rtol=1e-12)
+
+
+def test_cfl_frequency_includes_the_background_shear():
+    model = ThermohalineShear({'Pe': 10.0, 'Pr': 10.0, 'tau': 0.01, 'Lambda': 2.0, 'Ri': 10.0},
+                              sizes=(32, 16), bounds=(2*np.pi, 1.0))
+    assert np.isclose(model.cfl_frequency(np.zeros(model.size())), 32/(2*np.pi), rtol=1e-6)
+
+
+def test_cfl_timestep_is_fixed_and_leaves_the_model_unchanged(model):
+    x0 = flow(model, lambda x, z: (np.sin(2*np.pi*z) + 0*x, 0*x*z))
+    freq = model.cfl_frequency(x0)
+    dt = model.cfl_timestep(x0, T, 0.4)
+    assert np.isclose(dt, 0.4/freq, rtol=1e-3)                   # a decaying shear: the start decides
+    assert model.init_dt == PARAMS['init_dt']
+    assert model.cfl_timestep(np.zeros(model.size()), T, 0.4) == model.CFL_max_dt

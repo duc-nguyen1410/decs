@@ -213,20 +213,50 @@ def _reflection_perm(k, tol=1e-12):
     return perm
 
 
+def _axis_shape(coeff, axis):
+    shape = [1]*coeff.ndim
+    shape[axis] = -1
+    return shape
+
+
+def _reflect_fourier(coeff, k, axis):
+    """Coefficients of f(-x) along a Fourier axis. Complex fields (ComplexFourier): the
+    permutation k -> -k. Real fields (RealFourier, coefficients stored as (cos, -sin) pairs):
+    the sine coefficients change sign."""
+    if np.iscomplexobj(coeff):
+        return np.take(coeff, _reflection_perm(k), axis=axis)
+    sign = np.where(np.arange(coeff.shape[axis]) % 2, -1.0, 1.0)
+    return coeff*sign.reshape(_axis_shape(coeff, axis))
+
+
+def _shift_fourier(coeff, k, d, axis):
+    """Coefficients of f(x + d) along a Fourier axis: the phase exp(i k d) for complex fields,
+    the rotation of each (cos, -sin) pair by the angle k d for real fields."""
+    if np.iscomplexobj(coeff):
+        return coeff*np.exp(1j*k*d).reshape(_axis_shape(coeff, axis))
+    c = np.moveaxis(coeff, axis, -1)
+    a, b = c[..., 0::2], c[..., 1::2]
+    cos, sin = np.cos(k[0::2]*d), np.sin(k[0::2]*d)
+    out = np.empty_like(c)
+    out[..., 0::2] = a*cos - b*sin
+    out[..., 1::2] = a*sin + b*cos
+    return np.moveaxis(out, -1, axis)
+
+
 class SymmetryOps:
     """Reflections and translations of the flow state, mixed into FluidModel.
     Uses self.fields, self.bases, self.bounds, self.dim, self.bounded."""
+
+    # Names of the scalar fields that behave like the vertical vorticity, not like a temperature: odd
+    # under a mirror in x or y, even under z -> -z. Example: the electric potential of
+    # magnetoconvection in a vertical field, lap(Phi) = omega_z.
+    pseudoscalars = ()
 
     def translation_ax(self, field, ax:float):
         ''' Shift field by dx=ax*Lx in the periodic x-direction (Fourier only). '''
         kx = self.bases[0].wavenumbers
         dx = ax*self.bounds[0]
-        phase_shift = np.exp(1j * kx * dx)
-        field_coeff = field.allgather_data('c')
-        if self.dim == 2:
-            field_coeff *= phase_shift[:, np.newaxis]
-        elif self.dim == 3:
-            field_coeff *= phase_shift[:, np.newaxis, np.newaxis]
+        field_coeff = _shift_fourier(field.allgather_data('c'), kx, dx, axis=-self.dim)
         field.load_from_global_coeff_data(field_coeff)
     
     def translation_ay(self, field, ay:float):
@@ -235,9 +265,7 @@ class SymmetryOps:
             return # Do nothing if 2D
         ky = self.bases[1].wavenumbers
         dy = ay*self.bounds[1]
-        phase_shift = np.exp(1j * ky * dy)
-        field_coeff = field.allgather_data('c')
-        field_coeff *= phase_shift[np.newaxis, :, np.newaxis]
+        field_coeff = _shift_fourier(field.allgather_data('c'), ky, dy, axis=-2)
         field.load_from_global_coeff_data(field_coeff)
 
     def translation_az(self, field, az:float):
@@ -246,12 +274,7 @@ class SymmetryOps:
             raise NotImplementedError("Cannot use phase-shift for bounded (Chebyshev) z-basis.")
         kz = self.bases[-1].wavenumbers
         dz = az*self.bounds[-1]
-        phase_shift = np.exp(1j * kz * dz)
-        field_coeff = field.allgather_data('c')
-        if self.dim == 2:
-            field_coeff *= phase_shift[np.newaxis,:]
-        elif self.dim == 3:
-            field_coeff *= phase_shift[np.newaxis,np.newaxis,:]
+        field_coeff = _shift_fourier(field.allgather_data('c'), kz, dz, axis=-1)
         field.load_from_global_coeff_data(field_coeff)
 
     def reflection_x(self,field):
@@ -259,12 +282,11 @@ class SymmetryOps:
         # apply kx -> -kx permutation
         kx = self.bases[0].wavenumbers
         # build permutation: k -> -k
-        perm_x = _reflection_perm(kx)
+        coeff_ref = _reflect_fourier(coeff, kx, axis=-self.dim)
         if len(field.tensorsig) > 0: # is velocity vector
-            coeff_ref  = coeff[:, perm_x, :] if self.dim==2 else coeff[:, perm_x, :, :]
             coeff_ref[0] *= -1   # horizontal velocity is odd, change sign of ux only
-        else:
-            coeff_ref  = coeff[perm_x, :] if self.dim==2 else coeff[perm_x, :, :]
+        elif field.name in self.pseudoscalars:
+            coeff_ref *= -1
         
         field.load_from_global_coeff_data(coeff_ref)
     def reflection_y(self,field):
@@ -274,12 +296,11 @@ class SymmetryOps:
         # apply kx -> -kx permutation
         ky = self.bases[1].wavenumbers
         # build permutation: k -> -k
-        perm_y = _reflection_perm(ky)
+        coeff_ref = _reflect_fourier(coeff, ky, axis=-2)
         if len(field.tensorsig) > 0: # is velocity vector
-            coeff_ref  = coeff[:, :, perm_y, :]
             coeff_ref[1] *= -1   # spanwise velocity is odd
-        else:
-            coeff_ref  = coeff[:, perm_y, :]
+        elif field.name in self.pseudoscalars:
+            coeff_ref *= -1
 
         field.load_from_global_coeff_data(coeff_ref)
 
@@ -303,7 +324,7 @@ class SymmetryOps:
                 # Vector field (e.g., velocity u = (u, [v], w))
                 # Vertical velocity component (w) is odd under z -> -z
                 field['c'][-1] *= -1
-            else: 
+            elif field.name not in self.pseudoscalars:
                 # Scalar field (e.g., Temperature or Salinity)
                 # Flip sign if scalar fluctuation is antisymmetric about midplane
                 field['c'] *= -1
@@ -312,16 +333,11 @@ class SymmetryOps:
             # apply kz -> -kz permutation
             kz = self.bases[-1].wavenumbers
             # build permutation: k -> -k
-            perm_z = _reflection_perm(kz)
+            coeff_ref = _reflect_fourier(coeff, kz, axis=-1)
             if len(field.tensorsig) > 0: # is velocity vector
-                coeff_ref  = coeff[:, :, perm_z] if self.dim==2 else coeff[:, :, :, perm_z]
                 coeff_ref[-1] *= -1   # vertical velocity is odd
-            else:
-                coeff_ref  = coeff[:, perm_z] if self.dim==2 else coeff[:, :, perm_z]
+            elif field.name not in self.pseudoscalars:
                 coeff_ref *= -1 # change sign of scalar
-            # enforce zero mode for odd variable
-            # zero_idx = np.where(kz == 0)[0][0]
-            # coeff_ref[0, :, zero_idx] = 0
             field.load_from_global_coeff_data(coeff_ref)
 
     def rotation_z(self, field, quarter_turns:int):

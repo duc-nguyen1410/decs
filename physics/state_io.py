@@ -110,7 +110,6 @@ class StateIO:
         if self.ext == '.h5':
             # --- HDF5 Loading Logic ---
             with h5py.File(filename, mode='r') as f:
-                # current_shape = self.get_grid_shape() # (Nx, [Ny], Nz)
                 for field in self.fields:
                     # Check if this field is a Vector or Scalar
                     is_vector = len(field.tensorsig) > 0

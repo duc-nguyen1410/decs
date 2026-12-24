@@ -4,7 +4,7 @@ All models are imported from the `physics` package and share the same constructo
 
 ```python
 from physics import SaltFinger
-model = SaltFinger(params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, build=True)
+model = SaltFinger(params, sizes, bounds, bounded=False, dealias=3/2, build=True)
 ```
 
 | Argument | Meaning |
@@ -13,18 +13,21 @@ model = SaltFinger(params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2
 | `sizes` | grid `(Nx, Nz)` or `(Nx, Ny, Nz)` |
 | `bounds` | domain size `(Lx, Lz)` or `(Lx, Ly, Lz)` |
 | `bounded` | `False`: Fourier in $z$ (periodic); `True`: Chebyshev in $z$ (walls) |
-| `mode` | `'ecs'`: complex Fourier bases, needed for symmetries and shifts in the ECS solver; `'sim'`: real Fourier bases, more robust for long simulations with CFL |
 | `dealias` | dealiasing factor |
 | `build` | `True` (default): build the problems on construction; `False`: skip that, for a model used only to load, regrid or compare states |
+
+Fields are real (real Fourier bases). `solve_evp` needs complex fields and builds a complex copy of the model itself.
 
 Run options shared by all models (in `params`): `init_dt` (time step, default `2e-4`), `ext` (format of saved states: `'.nc'`, the default and preferred, opens directly in ParaView and post-processes quickly; or `'.h5'`), `odir`, `use_CFL` and the CFL settings `cadence`, `safety`, `threshold`, `min_change`, `max_change`, `max_dt`, and `save_snapshots`, `save_flowproperties`, `save_meanprofiles` (time histories written after a TW / PO / RPO converges).
 
 | Model | File | Status |
 |---|---|---|
 | `SaltFinger` | `physics/salt_finger.py` | validated |
+| `SaltFingerFraser` | `physics/salt_finger_fraser.py` (equations and parameters at the top of the file) | validated |
 | `ThermohalineShear` | `physics/thermohaline_shear.py` | validated |
 | `BoundedSaltFinger`, `DiffusiveConvection`, `ShearedDiffusiveConvection`, `WallShearedDiffusiveConvection` | `physics/double_diffusion.py` | not validated |
-| `BoundedQuasiStaticMagnetoConvection`, `BoundedQuasiStaticMagnetoConvection_SingleMode` | `physics/magneto.py` | not validated |
+| `BoundedQuasiStaticMagnetoConvection` | `physics/magneto.py` | validated |
+| `BoundedQuasiStaticMagnetoConvection_SingleMode` | `physics/magneto.py` | not validated |
 
 # Double-diffusive convection
 Double-diffusive convection (DDC) requires velocity ($\boldsymbol{U}$), temperature ($T$), salinity ($S$), and pressure ($p$). We decompose the velocity, temperature, and salinity into a base state ($\boldsymbol{U}_b, T_b, S_b$) and fluctuations ($\boldsymbol{u}, \theta, s$). Fluctuations are the computed variables in simulation, visualization, and the [ECS solver](ecs_solver.md). The base state depends on the specific problem. All double-diffusive models share the base class `DoubleDiffusion` (`physics/double_diffusion_base.py`), which creates the domain and the fields `u`, `te` ($\theta$), `sa` ($s$) and `p`.
@@ -97,17 +100,21 @@ params = {'Pe': 100.0, 'Ri': 1.0, 'Pr': 7.0, 'Lambda': 2.0, 'tau': 0.01, 'init_d
 model = ThermohalineShear(params=params, sizes=(128, 128), bounds=(1.0, 1.0))
 ```
 
+## Quasi-static magnetoconvection `BoundedQuasiStaticMagnetoConvection`
+`params`: `Ra`, `Pr`, `Q`, optional `stress-free`, `scale_Ra_c`; `bounded=True`. In 2-D simulations `Nu` and `Re` agree with Bader & Zhu (2023) within 0.4 % and 0.8 %.
+
 ## Models not yet validated
 These classes exist in `physics/double_diffusion.py` and `physics/magneto.py` but have not been checked against published results. Use them with care.
 
 | Model | `params` | Known issues |
 |---|---|---|
-| `BoundedSaltFinger` (`bounded=True`) | `Ra`, `Pr`, `tau`, `Rrho`, `Ri`, optional `stress-free` | `stress-free=True` fails to build (`ux` undefined) |
+| `BoundedSaltFinger` (`bounded=True`) | `Ra`, `Pr`, `tau`, `Rrho`, `Ri`, optional `stress-free` | see the note on stress-free walls |
 | `DiffusiveConvection` | `Ra`, `Pr`, `tau`, `Lambda` | fails to build (`self.sigma` undefined in its EVP) |
 | `ShearedDiffusiveConvection` (periodic) | `Ra`, `Pr`, `tau`, `Lambda`, `Ri`, optional `stokes` | the commented draft below describes an older wall-bounded version |
-| `WallShearedDiffusiveConvection` (`bounded=True`) | `Ra`, `Pr`, `tau`, `Lambda`, `Ri`, `stress-free` (required) | |
-| `BoundedQuasiStaticMagnetoConvection` (`bounded=True`) | `Ra`, `Pr`, `Q`, optional `stress-free`, `scale_Ra_c` | |
+| `WallShearedDiffusiveConvection` (`bounded=True`) | `Ra`, `Pr`, `tau`, `Lambda`, `Ri`, `stress-free` (required) | see the note on stress-free walls |
 | `BoundedQuasiStaticMagnetoConvection_SingleMode` (1-D, `bounded=True`) | `Ra`, `Pr`, `Q`, `kx`, `ky`, optional `stress-free`, `scale_Ra_c` | no $x$/$y$ symmetries or shifts |
+
+**Stress-free walls** (`BoundedSaltFinger`, `WallShearedDiffusiveConvection`): nothing damps a uniform horizontal flow, so it is a neutral direction in addition to the shifts. Impose a symmetry that excludes it, e.g. `solver.sigma = Symmetry(sx=-1)` for rolls of `BoundedSaltFinger`; without one, Newton converges slowly. Arnoldi stability then lists a pair of small growth rates $\pm\epsilon$ (about $3\times10^{-3}$ in a test) that are numerically zero.
 
 Draft equations for some of these models are kept as comments in the source of this page.
 
@@ -177,8 +184,7 @@ params = {'Ra': 1e4, 'Pr': 7.0, 'tau': 0.01, 'Lambda': 2.0, 'Ri': 4.0,
 model = ShearedDiffusiveConvection(params=params,
                                    sizes=(128, 128),
                                    bounds=(2*np.pi, 1.0),
-                                   bounded=True,
-                                   mode='sim')
+                                   bounded=True)
 ```
 
 # Magnetoconvection

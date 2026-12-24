@@ -92,9 +92,9 @@ def test_set_param_eps_matches_new_model(x0):
 
 def test_evp_growth_rates_scale_with_tau():
     """Motionless state: eigenvalues in units kS/d^2 are those of SaltFinger divided by tau."""
-    zero = np.zeros(saltfinger(mode='ecs').size())
-    ls, _ = saltfinger(mode='ecs').solve_evp(zero, N=4)
-    lf, _ = fraser(mode='ecs').solve_evp(zero, N=4)
+    zero = np.zeros(saltfinger().size())
+    ls, _ = saltfinger().solve_evp(zero, N=4)
+    lf, _ = fraser().solve_evp(zero, N=4)
     assert ls[0].real > 0                                                 # fingers grow
     assert np.allclose(lf, ls/TAU, rtol=1e-8)
 
@@ -178,12 +178,12 @@ def test_mifsc_mean_flow_equation(mifsc_state):
 def test_reduced_evp_growth_rates():
     """Motionless state: the fingers (k_perp != 0) of IFSC and MIFSC are the same; LPN is
     SaltFinger with temperature_feedback, divided by tau."""
-    zero = np.zeros(reduced('IFSC', mode='ecs').size())
-    li, _ = reduced('IFSC', mode='ecs').solve_evp(zero, N=4)
-    lm, _ = reduced('MIFSC', mode='ecs').solve_evp(zero, N=4)
+    zero = np.zeros(reduced('IFSC').size())
+    li, _ = reduced('IFSC').solve_evp(zero, N=4)
+    lm, _ = reduced('MIFSC').solve_evp(zero, N=4)
     assert li[0].real > 0 and np.allclose(lm, li, rtol=1e-8)
     sf = SaltFinger({'Ra': 1.0, 'Pr': PR, 'tau': TAU, 'Rrho': 1/((1 + EPS)*TAU), 'temperature_feedback': True},
-                    sizes=SIZES, bounds=BOUNDS, mode='ecs')
+                    sizes=SIZES, bounds=BOUNDS)
     ls, _ = sf.solve_evp(zero, N=4)
-    ll, _ = reduced('LPN', mode='ecs').solve_evp(zero, N=4)
+    ll, _ = reduced('LPN').solve_evp(zero, N=4)
     assert np.allclose(ll, ls/TAU, rtol=1e-8)

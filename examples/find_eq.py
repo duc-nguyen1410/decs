@@ -7,7 +7,6 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 import logging
 logger = logging.getLogger(__name__)
 import numpy as np
-import dedalus.public as de
 from physics import SaltFinger
 from ecs_core import ECSSolver
 

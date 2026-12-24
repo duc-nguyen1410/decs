@@ -30,7 +30,8 @@ def run_cases(solver_cls=ECSSolver, extra_params=None):
         model.use_CFL = cfl
         for name, kwargs in CASES.items():
             solver = solver_cls(model, {**(extra_params or {}), 'max_iter': 2, 'tol': 1e-14, 'trust_radius': 1.0,
-                                       'krylov_dim': 6, 'krylov_dim_min': 6, 'odir': odir})
+                                       'krylov_dim': 6, 'krylov_dim_min': 6, 'eps_x': 1e-7,  # the step of the reference
+                                       'odir': odir})
             xi = solver.solve(x0=x0.copy(), **kwargs)[0]
             key = f"{name}_cfl{int(cfl)}"
             results[key] = xi

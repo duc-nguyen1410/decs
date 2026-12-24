@@ -4,16 +4,13 @@ DoubleDiffusion: shared base class for all double-diffusive models
 """
 import dedalus.public as de
 import numpy as np
-from mpi4py import MPI
-import h5py
-import matplotlib.pyplot as plt
 from .base import FluidModel 
 
 
 class DoubleDiffusion(FluidModel):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         # Call the FluidModel __init__ first
-        super().__init__(params, sizes, bounds, bounded, mode, dealias, comm)
+        super().__init__(params, sizes, bounds, bounded, dealias, comm)
         # Add additional fields
         self.p = None
         self.u = None
@@ -43,12 +40,12 @@ class DoubleDiffusion(FluidModel):
                 self.coords = de.CartesianCoordinates('x', 'z')
             else:
                 self.coords = de.CartesianCoordinates('x', 'y', 'z')
-            dtype = np.float64 if self.mode == 'sim' else np.complex128
+            dtype = np.float64 if not self._complex else np.complex128
             self.dist = de.Distributor(self.coords, dtype=dtype, comm=self.comm)
 
         # Horizontal x-basis (Always periodic)
         self.x_basis = None
-        if self.mode=='sim':
+        if not self._complex:
             self.x_basis = de.RealFourier(self.coords['x'], size=Nx, bounds=(0, Lx), dealias=self.dealias)
         else:
             self.x_basis = de.ComplexFourier(self.coords['x'], size=Nx, bounds=(0, Lx), dealias=self.dealias)
@@ -56,7 +53,7 @@ class DoubleDiffusion(FluidModel):
         # Only if 3D, Always periodic
         if self.dim == 3:
             self.y_basis = None
-            if self.mode=='sim':
+            if not self._complex:
                 self.y_basis = de.RealFourier(self.coords['y'], size=Ny, bounds=(0, Ly), dealias=self.dealias)
             else:
                 self.y_basis = de.ComplexFourier(self.coords['y'], size=Ny, bounds=(0, Ly), dealias=self.dealias)
@@ -67,7 +64,7 @@ class DoubleDiffusion(FluidModel):
             self.z_basis = de.ChebyshevT(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)
         else:
             # Use Fourier for fully periodic domains
-            if self.mode=='sim':
+            if not self._complex:
                 self.z_basis = de.RealFourier(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)
             else:
                 self.z_basis = de.ComplexFourier(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)
@@ -83,44 +80,45 @@ class DoubleDiffusion(FluidModel):
         self.p = self.dist.Field(name='p', bases=self.bases)
         # velocity u (Vector)
         self.u = self.dist.VectorField(self.coords, name='u', bases=self.bases)
-        # self.u.change_scales(self.dealias)
         self.u_eq = self.dist.VectorField(self.coords, name='u_eq', bases=self.bases)
         # temperature \theta (scalar)
         self.te = self.dist.Field(name='te', bases=self.bases)
-        # self.te.change_scales(self.dealias)
         self.te_eq = self.dist.Field(name='te_eq', bases=self.bases)
         # salinity s (scalar)
         self.sa = self.dist.Field(name='sa', bases=self.bases)
-        # self.sa.change_scales(self.dealias)
         self.sa_eq = self.dist.Field(name='sa_eq', bases=self.bases)
         # re-collect fields to field list
         self.fields = [self.u, self.te, self.sa]
         self.eq_fields = [self.u_eq, self.te_eq, self.sa_eq]
 
-    def preview(self, field_idx=-1):
-        """ Preview the current state using last field of the system. """
-        data_g = self.fields[field_idx].allgather_data('g').real
+    def set_meanprofiles(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
+        if self.dim == 2:
+            h_mean = lambda A: de.Average(A,'x')
+        else:
+            h_mean = lambda A: de.Average(A,('x', 'y'))
+        meanprofiles = solver.evaluator.add_file_handler(self.odir+'meanprofiles', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
+        meanprofiles.add_task(h_mean(self.u), name='u') # horizontal averaged x-axis velocity
+        meanprofiles.add_task(h_mean(self.te), name='te') # horizontal averaged temperature
+        meanprofiles.add_task(h_mean(self.sa), name='sa') # horizontal averaged sanility
+
+    def _diagnostics(self):
+        """Flow properties {name: operator} of the model, each a single number. Used for both the
+        solver output (get_flow_properties) and the simulation output (set_flowproperties)."""
+        raise NotImplementedError
+
+    def _grad_u2(self):
+        """|grad u|^2, all components."""
+        grad_u = de.grad(self.u)
+        return sum(de.dot(grad_u @ e, grad_u @ e) for e in self.coords.unit_vector_fields(self.dist))
+
+    def get_flow_properties(self):
+        vals = {k: op.evaluate()['g'].real for k, op in self._diagnostics().items()}
         if self.dist.comm.rank == 0:
-            xaxis = self.bases[0].global_grid(self.dist, scale=self.dealias)
-            zaxis = self.bases[-1].global_grid(self.dist, scale=self.dealias)
-            if self.dim == 3:
-                data_g = data_g[:,0,:] # get a 2D slice
-            # Initialize the figure only once
-            if self.preview_fig is None:
-                plt.ion()  # Turn on interactive mode
-                self.preview_fig, self.preview_ax = plt.subplots(figsize=(4,3))
-                self.preview_im = self.preview_ax.pcolormesh(xaxis.ravel(), zaxis.ravel(), data_g.T, 
-                                             cmap='RdBu_r', shading='auto')
-                self.preview_ax.set_xlabel('x')
-                self.preview_ax.set_ylabel('z')
-                self.preview_fig.colorbar(self.preview_im)
-                # self.preview_ax.set_title("Salt Concentration") 
-                self.preview_fig.canvas.draw()
-                self.preview_fig.canvas.flush_events()  
-            else:
-                self.preview_im.set_array(data_g.T.ravel())
-                v_min, v_max = np.min(data_g), np.max(data_g)
-                self.preview_im.set_clim(vmin=v_min, vmax=v_max)
-                # self.preview_ax.set_title(f"Salt Concentration at time {self.sim_time:.2f}")
-                self.preview_fig.canvas.draw()
-                self.preview_fig.canvas.flush_events()  
+            return {k: float(v.item()) for k, v in vals.items()}
+        else:
+            return {}
+
+    def set_flowproperties(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
+        flowproperties = solver.evaluator.add_file_handler(self.odir+'flowproperties', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
+        for name, op in self._diagnostics().items():
+            flowproperties.add_task(op, name=name)

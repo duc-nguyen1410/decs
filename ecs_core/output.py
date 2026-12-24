@@ -6,7 +6,6 @@ All writes happen on MPI rank 0 only.
 import os
 import json
 import logging
-import numpy as np
 from physics.symmetry import SymmetryGroup
 
 logger = logging.getLogger(__name__)
@@ -64,7 +63,7 @@ class RunLog:
                  '---------------------------------']
         lines += [f"{key}: {value}" for key, value in model.params.items()]
         lines += [f"dim: {model.dim}", f"sizes: {model.sizes}", f"bounds: {model.bounds}",
-                  f"bounded: {model.bounded}", f"dealias: {model.dealias}", f"mode: {model.mode}",
+                  f"bounded: {model.bounded}", f"dealias: {model.dealias}",
                   f"CFL: {model.use_CFL}", f"initial dt: {model.init_dt}"]
         if solver.sigma.is_nontrivial():
             # a SymmetryGroup lists all its generators (imposed together by projection)
@@ -73,11 +72,14 @@ class RunLog:
         lines += [f"ecs_odir: {solver.odir}", f"tol: {solver.tol}", f"max_iter: {solver.max_iter}",
                   f"initial Tp: {solver.Tp}", f"trust radius: {solver.trust_radius}",
                   f"krylov_dim: {solver.krylov_dim}", f"krylov_dim_min: {solver.krylov_dim_min}",
+                  f"gmres_rel_tol: {solver.gmres_rel_tol}", f"krylov_reuse: {solver.krylov_reuse}", f"cfl_number: {solver.cfl_number}", f"steady_dt: {solver.steady_dt}", f"salt_solve: {solver.salt_solve}",
+                  f"steady_krylov_dim: {solver.steady_krylov_dim}",
                   f"projectNeutralDrift: {solver.projectNeutralDrift}",
                   f"computeStability: {solver.computeStability}", f"stability_method: {solver.stability_method}",
                   f"Neigen: {solver.Neigen}", f"Nsave_modes: {solver.Nsave_modes}",
                   f"arnoldi_tol: {solver.arnoldi_tol}", f"arnoldi_nconv: {solver.arnoldi_nconv}",
                   f"arnoldi_warm_start: {solver.arnoldi_warm_start}",
+                  f"coarse_sizes: {solver.coarse_sizes}", f"coarse_dt: {solver.coarse_dt}",
                   f"save_ecs_history: {solver.save_ecs_history}",
                   f"save_snapshots: {model.save_snapshots}",
                   f"save_flowproperties: {model.save_flowproperties}",

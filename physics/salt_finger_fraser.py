@@ -48,7 +48,7 @@ MODELS = ('full', 'LPN', 'IFSC', 'MIFSC')
 
 
 class SaltFingerFraser(DoubleDiffusion):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         params = dict(params)
         if 'Sc' not in params:
             if 'Pr' not in params:
@@ -66,7 +66,7 @@ class SaltFingerFraser(DoubleDiffusion):
         if model not in names:
             raise ValueError(f"params['model'] = {params['model']!r}; choose one of {MODELS}")
         params['model'] = names[model]
-        super().__init__(params, sizes, bounds, bounded, mode, dealias, comm)
+        super().__init__(params, sizes, bounds, bounded, dealias, comm)
 
     @property
     def model_name(self):
@@ -159,34 +159,20 @@ class SaltFingerFraser(DoubleDiffusion):
         ez = self.coords.unit_vector_fields(self.dist)[-1]
         w = self.u @ ez
         Sc, tau, R = self.params['Sc'], self.params['tau'], 1 + self.params['eps']
-        grad_u = de.grad(self.u)
-        grad_u2 = sum(de.dot(grad_u @ e, grad_u @ e) for e in self.coords.unit_vector_fields(self.dist)) # |grad u|^2, all components
         return {'Ft': de.Average(w*self.te),
                 'Fs': de.Average(w*self.sa),
                 'Nu': 1 - tau**2*de.Average(w*self.te),          # Nusselt number
                 'Sh': 1 - de.Average(w*self.sa)/R,               # Sherwood number
-                'D': de.Average(Sc*grad_u2),                     # viscous dissipation
+                'D': de.Average(Sc*self._grad_u2()),             # viscous dissipation
                 'I': de.Average(Sc*(self.te - self.sa)*w),       # kinetic energy input by buoyancy
                 'I_t': de.Average(Sc*self.te*w),                 # ... by temperature-induced buoyancy
                 'I_s': de.Average(-Sc*self.sa*w)}                # ... by salinity-induced buoyancy
-
-    def get_flow_properties(self):
-        vals = {k: op.evaluate()['g'].real for k, op in self._diagnostics().items()}
-        if self.dist.comm.rank == 0:
-            return {k: float(v.item()) for k, v in vals.items()}
-        else:
-            return {}
 
     def set_snapshots(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
         snapshots = solver.evaluator.add_file_handler(self.odir+'snapshots', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
         snapshots.add_task(self.te, name='te')
         snapshots.add_task(self.sa, name='sa')
         snapshots.add_task(self.u, name='u')
-
-    def set_flowproperties(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
-        flowproperties = solver.evaluator.add_file_handler(self.odir+'flowproperties', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
-        for name, op in self._diagnostics().items():
-            flowproperties.add_task(op, name=name)
 
     def set_meanprofiles(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
         if self.dim == 2:

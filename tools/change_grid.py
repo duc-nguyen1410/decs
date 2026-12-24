@@ -33,10 +33,10 @@ def _index_map(keys_old, keys_new, nyquist=None):
 
 def change_grid(model_old, model_new):
     """State of model_old (its current fields) on the grid / domain of model_new.
-    Both models must be the same physical model in the same mode and with the same z basis;
+    Both models must be the same physical model with the same field type and the same z basis;
     model_new may be 3-D when model_old is 2-D. Returns model_new.get_state()."""
-    if model_old.mode != model_new.mode or model_old.bounded != model_new.bounded:
-        raise ValueError("models must have the same mode and the same z basis (bounded or not)")
+    if model_old.dist.dtype != model_new.dist.dtype or model_old.bounded != model_new.bounded:
+        raise ValueError("models must have the same field type (real or complex) and the same z basis (bounded or not)")
     if model_new.dim < model_old.dim:
         raise ValueError("cannot change a 3-D state to 2-D")
     names_old = [b.coord.name for b in model_old.bases]
