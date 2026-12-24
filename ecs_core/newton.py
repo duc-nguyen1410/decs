@@ -300,6 +300,7 @@ class ECSSolver:
         self.az = az if Rzsearch else 0.0
         self._reuse = krylov.KrylovReuse(self.krylov_reuse) if self.krylov_reuse else None
         self._steady = self.steady_dt is not None
+        self._wave_accepted = False
         if self._steady:
             self._projection = self.sigma if isinstance(self.sigma, SymmetryGroup) else SymmetryGroup(self.sigma)
         # its own store: the vectors of the one-step map do not fit the flow map after a fallback
@@ -413,6 +414,7 @@ class ECSSolver:
             message += f", {half:.5e} with half the time step"
             if half < 0.5*norm:
                 norm = steady_norm
+                self._wave_accepted = True
                 message += ": time error of the flow map, wave accepted"
         self._steady = True
         logger.info(message)
@@ -432,14 +434,15 @@ class ECSSolver:
         if self._searched():
             self.model.save_time_dependent_solution(x, Tp, ax, ay, az)
         if self.computeStability:
-            self.stability(xi)
+            # the residual over Tp of an accepted wave is the time error of the flow map, however large
+            self.stability(xi, np.inf if self._wave_accepted else 1e-6)
 
     # ------------------------------------------------------------------
     # Analysis / output (implemented in stability.py and output.py)
     # ------------------------------------------------------------------
-    def stability(self, xi):
+    def stability(self, xi, residual_tol=1e-6):
         """Floquet stability of a converged solution xi (see stability.py)."""
-        stability_mod.stability(self, xi)
+        stability_mod.stability(self, xi, residual_tol)
 
     def save_flow_properties(self, xi, filename="flow_properties.csv"):
         output.write_flow_properties(self, xi, filename)

@@ -187,7 +187,7 @@ With $\sigma_h$ imposed, $x$- and $y$-shifts are not neutral (they move the rota
 
 ## Stability analysis
 
-With `computeStability=True`, a converged solution is analysed automatically (or call `solver.stability(xi)` yourself). The analysis is skipped unless the residual is below `1e-6`, and the imposed symmetry (every generator of a `SymmetryGroup`) is not applied to perturbations, so symmetry-breaking modes are reported too. Three methods are available (`stability_method`); both write growth rates $\lambda$ and multipliers $\mu = e^{\lambda T}$ sorted from most unstable, plus the unstable modes.
+With `computeStability=True`, a converged solution is analysed automatically (or call `solver.stability(xi)` yourself). If the residual over $T_p$ is not below `1e-6`, the analysis is skipped with a warning in the log; `solver.stability(xi, residual_tol=1e-5)` raises this limit, and a traveling wave accepted by the one-step method is always analysed. The imposed symmetry (every generator of a `SymmetryGroup`) is not applied to perturbations, so symmetry-breaking modes are reported too. Three methods are available (`stability_method`); both write growth rates $\lambda$ and multipliers $\mu = e^{\lambda T}$ sorted from most unstable, plus the unstable modes.
 
 ### Arnoldi (`'arnoldi'`, default)
 
