@@ -64,3 +64,34 @@ def test_small_rolls_between_stress_free_walls(cls, dim):
     w, te, sa = end.reshape((dim + 2,) + ones.shape)[-3:]
     for field, amplitude in zip((w, te, sa), exact):
         assert np.abs(field - amplitude*roll).max() < 1e-3*np.abs(exact).max()
+
+
+# ---------------------------------------------------------------- 3-D magnetoconvection -----
+def magneto3d(dt, n=12):
+    model = BoundedQuasiStaticMagnetoConvection({'Ra': 3.0, 'Pr': 1.0, 'Q': 1e6, 'scale_Ra_c': True, 'stress-free': True, 'init_dt': dt},
+                                                sizes=(n,)*3, bounds=(1.0,)*3, bounded=True)
+    model.use_CFL = False
+    return model
+
+
+@pytest.fixture(scope='module')
+def flow3d():
+    model = magneto3d(0.05)
+    return model, model.flow_map(1e-2*np.random.default_rng(0).standard_normal(model.size()), 2.0)
+
+
+def test_second_order_in_time_with_the_electric_potential(flow3d):
+    """The electric potential belongs to the same time as the velocity: the error falls 4 times when dt is halved."""
+    x = flow3d[1]
+    reference = magneto3d(0.00625).flow_map(x, 0.4)
+    errors = [np.linalg.norm(magneto3d(dt).flow_map(x, 0.4) - reference) for dt in (0.1, 0.05)]
+    assert errors[0] > 3.5*errors[1]
+
+
+def test_time_derivative_with_the_electric_potential(flow3d):
+    """d/dt (phase condition of an orbit) with the default step 1e-6, against the simulation."""
+    model, x = flow3d
+    after = model.flow_map(x, 0.1)
+    derivative = model.t_derivative(model.flow_map(x, 0.05), 1e-6)
+    true = (after - x)/0.1
+    assert np.linalg.norm(derivative - true) < 1e-3*np.linalg.norm(true)

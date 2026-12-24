@@ -211,7 +211,8 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
         self.ivp_problem.add_equation("integ(p) = 0") 
 
         if self.dim == 3:
-            self.ivp_problem.add_equation("lap_Phi + lift(tau_Phi2) + tau_Phi_gauge = div(cross(u, ez))")
+            # the source is on the left (implicit): on the right, Phi lags u within a step and the scheme is only first order
+            self.ivp_problem.add_equation("lap_Phi - div(cross(u, ez)) + lift(tau_Phi2) + tau_Phi_gauge = 0")
             self.ivp_problem.add_equation("integ(Phi) = 0")
         if self.params.get('stress-free', False): # Stress-free boundary condition
             self.ivp_problem.add_equation("w(z='left') = 0") # No penetration
