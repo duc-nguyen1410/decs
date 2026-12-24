@@ -81,6 +81,13 @@ def test_flow_map_unchanged_after_step_map(model, guess):
     assert np.max(np.abs(model.flow_map(guess, 0.004) - y)) < 1e-12
 
 
+def test_skipped_stability_gives_a_warning(model, guess, caplog):
+    solver = make_solver(model)
+    solver.stability(solver.pack_xi(guess, TP))                  # not converged
+    assert 'Stability skipped' in caplog.text
+    assert not (Path(solver.odir)/'stability').exists()
+
+
 def test_steady_dt_needs_a_fixed_period(model, guess):
     solver = make_solver(model, steady_dt=0.1)
     with pytest.raises(ValueError, match='searched period'):
@@ -138,6 +145,13 @@ def test_wave_is_accepted_when_the_flow_map_differs_by_its_time_error(wave):
         r.append(np.linalg.norm(solver.residual(xi)))
     solver.model.init_dt = 2e-3
     assert r[0]/r[1] == pytest.approx(4, rel=0.2) and r[1]/r[2] == pytest.approx(4, rel=0.2)
+
+
+def test_stability_is_computed_for_an_accepted_wave(wave):
+    xi = wave[2][0]                                              # converged: accepted before the first step
+    solver, (xi, success, *_) = wave_solver(1.0, xi[:-1], xi[-1], computeStability=True, Neigen=5)
+    assert success and np.linalg.norm(solver.residual(xi)) > 1e-6    # above the limit of the stability step
+    assert (Path(solver.odir)/'stability'/'growthrate.mtx').exists()
 
 
 def test_wave_does_not_depend_on_the_step_or_the_speed_guess(wave):

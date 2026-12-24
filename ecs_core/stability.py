@@ -39,10 +39,14 @@ def stability(solver, xi, residual_tol=1e-6):
     growth rates lambda, most unstable first), residual.mtx (Arnoldi Ritz residuals) and the
     unstable modes in solver.odir/stability: unstable_mode_<i> (real part) and, for complex modes,
     unstable_mode_<i>_imag -- all of them, or only the solver.Nsave_modes most unstable (i = 0 is the most
-    unstable). The eigenvalue files always list all Neigen modes. Skipped if xi is not converged."""
+    unstable). The eigenvalue files always list all Neigen modes. Skipped, with a warning, if the residual
+    over Tp is not below residual_tol."""
     model = solver.model
     comm = model.dist.comm
-    if np.linalg.norm(solver.residual(xi)) >= residual_tol:
+    norm = np.linalg.norm(solver.residual(xi))
+    if norm >= residual_tol:
+        logger.warning(f'Stability skipped, no growth rates written: the residual over Tp, {norm:.2e}, is not below '
+                       f'{residual_tol:.0e}. Converge the solution again, or pass a larger residual_tol to stability().')
         return
     method = solver.stability_method
     logger.info(f'Solving linear stability problem around converged solution ({method}) ...')
