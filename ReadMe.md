@@ -49,7 +49,7 @@ physics/                    physical models (Dedalus problems)
   salt_finger_fraser.py     SaltFingerFraser: units of Fraser et al. (2025), models full/LPN/IFSC/MIFSC
   thermohaline_shear.py     ThermohalineShear
   double_diffusion.py       other double-diffusive models (not yet validated)
-  magneto.py                magnetoconvection models (not yet validated)
+  magneto.py                magnetoconvection models (single-mode model not yet validated)
 ecs_core/                   ECS solver
   newton.py                 ECSSolver: Newton-Krylov hookstep solver
   multishoot.py             MultiShootECSSolver: multiple shooting for PO / RPO
@@ -124,9 +124,11 @@ The solver classes are imported from `ecs_core`; Poincaré sections, snapshot an
 | Model | Status | Description |
 |---|---|---|
 | `SaltFinger` | validated | salt-finger convection, fully periodic |
+| `SaltFingerFraser` | validated | salt-finger convection in the units of Fraser et al. (2025), with their reduced models LPN, IFSC and MIFSC; checked against `SaltFinger` |
 | `ThermohalineShear` | validated | thermohaline-shear instability (Radko 2019) |
 | `BoundedSaltFinger`, `DiffusiveConvection`, `ShearedDiffusiveConvection`, `WallShearedDiffusiveConvection` | not validated | other double-diffusive problems |
-| `BoundedQuasiStaticMagnetoConvection`, `BoundedQuasiStaticMagnetoConvection_SingleMode` | not validated | quasi-static magnetoconvection |
+| `BoundedQuasiStaticMagnetoConvection` | validated | quasi-static magnetoconvection; 2-D simulations checked against Bader & Zhu (2023) |
+| `BoundedQuasiStaticMagnetoConvection_SingleMode` | not validated | its single-mode reduction |
 
 All models are imported from the package, e.g. `from physics import SaltFinger`.
 
@@ -146,6 +148,8 @@ python -m pytest tests
 - `test_branches.py`: reading unstable modes (real and complex), branch guesses and the classification of Newton results.
 - `test_tools.py`: snapshot reading, batched distances of a snapshot series (against `shifted_distance`), recurrences, slow points and `symmetry_distance`.
 - `test_salt_finger_fraser.py`: `SaltFingerFraser` against `SaltFinger` after unit conversion (flow map, fluxes, parameter update, EVP); reduced models: LPN and IFSC against the `SaltFinger` options, no mean flow in IFSC, inertia-free fluctuations and the mean-flow equation of MIFSC.
+- `test_flow_properties.py`: flow properties of the double-diffusive models: solver and simulation output, kinetic-energy balance, heat and salt fluxes.
+- `test_bounded_models.py`: wall-bounded models: a time step depends on the state only, and small rolls between stress-free walls against the exact solution.
 - `test_rotation.py`: rotation about $z$ on grid data (pure numpy), and with Dedalus: $R^2$ against the reflections, equivariance of the flow map, screw projection and helical diagnostics.
 - `test_symmetry_group.py`: several symmetries imposed together (`SymmetryGroup`): orders, commutation, multi-line `.sym` files, the projection, the solver map (single `Symmetry` unchanged) and stability without the constraint.
 - `test_regression.py`: two Newton iterations of every solution type (EQ, TW, PO, RPO), with fixed time steps and with CFL, plus Arnoldi stability, on a 32² grid. The results must equal `tests/data/regression_reference.npz` exactly.

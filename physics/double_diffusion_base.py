@@ -80,15 +80,12 @@ class DoubleDiffusion(FluidModel):
         self.p = self.dist.Field(name='p', bases=self.bases)
         # velocity u (Vector)
         self.u = self.dist.VectorField(self.coords, name='u', bases=self.bases)
-        # self.u.change_scales(self.dealias)
         self.u_eq = self.dist.VectorField(self.coords, name='u_eq', bases=self.bases)
         # temperature \theta (scalar)
         self.te = self.dist.Field(name='te', bases=self.bases)
-        # self.te.change_scales(self.dealias)
         self.te_eq = self.dist.Field(name='te_eq', bases=self.bases)
         # salinity s (scalar)
         self.sa = self.dist.Field(name='sa', bases=self.bases)
-        # self.sa.change_scales(self.dealias)
         self.sa_eq = self.dist.Field(name='sa_eq', bases=self.bases)
         # re-collect fields to field list
         self.fields = [self.u, self.te, self.sa]
@@ -103,3 +100,25 @@ class DoubleDiffusion(FluidModel):
         meanprofiles.add_task(h_mean(self.u), name='u') # horizontal averaged x-axis velocity
         meanprofiles.add_task(h_mean(self.te), name='te') # horizontal averaged temperature
         meanprofiles.add_task(h_mean(self.sa), name='sa') # horizontal averaged sanility
+
+    def _diagnostics(self):
+        """Flow properties {name: operator} of the model, each a single number. Used for both the
+        solver output (get_flow_properties) and the simulation output (set_flowproperties)."""
+        raise NotImplementedError
+
+    def _grad_u2(self):
+        """|grad u|^2, all components."""
+        grad_u = de.grad(self.u)
+        return sum(de.dot(grad_u @ e, grad_u @ e) for e in self.coords.unit_vector_fields(self.dist))
+
+    def get_flow_properties(self):
+        vals = {k: op.evaluate()['g'].real for k, op in self._diagnostics().items()}
+        if self.dist.comm.rank == 0:
+            return {k: float(v.item()) for k, v in vals.items()}
+        else:
+            return {}
+
+    def set_flowproperties(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
+        flowproperties = solver.evaluator.add_file_handler(self.odir+'flowproperties', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
+        for name, op in self._diagnostics().items():
+            flowproperties.add_task(op, name=name)

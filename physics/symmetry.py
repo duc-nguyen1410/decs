@@ -329,9 +329,6 @@ class SymmetryOps:
                 coeff_ref[-1] *= -1   # vertical velocity is odd
             else:
                 coeff_ref *= -1 # change sign of scalar
-            # enforce zero mode for odd variable
-            # zero_idx = np.where(kz == 0)[0][0]
-            # coeff_ref[0, :, zero_idx] = 0
             field.load_from_global_coeff_data(coeff_ref)
 
     def rotation_z(self, field, quarter_turns:int):

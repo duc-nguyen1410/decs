@@ -55,7 +55,8 @@ class BoundedSaltFinger(DoubleDiffusion):
         ns = {'np': np,
               'Ra': self.Ra_param, 'Pr': self.Pr_param, 'Rrho': self.Rrho_param, 'tau': self.tau_param, 'Ri': self.Ri_param,
               'ex': ex, 'ey': ey, 'ez': ez,
-              'w': self.u @ ez,
+              'ux': self.u @ ex, 'w': self.u @ ez,
+              'uy': (self.u @ ey) if self.dim == 3 else None,
               'lift': lift,
               'grad_u': grad_u, 'grad_te': grad_te, 'grad_sa': grad_sa, 
               'lap_u': lap_u, 'lap_te': lap_te, 'lap_sa': lap_sa,
@@ -90,94 +91,33 @@ class BoundedSaltFinger(DoubleDiffusion):
         else: # no-slip
             self.ivp_problem.add_equation("u(z='left') = 0")
             self.ivp_problem.add_equation("u(z='right') = 0")
-    def get_flow_properties(self):
-        # ns = self._get_base_namespace()
-        # ex = ns['ex']
-        # w = ns['w']
-        ex = self.coords.unit_vector_fields(self.dist)[0]
+    def _diagnostics(self):
         ez = self.coords.unit_vector_fields(self.dist)[-1]
-        ux = self.u @ ex
         w = self.u @ ez
         Ra = self.params['Ra']
         Pr = self.params['Pr']
         Rrho = self.params['Rrho']
         tau = self.params['tau']
-        #
-        z, = self.dist.local_grids(self.bases[-1])
         Lz = self.bases[-1].bounds[1]
-        #
         dz = lambda A: de.Differentiate(A, self.coords['z']) 
         if self.dim == 2:
             h_mean = lambda A: de.Average(A,'x')
         else:
             h_mean = lambda A: de.Average(A,('x', 'y'))
-        # Heat and salt fluxes
-        Jt = 1-h_mean(dz(self.te))(z=0)
-        Js = 1-h_mean(dz(self.sa))(z=0)
-        # Nusselt and Sherwood numbers 
-        Nu = 1+h_mean(np.sqrt(Pr*Ra)*w*self.te - dz(self.te))(z=Lz/2)
-        Sh = 1+h_mean(np.sqrt(Pr*Ra)/tau*w*self.sa - dz(self.sa))(z=Lz/2)
-        # Energy
-        grad_u = de.grad(self.u)
-        D = de.Average(Pr*(de.dot(grad_u @ ex, grad_u @ ex) + de.dot(grad_u @ ez, grad_u @ ez))) # Viscous dissipation
-        I = de.Average(Pr*Ra*(self.te-self.sa/Rrho)*w) # kinetic energy input by bouyancy
-        I_t = de.Average(Pr*Ra*self.te*w) # kinetic energy input by temperature-induced bouyancy
-        I_s = de.Average(-Pr*Ra*self.sa*w/Rrho) # kinetic energy input by salinity-induced bouyancy
-        # .evaluate() returns a field object
-        # ['g'] accesses the grid data
-        # Heat and salt fluxes
-        Jt_val = Jt.evaluate()['g'].real
-        Js_val = Js.evaluate()['g'].real
-        # Nusselt and Sherwood numbers 
-        Nu_val = Nu.evaluate()['g'].real
-        Sh_val = Sh.evaluate()['g'].real
-        D_val = D.evaluate()['g'].real
-        I_val = I.evaluate()['g'].real
-        I_t_val = I_t.evaluate()['g'].real
-        I_s_val = I_s.evaluate()['g'].real
-        if self.dist.comm.rank == 0:
-            return {'Jt': float(Jt_val.item()),
-                    'Js': float(Js_val.item()),
-                    'Nu': float(Nu_val.item()),
-                    'Sh': float(Sh_val.item()),
-                    'D': float(D_val.item()),
-                    'I': float(I_val.item()),
-                    'I_t': float(I_t_val.item()),
-                    'I_s': float(I_s_val.item())}
-        else:
-            return {}
+        return {'Jt': 1+h_mean(dz(self.te))(z=0),                                         # heat flux at the wall
+                'Js': 1+h_mean(dz(self.sa))(z=0),                                         # salt flux at the wall
+                'Nu': 1-h_mean(np.sqrt(Pr*Ra)*w*self.te - dz(self.te))(z=Lz/2),           # Nusselt number, mid-plane
+                'Sh': 1-h_mean(np.sqrt(Pr*Ra)/tau*w*self.sa - dz(self.sa))(z=Lz/2),       # Sherwood number, mid-plane
+                'D': np.sqrt(Pr/Ra) * de.Average(self._grad_u2()),                        # viscous dissipation
+                'I': de.Average((self.te-self.sa/Rrho)*w),                                # kinetic energy input by buoyancy
+                'I_t': de.Average(self.te*w),                                             # ... by temperature-induced buoyancy
+                'I_s': de.Average(-self.sa*w/Rrho)}                                       # ... by salinity-induced buoyancy
         
     def set_snapshots(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
         snapshots = solver.evaluator.add_file_handler(self.odir+'snapshots', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
         snapshots.add_task(self.te, name='te')
         snapshots.add_task(self.sa, name='sa')
         snapshots.add_task(self.u, name='u')
-        
-    def set_flowproperties(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
-        ex = self.coords.unit_vector_fields(self.dist)[0]
-        ez = self.coords.unit_vector_fields(self.dist)[-1]
-        w = self.u @ ez
-        Ra = self.params['Ra']
-        Pr = self.params['Pr']
-        Rrho = self.params['Rrho']
-        tau = self.params['tau']
-        z, = self.dist.local_grids(self.bases[-1])
-        Lz = self.bases[-1].bounds[1]
-        dz = lambda A: de.Differentiate(A, self.coords['z']) 
-        if self.dim == 2:
-            h_mean = lambda A: de.Average(A,'x')
-        else:
-            h_mean = lambda A: de.Average(A,('x', 'y'))
-        flowproperties = solver.evaluator.add_file_handler(self.odir+'flowproperties', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
-        flowproperties.add_task(1 - h_mean(dz(self.te))(z=Lz/2), name='Jt')
-        flowproperties.add_task(1 - h_mean(dz(self.sa))(z=Lz/2), name='Js')
-        flowproperties.add_task(1 + h_mean(np.sqrt(Pr*Ra)*w*self.te - dz(self.te))(z=Lz/2), name='Nu') # Nusselt number
-        flowproperties.add_task(1 + h_mean(np.sqrt(Pr*Ra)/tau*w*self.sa - dz(self.sa))(z=Lz/2), name='Sh') # Sherwood number
-        grad_u = de.grad(self.u)
-        flowproperties.add_task(de.Average(Pr*(de.dot(grad_u @ ex, grad_u @ ex) + de.dot(grad_u @ ez, grad_u @ ez))), name='D') # Viscous dissipation
-        flowproperties.add_task(de.Average(Pr*Ra*(self.te-self.sa/Rrho)*w), name='I') # kinetic energy input by bouyancy
-        flowproperties.add_task(de.Average(Pr*Ra*self.te*w), name='I_t') # kinetic energy input by temperature-induced bouyancy
-        flowproperties.add_task(de.Average(-Pr*Ra*self.sa*w/Rrho), name='I_s') # kinetic energy input by salinity-induced bouyancy
 
 class DiffusiveConvection(DoubleDiffusion):
     def build_problems(self):
@@ -213,10 +153,6 @@ class DiffusiveConvection(DoubleDiffusion):
         # Periodic Governing Equations
         self.ivp_problem.add_equation("trace(grad(u)) + tau_p = 0")
         self.ivp_problem.add_equation("integ(p) = 0") 
-        # velocity nondimensionalization by thermal diffusivity
-        # self.ivp_problem.add_equation("dt(u) + grad(p) - Pr*lap(u) - Pr*Ra*(te-Lambda*sa)*ez + tau_u = - u@grad(u)")
-        # self.ivp_problem.add_equation("dt(te) - lap(te) - w + tau_te = - u@grad(te)")
-        # self.ivp_problem.add_equation("dt(sa) - tau*lap(sa) - w + tau_sa = - u@grad(sa)")
         # velocity nondimensionalization by free-fall velocity
         self.ivp_problem.add_equation("dt(u) + grad(p) - np.sqrt(Pr/Ra)*lap(u) - (te-Lambda*sa)*ez + tau_u = - u@grad(u)")
         self.ivp_problem.add_equation("dt(te) - (1.0/np.sqrt(Pr*Ra))*lap(te) - w + tau_te = - u@grad(te)")
@@ -313,8 +249,6 @@ class ShearedDiffusiveConvection(DoubleDiffusion):
              }
         vars = [self.p, self.u, self.te, self.sa, 
                 tau_p, tau_u, tau_te, tau_sa]
-        # if self.params['stokes']:
-        #     vars.append(tau_u)
         self.ivp_problem = de.IVP(vars, namespace=ns)
         # Governing Equations
         self.ivp_problem.add_equation("trace(grad_u) + tau_p = 0")
@@ -328,7 +262,7 @@ class ShearedDiffusiveConvection(DoubleDiffusion):
         self.ivp_problem.add_equation("integ(u) = 0") 
         self.ivp_problem.add_equation("integ(te) = 0") 
         self.ivp_problem.add_equation("integ(sa) = 0") 
-    def get_flow_properties(self):
+    def _diagnostics(self):
         ex = self.coords.unit_vector_fields(self.dist)[0]
         ez = self.coords.unit_vector_fields(self.dist)[-1]
         ux = self.u @ ex
@@ -343,78 +277,19 @@ class ShearedDiffusiveConvection(DoubleDiffusion):
         baru = self.dist.Field(bases=self.bases[-1])
         A_s = np.sqrt((Lambda-1.0)/Ri)
         baru['g'] = A_s*np.sin(2*np.pi*z)
-        # Nusselt and Sherwood numbers 
-        Nu = 1 + de.Average(w*self.te)*np.sqrt(Pr*Ra)
-        Sh = 1 + de.Average(w*self.sa)*np.sqrt(Pr*Ra)/tau
-        grad_u = de.grad(self.u)
-        # D = D_base + D_fluc
-        # D_base = np.sqrt(Pr/Ra) * 2 * (np.pi**2) * (A_s**2)
-        # save D_fluc
-        D = np.sqrt(Pr/Ra) * de.Average(de.dot(grad_u @ ex, grad_u @ ex) + de.dot(grad_u @ ez, grad_u @ ez)) # Viscous dissipation, TODO: complete 3D calculation
-        I = de.Average((self.te-Lambda*self.sa)*w) # kinetic energy input by bouyancy
-        I_t = de.Average(self.te*w) # kinetic energy input by temperature-induced bouyancy
-        I_s = de.Average(-Lambda*self.sa*w) # kinetic energy input by salinity-induced bouyancy
-        I_shear = de.Average(-ux * w * dz(baru)) # kinetic energy input by background shear
-                
-        # .evaluate() returns a field object
-        # ['g'] accesses the grid data
-        # Nusselt and Sherwood numbers 
-        Nu_val = Nu.evaluate()['g'].real
-        Sh_val = Sh.evaluate()['g'].real
-        D_val = D.evaluate()['g'].real
-        I_val = I.evaluate()['g'].real
-        I_t_val = I_t.evaluate()['g'].real
-        I_s_val = I_s.evaluate()['g'].real
-        I_shear_val = I_shear.evaluate()['g'].real
-        if self.dist.comm.rank == 0:
-            return {'Nu': float(Nu_val.item()),
-                    'Sh': float(Sh_val.item()),
-                    'D': float(D_val.item()),
-                    'I_shear': float(I_shear_val.item()),
-                    'I': float(I_val.item()),
-                    'I_t': float(I_t_val.item()),
-                    'I_s': float(I_s_val.item())}
-        else:
-            return {}
+        return {'Nu': 1 + de.Average(w*self.te)*np.sqrt(Pr*Ra),            # Nusselt number
+                'Sh': 1 + de.Average(w*self.sa)*np.sqrt(Pr*Ra)/tau,        # Sherwood number
+                'D': np.sqrt(Pr/Ra) * de.Average(self._grad_u2()),         # viscous dissipation of the deviation from the background shear
+                'I_shear': de.Average(-ux * w * dz(baru)),                 # kinetic energy input by background shear
+                'I': de.Average((self.te-Lambda*self.sa)*w),               # kinetic energy input by buoyancy
+                'I_t': de.Average(self.te*w),                              # ... by temperature-induced buoyancy
+                'I_s': de.Average(-Lambda*self.sa*w)}                      # ... by salinity-induced buoyancy
         
     def set_snapshots(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
         snapshots = solver.evaluator.add_file_handler(self.odir+'snapshots', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
         snapshots.add_task(self.u, name='u')
         snapshots.add_task(self.te, name='te')
         snapshots.add_task(self.sa, name='sa')
-        
-    def set_flowproperties(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
-        ex = self.coords.unit_vector_fields(self.dist)[0]
-        ez = self.coords.unit_vector_fields(self.dist)[-1]
-        ux = self.u @ ex
-        w = self.u @ ez
-        Ra = self.params['Ra']
-        Pr = self.params['Pr']
-        Lambda = self.params['Lambda']
-        tau = self.params['tau']
-        Ri = self.params['Ri']
-        z, = self.dist.local_grids(self.bases[-1])
-        Lz = self.bases[-1].bounds[1]
-        dz = lambda A: de.Differentiate(A, self.coords['z']) 
-        baru = self.dist.Field(bases=self.bases[-1])
-        A_s = np.sqrt((Lambda-1.0)/Ri)
-        baru['g'] = A_s*np.sin(2*np.pi*z)
-        if self.dim == 2:
-            h_mean = lambda A: de.Average(A,'x')
-        else:
-            h_mean = lambda A: de.Average(A,('x', 'y'))
-        flowproperties = solver.evaluator.add_file_handler(self.odir+'flowproperties', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
-        flowproperties.add_task(1+np.sqrt(Pr*Ra)*de.Average(w*self.te), name='Nu') # Nusselt number
-        flowproperties.add_task(1+np.sqrt(Pr*Ra)/tau*de.Average(w*self.sa), name='Sh') # Sherwood number
-        grad_u = de.grad(self.u)
-        # D = D_base + D_fluc
-        # D_base = np.sqrt(Pr/Ra) * 2 * (np.pi**2) * (A_s**2)
-        # save D_fluc
-        flowproperties.add_task(np.sqrt(Pr/Ra) * de.Average(de.dot(grad_u @ ex, grad_u @ ex) + de.dot(grad_u @ ez, grad_u @ ez)), name='D') # Viscous dissipation
-        flowproperties.add_task(de.Average(-ux * w * dz(baru)), name='I_shear') # kinetic energy input by background shear
-        flowproperties.add_task(de.Average((self.te-Lambda*self.sa)*w), name='I') # kinetic energy input by bouyancy
-        flowproperties.add_task(de.Average(self.te*w), name='I_t') # kinetic energy input by temperature-induced bouyancy
-        flowproperties.add_task(de.Average(-Lambda*self.sa*w), name='I_s') # kinetic energy input by salinity-induced bouyancy
 
 class WallShearedDiffusiveConvection(DoubleDiffusion):
     def build_ivp_problem(self):
@@ -462,6 +337,7 @@ class WallShearedDiffusiveConvection(DoubleDiffusion):
               'Ra': self.Ra_param, 'Pr': self.Pr_param, 'Lambda': self.Lambda_param, 'tau': self.tau_param, 'Ri': self.Ri_param,
               'ex': ex, 'ey': ey, 'ez': ez,
               'ux': self.u @ ex, 'w': self.u @ ez,
+              'uy': (self.u @ ey) if self.dim == 3 else None,
               'lift': lift,
               'grad_u': grad_u, 'grad_te': grad_te, 'grad_sa': grad_sa, 
               'lap_u': lap_u, 'lap_te': lap_te, 'lap_sa': lap_sa,
@@ -496,7 +372,7 @@ class WallShearedDiffusiveConvection(DoubleDiffusion):
         else: # no-slip
             self.ivp_problem.add_equation("u(z='left') = 0")
             self.ivp_problem.add_equation("u(z='right') = 0")
-    def get_flow_properties(self):
+    def _diagnostics(self):
         ex = self.coords.unit_vector_fields(self.dist)[0]
         ez = self.coords.unit_vector_fields(self.dist)[-1]
         ux = self.u @ ex
@@ -506,8 +382,6 @@ class WallShearedDiffusiveConvection(DoubleDiffusion):
         Lambda = self.params['Lambda']
         tau = self.params['tau']
         Ri = self.params['Ri']
-        #
-        z, = self.dist.local_grids(self.bases[-1])
         Lz = self.bases[-1].bounds[1]
         Uw = 1.0/np.sqrt(Ri)
         dz = lambda A: de.Differentiate(A, self.coords['z']) 
@@ -515,80 +389,21 @@ class WallShearedDiffusiveConvection(DoubleDiffusion):
             h_mean = lambda A: de.Average(A,'x')
         else:
             h_mean = lambda A: de.Average(A,('x', 'y'))
-        # Heat and salt fluxes
-        Jt = 1.0-h_mean(dz(self.te))(z=0)
-        Js = 1.0-h_mean(dz(self.sa))(z=0)
-        # Nusselt and Sherwood numbers 
-        Nu = 1+h_mean(np.sqrt(Pr*Ra)*w*self.te - dz(self.te))(z=Lz/2)
-        Sh = 1+h_mean(np.sqrt(Pr*Ra)/tau*w*self.sa - dz(self.sa))(z=Lz/2)
-        grad_u = de.grad(self.u)
-        D = np.sqrt(Pr/Ra) * (1 + de.Average(de.dot(grad_u @ ex, grad_u @ ex) + de.dot(grad_u @ ez, grad_u @ ez))) # Viscous dissipation, TODO: complete 3D calculation
-        I = de.Average((self.te-Lambda*self.sa)*w) # kinetic energy input by bouyancy
-        I_t = de.Average(self.te*w) # kinetic energy input by temperature-induced bouyancy
-        I_s = de.Average(-Lambda*self.sa*w) # kinetic energy input by salinity-induced bouyancy
-        tau_w = 1+0.5*(h_mean(dz(ux))(z=0)+h_mean(dz(ux))(z=Lz)) # wall-shear stress
-        I_w = np.sqrt(Pr/Ra)*tau_w*Uw # kinetic energy input by wall-shear stress
-        # .evaluate() returns a field object
-        # ['g'] accesses the grid data
-        # Heat and salt fluxes at wall
-        Jt_val = Jt.evaluate()['g'].real
-        Js_val = Js.evaluate()['g'].real
-        # Nusselt and Sherwood numbers at mid-plane
-        Nu_val = Nu.evaluate()['g'].real
-        Sh_val = Sh.evaluate()['g'].real
-        D_val = D.evaluate()['g'].real
-        I_val = I.evaluate()['g'].real
-        I_t_val = I_t.evaluate()['g'].real
-        I_s_val = I_s.evaluate()['g'].real
-        I_w_val = I_w.evaluate()['g'].real
-        if self.dist.comm.rank == 0:
-            return {'Jt': float(Jt_val.item()),
-                    'Js': float(Js_val.item()),
-                    'Nu': float(Nu_val.item()),
-                    'Sh': float(Sh_val.item()),
-                    'D': float(D_val.item()),
-                    'I_w': float(I_w_val.item()),
-                    'I': float(I_val.item()),
-                    'I_t': float(I_t_val.item()),
-                    'I_s': float(I_s_val.item())}
-        else:
-            return {}
+        tau_w = Uw+0.5*(h_mean(dz(ux))(z=0)+h_mean(dz(ux))(z=Lz)) # base shear Uw + perturbation
+        slip = de.Average(dz(ux)) # zero for no-slip walls
+        return {'Jt': 1.0-h_mean(dz(self.te))(z=0),                                       # heat flux at the wall
+                'Js': 1.0-h_mean(dz(self.sa))(z=0),                                       # salt flux at the wall
+                'Nu': 1+h_mean(np.sqrt(Pr*Ra)*w*self.te - dz(self.te))(z=Lz/2),           # Nusselt number, mid-plane
+                'Sh': 1+h_mean(np.sqrt(Pr*Ra)/tau*w*self.sa - dz(self.sa))(z=Lz/2),       # Sherwood number, mid-plane
+                'D': np.sqrt(Pr/Ra) * (Uw**2 + 2*Uw*slip + de.Average(self._grad_u2())),  # viscous dissipation of the whole flow
+                'I_w': np.sqrt(Pr/Ra)*Uw*(tau_w + slip),                                  # kinetic energy input by wall-shear stress
+                'I': de.Average((self.te-Lambda*self.sa)*w),                              # kinetic energy input by buoyancy
+                'I_t': de.Average(self.te*w),                                             # ... by temperature-induced buoyancy
+                'I_s': de.Average(-Lambda*self.sa*w),                                     # ... by salinity-induced buoyancy
+                'tau_w': tau_w}                                                           # wall-shear stress
         
     def set_snapshots(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
         snapshots = solver.evaluator.add_file_handler(self.odir+'snapshots', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
         snapshots.add_task(self.u, name='u')
         snapshots.add_task(self.te, name='te')
         snapshots.add_task(self.sa, name='sa')
-        
-    def set_flowproperties(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
-        ex = self.coords.unit_vector_fields(self.dist)[0]
-        ez = self.coords.unit_vector_fields(self.dist)[-1]
-        ux = self.u @ ex
-        w = self.u @ ez
-        Ra = self.params['Ra']
-        Pr = self.params['Pr']
-        Lambda = self.params['Lambda']
-        tau = self.params['tau']
-        Ri = self.params['Ri']
-        z, = self.dist.local_grids(self.bases[-1])
-        Lz = self.bases[-1].bounds[1]
-        dz = lambda A: de.Differentiate(A, self.coords['z']) 
-        Uw = 1.0/np.sqrt(Ri)
-        if self.dim == 2:
-            h_mean = lambda A: de.Average(A,'x')
-        else:
-            h_mean = lambda A: de.Average(A,('x', 'y'))
-        flowproperties = solver.evaluator.add_file_handler(self.odir+'flowproperties', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
-        flowproperties.add_task(1-h_mean(dz(self.te))(z=0), name='Jt') # heat flux at wall
-        flowproperties.add_task(1-h_mean(dz(self.sa))(z=0), name='Js') # mass flux at wall
-        flowproperties.add_task(1+h_mean(np.sqrt(Pr*Ra)*w*self.te - dz(self.te))(z=Lz/2), name='Nu') # Nusselt number
-        flowproperties.add_task(1+h_mean(np.sqrt(Pr*Ra)/tau*w*self.sa - dz(self.sa))(z=Lz/2), name='Sh') # Sherwood number
-        grad_u = de.grad(self.u)
-        flowproperties.add_task(np.sqrt(Pr/Ra) * (1 + de.Average(de.dot(grad_u @ ex, grad_u @ ex) + de.dot(grad_u @ ez, grad_u @ ez))), name='D') # Viscous dissipation
-        tau_w = 1+0.5*(h_mean(dz(ux))(z=0)+h_mean(dz(ux))(z=Lz)) # wall-shear stress
-        I_w = np.sqrt(Pr/Ra)*tau_w*Uw # kinetic energy input by wall-shear stress
-        flowproperties.add_task(tau_w, name='tau_w') # wall-shear stress
-        flowproperties.add_task(I_w, name='I_w') # kinetic energy input by wall-shear stress
-        flowproperties.add_task(de.Average((self.te-Lambda*self.sa)*w), name='I') # kinetic energy input by bouyancy
-        flowproperties.add_task(de.Average(self.te*w), name='I_t') # kinetic energy input by temperature-induced bouyancy
-        flowproperties.add_task(de.Average(-Lambda*self.sa*w), name='I_s') # kinetic energy input by salinity-induced bouyancy

@@ -105,15 +105,12 @@ class MagnetoConvection(FluidModel):
         self.p = self.dist.Field(name='p', bases=self.bases)
         # velocity u (Vector)
         self.u = self.dist.VectorField(self.coords, name='u', bases=self.bases)
-        # self.u.change_scales(self.dealias)
         self.u_eq = self.dist.VectorField(self.coords, name='u_eq', bases=self.bases)
         # temperature \theta (scalar)
         self.te = self.dist.Field(name='te', bases=self.bases)
-        # self.te.change_scales(self.dealias)
         self.te_eq = self.dist.Field(name='te_eq', bases=self.bases)
         # electric potential \Phi (scalar)
         self.Phi = self.dist.Field(name='Phi', bases=self.bases)
-        # self.Phi.change_scales(self.dealias)
         self.Phi_eq = self.dist.Field(name='Phi_eq', bases=self.bases)
 
         # Newton solver now sees [u, Phi, te], save 'te' as last element for preview if needed
@@ -297,28 +294,14 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
         snapshots.add_task(self.te, name='te')
         
     def set_flowproperties(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
-        ex = self.coords.unit_vector_fields(self.dist)[0]
-        ez = self.coords.unit_vector_fields(self.dist)[-1]
-        w = self.u @ ez
-        Q = self.params['Q']
-        Pr = self.params['Pr']
         Ra = self.params['Ra']
-        use_scaled_Ra = self.params.get('scale_Ra_c', False)
-        if use_scaled_Ra:
-            Rac = critical_rayleigh(Q)
-            Ra = Ra*Rac
-        if self.dim == 2:
-            h_mean = lambda A: de.Average(A,'x')
-        else:
-            h_mean = lambda A: de.Average(A,('x', 'y'))
-        dz = lambda A: de.Differentiate(A, self.coords['z'])
-        z, = self.dist.local_grids(self.bases[-1])
+        if self.params.get('scale_Ra_c', False):
+            Ra = Ra*critical_rayleigh(self.params['Q'])
+        ops = self._flow_property_operators()
         flowproperties = solver.evaluator.add_file_handler(self.odir+'flowproperties', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
-        flowproperties.add_task(1-h_mean(dz(self.te))(z=0), name='Nu') # Nusselt number
-        grad_u = de.grad(self.u)
-        grad_u2 = sum(de.dot(grad_u @ e, grad_u @ e) for e in self.coords.unit_vector_fields(self.dist)) # |grad u|^2, all components
-        flowproperties.add_task(de.Average(np.sqrt(Pr/Ra)*grad_u2), name='D') # Viscous dissipation
-        flowproperties.add_task(de.Average(self.te*w), name='I') # kinetic energy input by bouyancy
+        flowproperties.add_task(ops['Nu_p'], name='Nu') # Nusselt number
+        flowproperties.add_task(np.sqrt(self.params['Pr']/Ra)*ops['grad_u2'], name='D') # Viscous dissipation
+        flowproperties.add_task(ops['I'], name='I') # kinetic energy input by bouyancy
 
     def set_meanprofiles(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
         if self.dim == 2:
@@ -390,7 +373,6 @@ class MagnetoConvection_SingleMode(FluidModel):
         else:
             raise ValueError("The single-mode ansatz needs a bounded domain.")
         self.bases = (z_basis,)
-        # print("# of bases: ",len(self.bases))
         
     def build_fields(self):
         # pressure p (scalar)
@@ -516,14 +498,12 @@ class MagnetoConvection_SingleMode(FluidModel):
                 self.preview_ax.set_xlabel('x' if ky == 0 else 'along (kx, ky)')
                 self.preview_ax.set_ylabel('z')
                 self.preview_fig.colorbar(self.preview_im)
-                # self.preview_ax.set_title("Salt Concentration") 
                 self.preview_fig.canvas.draw()
                 self.preview_fig.canvas.flush_events()  
             else:
                 self.preview_im.set_array(temperature.ravel())
                 v_min, v_max = np.min(temperature), np.max(temperature)
                 self.preview_im.set_clim(vmin=v_min, vmax=v_max)
-                # self.preview_ax.set_title(f"Salt Concentration at time {self.sim_time:.2f}")
                 self.preview_fig.canvas.draw()
                 self.preview_fig.canvas.flush_events()  
     
@@ -541,7 +521,6 @@ class BoundedQuasiStaticMagnetoConvection_SingleMode(MagnetoConvection_SingleMod
         tau_Phi1 = self.dist.Field(name='tau_Phi1'); tau_Phi2 = self.dist.Field(name='tau_Phi2')
         
         # Substitutions and Lifts
-        z = self.dist.local_grids(self.bases[-1])
         lift_basis1 = self.bases[-1].derivative_basis(1)
         lift_basis2 = self.bases[-1].derivative_basis(2)
         lift1 = lambda A: de.Lift(A, lift_basis1, -1)
@@ -604,7 +583,6 @@ class BoundedQuasiStaticMagnetoConvection_SingleMode(MagnetoConvection_SingleMod
         self.ivp_problem.add_equation("Jx0 = V0")
         self.ivp_problem.add_equation("Jy0 = - U0")
 
-        # self.ivp_problem.add_equation("p(z='left') = 0")
         self.ivp_problem.add_equation("integ(p) = 0") 
 
         # boundary condition
@@ -640,7 +618,6 @@ class BoundedQuasiStaticMagnetoConvection_SingleMode(MagnetoConvection_SingleMod
 
     def get_flow_properties(self):
         #
-        z = self.dist.local_grids(self.bases[-1])
         
         dz = lambda A: de.Differentiate(A, self.coords) 
         # Nusselt number

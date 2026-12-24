@@ -41,11 +41,10 @@ class MyModel(DoubleDiffusion):
         for v in ['u', 'te', 'sa']:
             self.ivp_problem.add_equation(f"integ({v}) = 0")
 
-    def get_flow_properties(self):
-        """Scalar diagnostics of the current state, as a dict of floats."""
+    def _diagnostics(self):
+        """Flow properties {name: operator}, for the solver logs and the simulation output."""
         ez = self.coords.unit_vector_fields(self.dist)[-1]
-        Nu = 1 - de.Average((self.u @ ez)*self.te)
-        return {'Nu': float(Nu.evaluate()['g'].real.flat[0])}
+        return {'Nu': 1 - de.Average((self.u @ ez)*self.te)}
 ```
 
 ## Option 2: subclass `FluidModel`
