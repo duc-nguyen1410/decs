@@ -121,10 +121,11 @@ class KrylovReuse:
             Z, W = np.hstack([self.Z, Z]), np.hstack([self.W, W])
         self.Z, self.W = Z[:, -self.nmax:], W[:, -self.nmax:]
 
-    def preconditioner(self):
-        """v -> M^-1 v, or None if nothing is stored yet."""
+    def preconditioner(self, rest=None):
+        """v -> M^-1 v, or None if nothing is stored yet. rest: another preconditioner for the part of
+        v outside span(W), instead of -1 (SaltSolve)."""
         if self.Z is None:
-            return None
+            return rest
         norms = np.linalg.norm(self.W, axis=0)
         U, d, Vt = np.linalg.svd(self.W/norms, full_matrices=False)
         keep = d > self.rcond*d[0]             # directions repeated in several solves are used once
@@ -133,7 +134,8 @@ class KrylovReuse:
 
         def apply(v):
             c = U.T @ v
-            return ZV @ c - (v - U @ c)
+            r = v - U @ c
+            return ZV @ c + (rest(r) if rest else -r)
         return apply
 
 
@@ -155,12 +157,12 @@ def gmres_hookstep(matvec, b, kmax, radius, kmin=1, min_error=0.0, comm=None, re
     if root:
         r = -b
         beta = np.linalg.norm(r)
-        Q = np.zeros((b.size, kmax+1))
+        Q = np.zeros((b.size, kmax+1), order='F')  # by columns: orthogonalize is several times faster
         H = np.zeros((kmax+1, kmax))
         Q[:, 0] = r/beta if beta > 0 else r
         precondition = reuse.preconditioner() if reuse is not None else None
         if precondition is not None:
-            P = np.zeros((b.size, kmax))
+            P = np.zeros((b.size, kmax), order='F')
 
     for k in range(1, kmax+1):
         z = Q[:, k-1] if root else None

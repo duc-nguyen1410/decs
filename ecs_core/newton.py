@@ -22,16 +22,18 @@ Module layout
 -------------
     newton.py     ECSSolver: unknowns, maps G / DG, Jacobian, Newton loop
     krylov.py     GMRES with hookstep and trust region (pure numpy)
+    salt_solve.py sparse salinity solve, preconditioner for steady_dt
     stability.py  Floquet stability analysis
     coarse.py     stability with a coarse-grid preconditioner
     output.py     run log, CSV and parameter files
 """
 import logging
 import numpy as np
-from physics.symmetry import Symmetry, as_symmetry
+from physics.symmetry import Symmetry, SymmetryGroup, as_symmetry
 from . import krylov
 from . import output
 from . import stability as stability_mod
+from .salt_solve import SaltSolve
 
 logging.getLogger('solvers').setLevel(logging.WARNING)
 logging.getLogger('subsystems').setLevel(logging.WARNING)
@@ -94,6 +96,10 @@ class ECSSolver:
         # residual over Tp stops decreasing, the solve continues with the flow map.
         self.steady_dt = p.get('steady_dt', None)
         self.steady_krylov_dim = p.get('steady_krylov_dim', 200)
+        # with steady_dt: precondition GMRES with a sparse solve of the salinity equation that includes
+        # the flow of the state (salt_solve.py), for models where salinity diffuses slowly
+        self.salt_solve = p.get('salt_solve', False)
+        self._salt = None
         self._steady = False  # True while solve() uses the one-step map
         # stability
         self.computeStability = p.get('computeStability', False)
@@ -159,7 +165,9 @@ class ECSSolver:
     # ------------------------------------------------------------------
     def return_map(self, x0, Tp: float, ax: float = 0, ay: float = 0, az: float = 0):
         """sigma S(ax, ay, az) F^Tp(x0) (P S(ax, ay, az) F^Tp(x0) for a SymmetryGroup).
-        During a steady_dt solve: sigma [step_dt(x0) + ax*drift_x + ay*drift_y + az*drift_z]."""
+        During a steady_dt solve: P [step_dt(x0) + ax*drift_x + ay*drift_y + az*drift_z], P the
+        projection also for a single Symmetry: applying it once leaves round-off in the patterns it
+        forbids, which costs GMRES vectors."""
         if self._steady:
             x = self.model.step_map(x0, self.steady_dt)
             for name, a in (('ax', ax), ('ay', ay), ('az', az)):
@@ -172,8 +180,9 @@ class ECSSolver:
             if relative_sigma.is_nontrivial():
                 x = self.model.apply_symmetry(x, relative_sigma)
         # imposed symmetry constraint (one symmetry, or the projection for a SymmetryGroup)
-        if self.sigma.is_nontrivial():
-            x = self.sigma.impose(self.model, x)
+        sigma = self._projection if self._steady else self.sigma
+        if sigma.is_nontrivial():
+            x = sigma.impose(self.model, x)
         return x
 
     def _drift(self, name, x):
@@ -256,12 +265,15 @@ class ECSSolver:
         matvec = self._jacobian(xi, phi_base)
         if self._steady:
             kmax, min_error, rel_tol = self.steady_krylov_dim, 0.0, self.gmres_rel_tol or 1e-3
+            if self._salt is not None:
+                x, Tp, *shifts = self.unpack_xi(xi)
+                self._salt.update(x, [a/Tp for a in shifts])
         else:
             kmax, min_error, rel_tol = self.krylov_dim, self.gmres_min_error, self.gmres_rel_tol
         Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(
             matvec, residual, kmax, self.trust_radius,
             kmin=self.krylov_dim_min, min_error=min_error, comm=comm, rel_tol=rel_tol,
-            reuse=None if self._steady else self._reuse)
+            reuse=self._salt if self._steady else self._reuse)
         # steady solve: did GMRES use all its vectors without reaching the tolerance?
         self._gmres_stalled = self._steady and krylov.bcast_value(
             comm, krylov.linear_residual(H, beta, k) >= rel_tol if krylov.is_root(comm) else None)
@@ -292,6 +304,12 @@ class ECSSolver:
         self.az = az if Rzsearch else 0.0
         self._reuse = krylov.KrylovReuse(self.krylov_reuse) if self.krylov_reuse else None
         self._steady = self.steady_dt is not None
+        if self._steady:
+            self._projection = self.sigma if isinstance(self.sigma, SymmetryGroup) else SymmetryGroup(self.sigma)
+        # its own store: the vectors of the one-step map do not fit the flow map after a fallback
+        self._salt = SaltSolve(self.model, self.steady_dt, self._projection,
+                               krylov.KrylovReuse(self.krylov_reuse) if self.krylov_reuse else None
+                               ) if self._steady and self.salt_solve else None
         if self._steady and self.Tsearch:
             raise ValueError("steady_dt is for equilibria and travelling waves: it cannot be used "
                              "with a searched period.")

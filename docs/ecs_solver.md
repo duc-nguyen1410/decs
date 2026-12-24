@@ -44,6 +44,7 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 | `cfl_number` | `None` | automatic time step: `solve()` sets the model's `init_dt` from the initial guess for this CFL number, e.g. `0.3`, see [below](#automatic-time-step) (`None`: the `init_dt` given to the model) |
 | `steady_dt` | `None` | equilibria and traveling waves: Newton on one implicit time step of this size instead of the flow map, see [here](preconditioning.md#1-one-implicit-step-steady_dt) |
 | `steady_krylov_dim` | `200` | maximum Krylov vectors per Newton step with `steady_dt` |
+| `salt_solve` | `False` | with `steady_dt`: also invert the salinity equation with the flow of the state, for slowly diffusing salinity (needed for thermohaline shear), see [here](preconditioning.md#slowly-diffusing-salinity-salt_solve) |
 | `trust_radius` | `1.0` | initial trust radius of the hookstep |
 | `trust_radius_max` | `trust_radius` | largest radius the trust region may grow back to |
 | `trust_radius_min` | `1e-4` | smallest radius |
@@ -92,7 +93,7 @@ where $C$ is `cfl_number` and $f$ is the largest grid-crossing frequency at 20 t
 
 ### Faster solves
 
-[Faster Newton and stability solves](preconditioning.md) explains the three options that reduce the number or the cost of the flow maps: one implicit step for equilibria and traveling waves (`steady_dt`), reuse of GMRES vectors between Newton steps (`krylov_reuse`), and coarse-grid stability (`stability_method='coarse'`).
+[Faster Newton and stability solves](preconditioning.md) explains the options that reduce the number or the cost of the flow maps: one implicit step for equilibria and traveling waves (`steady_dt`, with `salt_solve` for slowly diffusing salinity), reuse of GMRES vectors between Newton steps (`krylov_reuse`), and coarse-grid stability (`stability_method='coarse'`).
 
 ## Multiple shooting
 
@@ -142,6 +143,8 @@ To impose several commuting symmetries $\sigma_1, \dots, \sigma_m$ together, put
 $$G(x) = P\,S(a)\,F^{T_p}(x), \qquad P = P_1 \cdots P_m, \qquad P_i = \frac{1}{n_i}\sum_{k=0}^{n_i-1} \sigma_i^k \quad (\sigma_i^{n_i} = 1),$$
 
 the projection onto the states invariant under every $\sigma_i$ ($P_i = (1+\sigma_i)/2$ for an involution; for two, $P = (1 + \sigma_1 + \sigma_2 + \sigma_1\sigma_2)/4$). Applying the product $\sigma_1\sigma_2$ alone would not do this: it only imposes the single symmetry $\sigma_1\sigma_2$. Directions that break any $\sigma_i$ are mapped to zero by $DG$, so Newton cannot move along them. The orders $n_i$ come from the shifts and reflections (exact rational arithmetic, override with `group.add(sigma, order=n)`), and generators that do not commute are rejected. A plain `Symmetry` keeps the map $G = \sigma S F^{T_p}$, as before.
+
+Imposing every symmetry the solution has, not only one, saves GMRES vectors with `steady_dt`: see [impose every symmetry](preconditioning.md#first-impose-every-symmetry-of-the-solution).
 
 ```python
 from physics import Symmetry, SymmetryGroup
