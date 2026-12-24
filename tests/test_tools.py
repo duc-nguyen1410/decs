@@ -7,7 +7,8 @@ de = pytest.importorskip("dedalus.public")
 h5py = pytest.importorskip("h5py")
 from physics import SaltFinger, Symmetry
 from tools import (load_snapshot, load_snapshots, lag_distances, recurrences, slow_points,
-                   reference_distances, symmetry_distance, nearest_solution, shifted_distance)
+                   reference_distances, symmetry_distance, nearest_solution, shifted_distance,
+                   find_symmetries)
 
 PARAMS = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4}
 N = 32
@@ -122,3 +123,20 @@ def test_distances_are_refined_between_grid_points(model, smooth):
     grid_only = min(np.linalg.norm(np.roll(y.reshape(4, N, N), (k, l), axis=(1, 2)).ravel() - x)
                     for k in (-1, 0, 1) for l in (-1, 0, 1))/np.linalg.norm(x)
     assert grid_only > 1e-3                                         # the floor that is avoided
+
+
+@pytest.mark.parametrize('k', [(2, 2), (0, 3)], ids=['oblique', 'aligned'])
+def test_find_symmetries_of_a_roll(model, k):
+    """A roll depends on kx x + kz z only, so the best shift is not unique along the roll. The
+    symmetry must still be found between grid points, and `center` must remove its shifts."""
+    X, Z = np.meshgrid(np.arange(N)/N, np.arange(N)/N, indexing='ij')
+    phase = 2*np.pi*(k[0]*X + k[1]*Z)
+    roll = np.array([np.sin(phase + c) + 0.3*np.cos(2*phase - c) for c in range(4)]).ravel()
+    point = Symmetry(sx=-1, sz=-1)
+    roll = 0.5*(roll + model.apply_symmetry(roll, point))
+    x = shift(model, roll, ax=0.37/N, az=0.21/N)
+    r = next(r for r in find_symmetries(model, x)
+             if (r['symmetry'].sx, r['symmetry'].sz) == (-1, -1))
+    assert r['distance'] < 1e-12
+    x_c = shift(model, x, **r['center'])
+    assert np.linalg.norm(model.apply_symmetry(x_c, point) - x_c) < 1e-12*np.linalg.norm(x_c)

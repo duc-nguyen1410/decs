@@ -40,7 +40,8 @@ def _refine_shift(model, x, y, shift_axes, a0, n_iter=20):
         grad = np.array([-(2*np.pi*mi*e).imag.sum() for mi in m])
         hess = np.array([[-(4*np.pi**2*mi*mj*e).real.sum() for mj in m] for mi in m])
         try:
-            step = -np.linalg.solve(hess, grad)
+            # least squares: hess is singular for a roll, whose best shift is not unique along it
+            step = -np.linalg.lstsq(hess, grad, rcond=1e-12)[0]
         except np.linalg.LinAlgError:
             break
         if np.any(np.abs(a + step - a_grid) > 1/np.array(C.shape)):  # left the grid cell
