@@ -26,6 +26,8 @@ def critical_rayleigh(Q_val):
     return Ra_c
 
 class MagnetoConvection(FluidModel):
+    pseudoscalars = ('Phi',)  # lap(Phi) = vertical vorticity, see SymmetryOps
+
     def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         # Call the FluidModel __init__ first
         super().__init__(params, sizes, bounds, bounded, dealias, comm)
