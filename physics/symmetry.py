@@ -247,6 +247,11 @@ class SymmetryOps:
     """Reflections and translations of the flow state, mixed into FluidModel.
     Uses self.fields, self.bases, self.bounds, self.dim, self.bounded."""
 
+    # Names of the scalar fields that behave like the vertical vorticity, not like a temperature: odd
+    # under a mirror in x or y, even under z -> -z. Example: the electric potential of
+    # magnetoconvection in a vertical field, lap(Phi) = omega_z.
+    pseudoscalars = ()
+
     def translation_ax(self, field, ax:float):
         ''' Shift field by dx=ax*Lx in the periodic x-direction (Fourier only). '''
         kx = self.bases[0].wavenumbers
@@ -280,6 +285,8 @@ class SymmetryOps:
         coeff_ref = _reflect_fourier(coeff, kx, axis=-self.dim)
         if len(field.tensorsig) > 0: # is velocity vector
             coeff_ref[0] *= -1   # horizontal velocity is odd, change sign of ux only
+        elif field.name in self.pseudoscalars:
+            coeff_ref *= -1
         
         field.load_from_global_coeff_data(coeff_ref)
     def reflection_y(self,field):
@@ -292,6 +299,8 @@ class SymmetryOps:
         coeff_ref = _reflect_fourier(coeff, ky, axis=-2)
         if len(field.tensorsig) > 0: # is velocity vector
             coeff_ref[1] *= -1   # spanwise velocity is odd
+        elif field.name in self.pseudoscalars:
+            coeff_ref *= -1
 
         field.load_from_global_coeff_data(coeff_ref)
 
@@ -315,7 +324,7 @@ class SymmetryOps:
                 # Vector field (e.g., velocity u = (u, [v], w))
                 # Vertical velocity component (w) is odd under z -> -z
                 field['c'][-1] *= -1
-            else: 
+            elif field.name not in self.pseudoscalars:
                 # Scalar field (e.g., Temperature or Salinity)
                 # Flip sign if scalar fluctuation is antisymmetric about midplane
                 field['c'] *= -1
@@ -327,7 +336,7 @@ class SymmetryOps:
             coeff_ref = _reflect_fourier(coeff, kz, axis=-1)
             if len(field.tensorsig) > 0: # is velocity vector
                 coeff_ref[-1] *= -1   # vertical velocity is odd
-            else:
+            elif field.name not in self.pseudoscalars:
                 coeff_ref *= -1 # change sign of scalar
             field.load_from_global_coeff_data(coeff_ref)
 

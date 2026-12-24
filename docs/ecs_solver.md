@@ -134,7 +134,7 @@ A `.sym` file holds one line `s sx sy sz ax ay az [rz]` for $u(x,y,z) \to s\,u(s
 | [symmetry_pixz.sym](../examples/symmetry_pixz.sym) | `1 -1 1 -1 0 0 0` | reflections $x \to -x$ and $z \to -z$ |
 | [symmetry_screw.sym](../examples/symmetry_screw.sym) | `1 1 1 1 0 0 0.25 1` | screw: rotation by $90^\circ$ about $z$, then shift by $L_z/4$ (3-D) |
 
-Reflections flip the sign of the matching velocity component; a $z$-reflection also flips the sign of scalar fields. The global parity `s` is stored but not currently applied.
+Reflections flip the sign of the matching velocity component; a $z$-reflection also flips the sign of scalar fields. Scalars named in `model.pseudoscalars` (the electric potential `Phi` of 3-D magnetoconvection) behave like the vertical vorticity instead: they flip under an $x$- or $y$-reflection and not under a $z$-reflection. The global parity `s` is stored but not currently applied.
 
 ### Several symmetries at once
 

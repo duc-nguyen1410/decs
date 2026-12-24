@@ -151,3 +151,27 @@ def test_stability_runs_without_imposed_symmetries(solver, model, state, monkeyp
     assert not seen['sigma'].is_nontrivial()                    # no constraint on perturbations
     assert np.array_equal(seen['map'], model.flow_map(state, 0.002))
     assert solver.sigma is group                                # restored afterwards
+
+
+# ---------------------------------------------------------------- 3-D magnetoconvection -----
+def test_electric_potential_keeps_the_flow_equivariant():
+    """F(S x) = S F(x) for every field. The electric potential Phi (lap(Phi) = vertical vorticity) is
+    odd under a mirror in x or y and even under z -> -z, unlike the temperature."""
+    pytest.importorskip("dedalus.public")
+    from physics import BoundedQuasiStaticMagnetoConvection
+    n = 12
+    m = BoundedQuasiStaticMagnetoConvection({'Ra': 3.0, 'Pr': 1.0, 'Q': 1e6, 'scale_Ra_c': True, 'stress-free': True,
+                                             'init_dt': 0.05, 'use_CFL': False}, sizes=(n,)*3, bounds=(1.0,)*3, bounded=True)
+    X, Y, Z = np.meshgrid(*(np.arange(n)/n,)*3, indexing='ij')
+    rng = np.random.default_rng(0)
+    waves = [sum(rng.normal()*np.cos(2*np.pi*(a*X + b*Y) + rng.uniform(0, 6))*np.sin(np.pi*c*Z)
+                 for a in (1, 2) for b in (-1, 1, 2) for c in (1, 2)).ravel() for _ in range(5)]
+    x = m.flow_map(0.01*np.concatenate(waves), 0.2)         # u, Phi, te without any symmetry
+    F = m.flow_map(x, 0.2)
+    size = n**3
+    assert np.linalg.norm(F[3*size:4*size]) > 1e-6         # Phi must not be zero, or the test is empty
+    for S in (Symmetry(sx=-1), Symmetry(sy=-1), Symmetry(sz=-1), Symmetry(sy=-1, sz=-1), Symmetry(rz=1),
+              Symmetry(sz=-1, ay=0.25), Symmetry(sy=-1, ax=0.5)):
+        d = m.flow_map(m.apply_symmetry(x, S), 0.2) - m.apply_symmetry(F, S)
+        for part in (slice(0, 3*size), slice(3*size, 4*size), slice(4*size, 5*size)):
+            assert np.linalg.norm(d[part]) < 1e-9*np.linalg.norm(F[part]), (str(S), part)
