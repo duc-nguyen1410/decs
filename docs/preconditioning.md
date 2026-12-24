@@ -146,6 +146,15 @@ In 3-D (thermohaline shear, 128×16×48, Ri 20.29 → 20.54, same start; other j
 
 The two solutions differ by 1.0e-9 relative to their norm (both centered in $x$ and projected on the eight symmetries).
 
+On the full 3-D grid (thermohaline shear, 128×64×48, 1,966,080 unknowns, Ri 21.685; cluster, 8 processes; both from the same 128×16×48 solution interpolated in $y$, `gmres_rel_tol` 1e-2):
+
+| Method | Symmetries imposed | Newton steps | Residual over $T_p = 0.5$ | Time |
+|---|---|---|---|---|
+| Flow map, `krylov_reuse` 100 | 1 | 5 | 1.2e-10 | 12.2 h |
+| `steady_dt` 10, `salt_solve`, `krylov_reuse` 400, `steady_krylov_dim` 600 | 8 | 5 | 1.0e-10 | 4.0 h |
+
+The one-step solve was 3 times faster, partly thanks to the symmetries, which it needs. It took 102.5 GB on rank 0. With `krylov_reuse` 100 and `steady_krylov_dim` 300 it did not finish on its own: it fell back to the flow map and took 8.5 h. The one-step solutions agree with a third, independent flow-map solve to 5e-9 of their norm.
+
 `krylov_reuse` ([section 2](#2-reusing-gmres-vectors-krylov_reuse)) can be added: the stored vectors treat the part of $v$ they cover, the salinity solve the rest. It helps for equilibria, not for the traveling wave. It needs memory on rank 0: the 3-D run above peaked at 17 GB, nearly all of it for the GMRES vectors, so choose a smaller number on finer grids.
 
 **In 3-D, impose all symmetries.** They do two things. Without them the solve stalls: with only the $y$ mirror of the 3-D equilibrium imposed, the residual stopped at 2e-7. And they reduce the factorisation, because the salinity is only needed at one grid point per symmetry orbit. With the eight symmetries of that equilibrium:
