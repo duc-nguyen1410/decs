@@ -250,10 +250,6 @@ class ECSSolver:
             return out
         return matvec
 
-    def jacobian_vector(self, xi, xi_perturb, phi_base):
-        """Newton Jacobian at xi applied to xi_perturb (see _jacobian)."""
-        return self._jacobian(xi, phi_base)(xi_perturb)
-
     # ------------------------------------------------------------------
     # Newton step
     # ------------------------------------------------------------------

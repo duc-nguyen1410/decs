@@ -228,7 +228,6 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
                 reshape_to = (num_components,) + grid_shape
             else:
                 reshape_to = grid_shape
-            # print(f"Setting field '{field.name}' with size {size} and reshape {reshape_to}")
             data = state_vector[cursor:cursor+size].reshape(reshape_to)
             field.load_from_global_grid_data(data)
             cursor += size
@@ -516,14 +515,12 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
                 self.preview_ax.set_xlabel('x')
                 self.preview_ax.set_ylabel('z')
                 self.preview_fig.colorbar(self.preview_im)
-                # self.preview_ax.set_title("Salt Concentration") 
                 self.preview_fig.canvas.draw()
                 self.preview_fig.canvas.flush_events()  
             else:
                 self.preview_im.set_array(data_g.T.ravel())
                 v_min, v_max = np.min(data_g), np.max(data_g)
                 self.preview_im.set_clim(vmin=v_min, vmax=v_max)
-                # self.preview_ax.set_title(f"Salt Concentration at time {self.sim_time:.2f}")
                 self.preview_fig.canvas.draw()
                 self.preview_fig.canvas.flush_events()  
 

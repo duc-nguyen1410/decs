@@ -4,10 +4,8 @@ from pathlib import Path
 root_dir = Path(__file__).resolve().parent.parent # Get decs paths
 sys.path.insert(0, str(root_dir)) # Insert into sys.path
 
-import numpy as np
 import logging
 logger = logging.getLogger(__name__)
-import matplotlib.pyplot as plt
 import dedalus.public as de
 from physics import SaltFinger # import your physics model here 
 

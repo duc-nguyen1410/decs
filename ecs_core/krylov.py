@@ -63,13 +63,6 @@ def orthogonalize(Q, k, v):
     return v, h
 
 
-def arnoldi_step(matvec, Q, k):
-    """One Arnoldi step (k >= 1, serial): orthogonalise A Q[:, k-1] against Q[:, :k]
-    with modified Gram-Schmidt. Returns the new basis vector and column k-1 of H."""
-    v, h = orthogonalize(Q, k, matvec(Q[:, k-1]))
-    return v/h[k], h
-
-
 def hookstep(H, beta, k, radius):
     """Minimise || H[:k+1, :k] w + beta e1 ||^2 subject to ||w|| <= radius.
     Returns (w, res_sq)."""
