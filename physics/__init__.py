@@ -12,12 +12,12 @@ from .double_diffusion_base import DoubleDiffusion
 from .salt_finger import SaltFinger
 from .salt_finger_fraser import SaltFingerFraser
 from .thermohaline_shear import ThermohalineShear
+from .magneto import BoundedQuasiStaticMagnetoConvection
 
 # Not yet validated
 from .double_diffusion import (BoundedSaltFinger, DiffusiveConvection,
                                ShearedDiffusiveConvection, WallShearedDiffusiveConvection)
-from .magneto import (BoundedQuasiStaticMagnetoConvection,
-                      BoundedQuasiStaticMagnetoConvection_SingleMode)
+from .magneto import BoundedQuasiStaticMagnetoConvection_SingleMode
 
 __all__ = [
     'FluidModel', 'Symmetry', 'SymmetryGroup', 'DoubleDiffusion',

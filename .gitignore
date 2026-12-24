@@ -11,6 +11,7 @@
 
 /temp
 /tools/__pycache__
+/tests/__pycache__
 
 /CI1_Lx0.6.h5
 /ecs_output

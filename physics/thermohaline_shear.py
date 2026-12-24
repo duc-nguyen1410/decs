@@ -4,14 +4,14 @@ Builds on the shared DoubleDiffusion base in double_diffusion_base.py.
 """
 import dedalus.public as de
 import numpy as np
-from mpi4py import MPI
-import h5py
-import matplotlib.pyplot as plt
 from .double_diffusion_base import DoubleDiffusion
 
 
 class ThermohalineShear(DoubleDiffusion):
     ''' Thermohaline-shear instability. Read paper Radko (2019) JFM '''
+    z_shift_symmetry = False  # background shear sin(2 pi z)
+    salt_diffusivity = property(lambda self: self.params['tau']/self.params['Pe'])  # ECSSolver, salt_solve
+
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')
         tau_u = self.dist.VectorField(self.coords, name='tau_u') # velocity
@@ -59,6 +59,14 @@ class ThermohalineShear(DoubleDiffusion):
              }
         if self.params.get('infinite-Pr', False):
             ns.update({'Ra': self.Ra_param})
+        # Background-shear terms: implicit (left-hand side) with real fields. With complex
+        # fields (the copy solve_evp builds) the implicit product with baru(z) treats the highest +kz and -kz modes
+        # differently, so real fields grow an imaginary part that get_state drops (the flow map
+        # then depends on where it is restarted): keep the terms explicit there.
+        def shear(term):
+            return (f" + {term}", "") if not self._complex else ("", f" - ({term})")
+        (lu, ru), (lte, rte), (lsa, rsa) = (shear(t) for t in ("baru*dx(u) + w*dz(baru)*ex", "baru*dx(te)", "baru*dx(sa)"))
+        self.shear_velocity = baru*ex
         vars = [self.p, self.u, self.te, self.sa, 
                 tau_p, tau_u, tau_te, tau_sa]
         self.ivp_problem = de.IVP(vars, namespace=ns)
@@ -72,20 +80,25 @@ class ThermohalineShear(DoubleDiffusion):
         elif self.params.get('infinite-Pr', False):
             self.ivp_problem.add_equation("grad(p) - 1.0/Pe*lap_u - Ra/(Pe**2)*(te-sa)*ez + tau_u = 0")
         else:
-            self.ivp_problem.add_equation("dt(u) + baru*dx(u) + w*dz(baru)*ex + grad(p) - Pr/Pe*lap_u - (4*(np.pi**2)*Ri)/(Lambda-1)*(te-sa)*ez + tau_u = - u@grad(u)")
+            self.ivp_problem.add_equation(f"dt(u){lu} + grad(p) - Pr/Pe*lap_u - (4*(np.pi**2)*Ri)/(Lambda-1)*(te-sa)*ez + tau_u = - u@grad(u){ru}")
         # Temperature
         if self.params.get('zero-temp-feedback', False):
             self.ivp_problem.add_equation("dt(te) - (1.0/Pe)*lap_te - w + tau_te = 0")
         elif self.params.get('fully-zero-temp-feedback', False):
             self.ivp_problem.add_equation("- (1.0/Pe)*lap_te - w + tau_te = 0")
         else: 
-            self.ivp_problem.add_equation("dt(te) + baru*dx(te) - (1.0/Pe)*lap_te - w + tau_te = - u@grad(te)")
+            self.ivp_problem.add_equation(f"dt(te){lte} - (1.0/Pe)*lap_te - w + tau_te = - u@grad(te){rte}")
         # Salinity
-        self.ivp_problem.add_equation("dt(sa) + baru*dx(sa) - (tau/Pe)*lap_sa - Lambda*w + tau_sa = - u@grad(sa)")
+        self.ivp_problem.add_equation(f"dt(sa){lsa} - (tau/Pe)*lap_sa - Lambda*w + tau_sa = - u@grad(sa){rsa}")
         # Constraints
         self.ivp_problem.add_equation("integ(u) = 0") 
         self.ivp_problem.add_equation("integ(te) = 0") 
         self.ivp_problem.add_equation("integ(sa) = 0")
+
+    def set_cfl(self, solver):
+        super().set_cfl(solver)
+        if self._complex: # the explicit background shear limits the time step too
+            self.CFL.add_velocity(self.shear_velocity)
 
     def build_evp_problem(self, coupled=True):
         """Linearisation of the IVP about the base state (u_eq, te_eq, sa_eq) on top of the
@@ -142,7 +155,7 @@ class ThermohalineShear(DoubleDiffusion):
             evp.add_equation(f"integ({v}) = 0")
         return evp
 
-    def get_flow_properties(self):
+    def _diagnostics(self):
         ex = self.coords.unit_vector_fields(self.dist)[0]
         ez = self.coords.unit_vector_fields(self.dist)[-1]
         ux = self.u @ ex
@@ -156,80 +169,22 @@ class ThermohalineShear(DoubleDiffusion):
         dz = lambda A: de.Differentiate(A, self.coords['z']) 
         baru = self.dist.Field(bases=self.bases[-1])
         baru['g'] = np.sin(2*np.pi*z) # background shear of the IVP (unit amplitude)
-        Ft = de.Average(w*self.te)
-        Fs = de.Average(w*self.sa)
-        # Nusselt and Sherwood numbers 
-        Nu = 1 + de.Average(w*self.te)*Pe
-        Sh = 1 + de.Average(w*self.sa)*Pe/(tau*Lambda)  # salt flux / conductive flux tau*Lambda/Pe (S_b = Lambda(1-z))
-        grad_u = de.grad(self.u)
-        # D = D_base + D_fluc
-        # D_base = np.sqrt(Pr/Ra) * 2 * (np.pi**2) * (A_s**2)
-        # save D_fluc
-        grad_u2 = sum(de.dot(grad_u @ e, grad_u @ e) for e in self.coords.unit_vector_fields(self.dist)) # |grad u|^2, all components
-        D = Pr/Pe * de.Average(grad_u2) # Viscous dissipation
-        I = (4*(np.pi**2)*Ri)/(Lambda-1)*de.Average((self.te-self.sa)*w) # kinetic energy input by bouyancy
-        I_t = (4*(np.pi**2)*Ri)/(Lambda-1)*de.Average(self.te*w) # kinetic energy input by temperature-induced bouyancy
-        I_s = -(4*(np.pi**2)*Ri)/(Lambda-1)*de.Average(self.sa*w) # kinetic energy input by salinity-induced bouyancy
-        I_shear = de.Average(-ux * w * dz(baru)) # kinetic energy input by background shear
-        
-        # .evaluate() returns a field object
-        Ft_val = Ft.evaluate()['g'].real
-        Fs_val = Fs.evaluate()['g'].real
-        Nu_val = Nu.evaluate()['g'].real
-        Sh_val = Sh.evaluate()['g'].real
-        D_val = D.evaluate()['g'].real
-        I_val = I.evaluate()['g'].real
-        I_t_val = I_t.evaluate()['g'].real
-        I_s_val = I_s.evaluate()['g'].real
-        I_shear_val = I_shear.evaluate()['g'].real
-        if self.dist.comm.rank == 0:
-            return {'Ft': float(Ft_val.item()),
-                    'Fs': float(Fs_val.item()),
-                    'Nu': float(Nu_val.item()),
-                    'Sh': float(Sh_val.item()),
-                    'D': float(D_val.item()),
-                    'I_shear': float(I_shear_val.item()),
-                    'I': float(I_val.item()),
-                    'I_t': float(I_t_val.item()),
-                    'I_s': float(I_s_val.item())}
-        else:
-            return {}
+        buoyancy = (4*(np.pi**2)*Ri)/(Lambda-1)
+        return {'Ft': de.Average(w*self.te),
+                'Fs': de.Average(w*self.sa),
+                'Nu': 1 + de.Average(w*self.te)*Pe,                   # Nusselt number
+                'Sh': 1 + de.Average(w*self.sa)*Pe/(tau*Lambda),      # Sherwood number: salt flux / conductive flux tau*Lambda/Pe (S_b = Lambda(1-z))
+                'D': Pr/Pe * de.Average(self._grad_u2()),             # viscous dissipation of the deviation from the background shear
+                'I_shear': de.Average(-ux * w * dz(baru)),            # kinetic energy input by background shear
+                'I': buoyancy*de.Average((self.te-self.sa)*w),        # kinetic energy input by buoyancy
+                'I_t': buoyancy*de.Average(self.te*w),                # ... by temperature-induced buoyancy
+                'I_s': -buoyancy*de.Average(self.sa*w)}               # ... by salinity-induced buoyancy
 
     def set_snapshots(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
         snapshots = solver.evaluator.add_file_handler(self.odir+'snapshots', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
         snapshots.add_task(self.u, name='u')
         snapshots.add_task(self.te, name='te')
         snapshots.add_task(self.sa, name='sa')
-        
-    def set_flowproperties(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
-        ex = self.coords.unit_vector_fields(self.dist)[0]
-        ez = self.coords.unit_vector_fields(self.dist)[-1]
-        ux = self.u @ ex
-        w = self.u @ ez
-        Pe = self.params['Pe']
-        Pr = self.params['Pr']
-        Lambda = self.params['Lambda']
-        tau = self.params['tau']
-        Ri = self.params['Ri']
-        z, = self.dist.local_grids(self.bases[-1])
-        Lz = self.bases[-1].bounds[1]
-        dz = lambda A: de.Differentiate(A, self.coords['z']) 
-        baru = self.dist.Field(bases=self.bases[-1])
-        baru['g'] = np.sin(2*np.pi*z) # background shear of the IVP (unit amplitude)
-
-        flowproperties = solver.evaluator.add_file_handler(self.odir+'flowproperties', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
-        flowproperties.add_task(1+Pe*de.Average(w*self.te), name='Nu') # Nusselt number
-        flowproperties.add_task(1+Pe/(tau*Lambda)*de.Average(w*self.sa), name='Sh') # Sherwood number: salt flux / conductive flux tau*Lambda/Pe
-        grad_u = de.grad(self.u)
-        # D = D_base + D_fluc
-        # D_base = np.sqrt(Pr/Ra) * 2 * (np.pi**2) * (A_s**2)
-        # save D_fluc
-        grad_u2 = sum(de.dot(grad_u @ e, grad_u @ e) for e in self.coords.unit_vector_fields(self.dist)) # |grad u|^2, all components
-        flowproperties.add_task(Pr/Pe * de.Average(grad_u2), name='D') # Viscous dissipation
-        flowproperties.add_task(de.Average(-ux * w * dz(baru)), name='I_shear') # kinetic energy input by background shear
-        flowproperties.add_task((4*(np.pi**2)*Ri)/(Lambda-1)*de.Average((self.te-self.sa)*w), name='I') # kinetic energy input by bouyancy
-        flowproperties.add_task((4*(np.pi**2)*Ri)/(Lambda-1)*de.Average(self.te*w), name='I_t') # kinetic energy input by temperature-induced bouyancy
-        flowproperties.add_task(-(4*(np.pi**2)*Ri)/(Lambda-1)*de.Average(self.sa*w), name='I_s') # kinetic energy input by salinity-induced bouyancy
 
     def set_meanprofiles(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
         if self.dim == 2:

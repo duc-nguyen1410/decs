@@ -6,8 +6,6 @@ Quasi-static magnetoconvection models.
 """
 import dedalus.public as de
 import numpy as np
-from mpi4py import MPI
-import h5py
 import matplotlib.pyplot as plt
 from .base import FluidModel 
 # Helper function
@@ -28,9 +26,11 @@ def critical_rayleigh(Q_val):
     return Ra_c
 
 class MagnetoConvection(FluidModel):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, comm=None):
+    pseudoscalars = ('Phi',)  # lap(Phi) = vertical vorticity, see SymmetryOps
+
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         # Call the FluidModel __init__ first
-        super().__init__(params, sizes, bounds, bounded, mode, dealias, comm)
+        super().__init__(params, sizes, bounds, bounded, dealias, comm)
         
         # Add additional fields
         # pressure p (scalar)
@@ -67,12 +67,12 @@ class MagnetoConvection(FluidModel):
             else:
                 self.coords = de.CartesianCoordinates('x', 'y', 'z')
 
-            dtype = np.float64 if self.mode == 'sim' else np.complex128
+            dtype = np.float64 if not self._complex else np.complex128
             self.dist = de.Distributor(self.coords, dtype=dtype, comm=self.comm)
 
         # Horizontal x-basis (Always periodic)
         self.x_basis = None
-        if self.mode=='sim':
+        if not self._complex:
             x_basis = de.RealFourier(self.coords['x'], size=Nx, bounds=(0, Lx), dealias=self.dealias)
         else:
             x_basis = de.ComplexFourier(self.coords['x'], size=Nx, bounds=(0, Lx), dealias=self.dealias)
@@ -80,7 +80,7 @@ class MagnetoConvection(FluidModel):
         # Only if 3D, Always periodic
         if self.dim == 3:
             self.y_basis = None
-            if self.mode=='sim':
+            if not self._complex:
                 y_basis = de.RealFourier(self.coords['y'], size=Ny, bounds=(0, Ly), dealias=self.dealias)
             else:
                 y_basis = de.ComplexFourier(self.coords['y'], size=Ny, bounds=(0, Ly), dealias=self.dealias)
@@ -91,7 +91,7 @@ class MagnetoConvection(FluidModel):
             z_basis = de.ChebyshevT(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)
         else:
             # Use Fourier for fully periodic domains
-            if self.mode=='sim':
+            if not self._complex:
                 z_basis = de.RealFourier(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)
             else:
                 z_basis = de.ComplexFourier(self.coords['z'], size=Nz, bounds=(0, Lz), dealias=self.dealias)
@@ -107,15 +107,12 @@ class MagnetoConvection(FluidModel):
         self.p = self.dist.Field(name='p', bases=self.bases)
         # velocity u (Vector)
         self.u = self.dist.VectorField(self.coords, name='u', bases=self.bases)
-        # self.u.change_scales(self.dealias)
         self.u_eq = self.dist.VectorField(self.coords, name='u_eq', bases=self.bases)
         # temperature \theta (scalar)
         self.te = self.dist.Field(name='te', bases=self.bases)
-        # self.te.change_scales(self.dealias)
         self.te_eq = self.dist.Field(name='te_eq', bases=self.bases)
         # electric potential \Phi (scalar)
         self.Phi = self.dist.Field(name='Phi', bases=self.bases)
-        # self.Phi.change_scales(self.dealias)
         self.Phi_eq = self.dist.Field(name='Phi_eq', bases=self.bases)
 
         # Newton solver now sees [u, Phi, te], save 'te' as last element for preview if needed
@@ -125,35 +122,6 @@ class MagnetoConvection(FluidModel):
         else: 
             self.fields = [self.u, self.te] # for ECS
             self.eq_fields = [self.u_eq, self.te_eq] # for EVP
-    
-    def preview(self, field_idx=-1):
-        """ Preview the current state using last field of the system. """
-        self.fields[field_idx].change_scales(self.dealias) # same grid as the axes below
-        data_g = self.fields[field_idx].allgather_data('g').real
-        if self.dist.comm.rank == 0:
-            xaxis = self.bases[0].global_grid(self.dist, scale=self.dealias)
-            zaxis = self.bases[-1].global_grid(self.dist, scale=self.dealias)
-            if self.dim == 3:
-                data_g = data_g[:,0,:] # get a 2D slice
-            # Initialize the figure only once
-            if self.preview_fig is None:
-                plt.ion()  # Turn on interactive mode
-                self.preview_fig, self.preview_ax = plt.subplots(figsize=(4,3))
-                self.preview_im = self.preview_ax.pcolormesh(xaxis.ravel(), zaxis.ravel(), data_g.T, 
-                                             cmap='RdBu_r', shading='auto')
-                self.preview_ax.set_xlabel('x')
-                self.preview_ax.set_ylabel('z')
-                self.preview_fig.colorbar(self.preview_im)
-                # self.preview_ax.set_title("Salt Concentration") 
-                self.preview_fig.canvas.draw()
-                self.preview_fig.canvas.flush_events()  
-            else:
-                self.preview_im.set_array(data_g.T.ravel())
-                v_min, v_max = np.min(data_g), np.max(data_g)
-                self.preview_im.set_clim(vmin=v_min, vmax=v_max)
-                # self.preview_ax.set_title(f"Salt Concentration at time {self.sim_time:.2f}")
-                self.preview_fig.canvas.draw()
-                self.preview_fig.canvas.flush_events()  
     
 class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
     def build_ivp_problem(self):
@@ -236,13 +204,15 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
         
         self.ivp_problem = de.IVP(vars, namespace=ns)
         # Governing Equations
-        self.ivp_problem.add_equation("dt(u) + grad(p) - Q*np.sqrt(Pr/(Ra*Rac))*Lorentz_force - te*ez - np.sqrt(Pr/(Ra*Rac))*lap_u + lift(tau_u2) = - u@grad_u")
-        self.ivp_problem.add_equation("dt(te) - (1.0/np.sqrt(Pr*(Ra*Rac)))*lap_te - w + lift(tau_te2) = - u@grad_te")
+        # advection: plain grad, not grad_u etc.: the tau in them are not part of the state
+        self.ivp_problem.add_equation("dt(u) + grad(p) - Q*np.sqrt(Pr/(Ra*Rac))*Lorentz_force - te*ez - np.sqrt(Pr/(Ra*Rac))*lap_u + lift(tau_u2) = - u@grad(u)")
+        self.ivp_problem.add_equation("dt(te) - (1.0/np.sqrt(Pr*(Ra*Rac)))*lap_te - w + lift(tau_te2) = - u@grad(te)")
         self.ivp_problem.add_equation("trace(grad_u) + tau_p = 0")
         self.ivp_problem.add_equation("integ(p) = 0") 
 
         if self.dim == 3:
-            self.ivp_problem.add_equation("lap_Phi + lift(tau_Phi2) + tau_Phi_gauge = div(cross(u, ez))")
+            # the source is on the left (implicit): on the right, Phi lags u within a step and the scheme is only first order
+            self.ivp_problem.add_equation("lap_Phi - div(cross(u, ez)) + lift(tau_Phi2) + tau_Phi_gauge = 0")
             self.ivp_problem.add_equation("integ(Phi) = 0")
         if self.params.get('stress-free', False): # Stress-free boundary condition
             self.ivp_problem.add_equation("w(z='left') = 0") # No penetration
@@ -327,28 +297,14 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
         snapshots.add_task(self.te, name='te')
         
     def set_flowproperties(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
-        ex = self.coords.unit_vector_fields(self.dist)[0]
-        ez = self.coords.unit_vector_fields(self.dist)[-1]
-        w = self.u @ ez
-        Q = self.params['Q']
-        Pr = self.params['Pr']
         Ra = self.params['Ra']
-        use_scaled_Ra = self.params.get('scale_Ra_c', False)
-        if use_scaled_Ra:
-            Rac = critical_rayleigh(Q)
-            Ra = Ra*Rac
-        if self.dim == 2:
-            h_mean = lambda A: de.Average(A,'x')
-        else:
-            h_mean = lambda A: de.Average(A,('x', 'y'))
-        dz = lambda A: de.Differentiate(A, self.coords['z'])
-        z, = self.dist.local_grids(self.bases[-1])
+        if self.params.get('scale_Ra_c', False):
+            Ra = Ra*critical_rayleigh(self.params['Q'])
+        ops = self._flow_property_operators()
         flowproperties = solver.evaluator.add_file_handler(self.odir+'flowproperties', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
-        flowproperties.add_task(1-h_mean(dz(self.te))(z=0), name='Nu') # Nusselt number
-        grad_u = de.grad(self.u)
-        grad_u2 = sum(de.dot(grad_u @ e, grad_u @ e) for e in self.coords.unit_vector_fields(self.dist)) # |grad u|^2, all components
-        flowproperties.add_task(de.Average(np.sqrt(Pr/Ra)*grad_u2), name='D') # Viscous dissipation
-        flowproperties.add_task(de.Average(self.te*w), name='I') # kinetic energy input by bouyancy
+        flowproperties.add_task(ops['Nu_p'], name='Nu') # Nusselt number
+        flowproperties.add_task(np.sqrt(self.params['Pr']/Ra)*ops['grad_u2'], name='D') # Viscous dissipation
+        flowproperties.add_task(ops['I'], name='I') # kinetic energy input by bouyancy
 
     def set_meanprofiles(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
         if self.dim == 2:
@@ -367,9 +323,9 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
 # Single-mode ansatz
 # ----------------------------------------------------------------------
 class MagnetoConvection_SingleMode(FluidModel):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, comm=None):
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         # Call the FluidModel __init__ first
-        super().__init__(params, sizes, bounds, bounded, mode, dealias, comm)
+        super().__init__(params, sizes, bounds, bounded, dealias, comm)
 
         ## sigle-mode ansatz for the horizontal direction
         ##  ux = U0(z,t) + u(z,t) * exp(i*kx*x + i*ky*y) + c.c.
@@ -420,7 +376,6 @@ class MagnetoConvection_SingleMode(FluidModel):
         else:
             raise ValueError("The single-mode ansatz needs a bounded domain.")
         self.bases = (z_basis,)
-        # print("# of bases: ",len(self.bases))
         
     def build_fields(self):
         # pressure p (scalar)
@@ -546,14 +501,12 @@ class MagnetoConvection_SingleMode(FluidModel):
                 self.preview_ax.set_xlabel('x' if ky == 0 else 'along (kx, ky)')
                 self.preview_ax.set_ylabel('z')
                 self.preview_fig.colorbar(self.preview_im)
-                # self.preview_ax.set_title("Salt Concentration") 
                 self.preview_fig.canvas.draw()
                 self.preview_fig.canvas.flush_events()  
             else:
                 self.preview_im.set_array(temperature.ravel())
                 v_min, v_max = np.min(temperature), np.max(temperature)
                 self.preview_im.set_clim(vmin=v_min, vmax=v_max)
-                # self.preview_ax.set_title(f"Salt Concentration at time {self.sim_time:.2f}")
                 self.preview_fig.canvas.draw()
                 self.preview_fig.canvas.flush_events()  
     
@@ -571,7 +524,6 @@ class BoundedQuasiStaticMagnetoConvection_SingleMode(MagnetoConvection_SingleMod
         tau_Phi1 = self.dist.Field(name='tau_Phi1'); tau_Phi2 = self.dist.Field(name='tau_Phi2')
         
         # Substitutions and Lifts
-        z = self.dist.local_grids(self.bases[-1])
         lift_basis1 = self.bases[-1].derivative_basis(1)
         lift_basis2 = self.bases[-1].derivative_basis(2)
         lift1 = lambda A: de.Lift(A, lift_basis1, -1)
@@ -634,7 +586,6 @@ class BoundedQuasiStaticMagnetoConvection_SingleMode(MagnetoConvection_SingleMod
         self.ivp_problem.add_equation("Jx0 = V0")
         self.ivp_problem.add_equation("Jy0 = - U0")
 
-        # self.ivp_problem.add_equation("p(z='left') = 0")
         self.ivp_problem.add_equation("integ(p) = 0") 
 
         # boundary condition
@@ -670,7 +621,6 @@ class BoundedQuasiStaticMagnetoConvection_SingleMode(MagnetoConvection_SingleMod
 
     def get_flow_properties(self):
         #
-        z = self.dist.local_grids(self.bases[-1])
         
         dz = lambda A: de.Differentiate(A, self.coords) 
         # Nusselt number

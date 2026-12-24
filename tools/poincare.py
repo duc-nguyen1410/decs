@@ -132,33 +132,57 @@ def _blocks(model, x):
 
 
 def shifted_distance(model, x, y, shift_axes=('x',)):
-    """min over grid shifts a of ||S(a) y - x|| / ||x|| along the periodic shift_axes.
-    Returns (distance, {'ax': .., 'az': ..}), the shifts as fractions of the domain length,
-    refined between grid points by a parabola through the minimum."""
+    """min over shifts a of ||S(a) y - x|| / ||x|| along the periodic shift_axes.
+    Returns (distance, {'ax': .., 'az': ..}), the shifts as fractions of the domain length:
+    the best grid shift, refined between grid points by Newton iterations."""
     names = ('x', 'y', 'z') if model.dim == 3 else ('x', 'z')
     if model.bounded and names[-1] in shift_axes:
         raise ValueError(f"cannot shift along the bounded direction {names[-1]}")
     shift_axes = sorted(shift_axes, key=names.index)
     axes = [1 + names.index(name) for name in shift_axes]   # +1: component axis first
-    xb, yb = _blocks(model, x), _blocks(model, y)
-    # sum_xi x(xi) y(xi + k) for all grid shifts k (circular cross-correlation)
-    corr = sum(np.fft.ifftn(np.conj(np.fft.fftn(a, axes=axes))*np.fft.fftn(b, axes=axes),
-                            axes=axes).real.sum(axis=tuple(i for i in range(a.ndim) if i not in axes))
-               for a, b in zip(xb, yb))
-    d2 = np.dot(x, x) + np.dot(y, y) - 2*corr
-    k = np.unravel_index(np.argmin(d2), d2.shape)
-    shifts = {}
-    for dim_i, (name, n) in enumerate(zip(shift_axes, d2.shape)):
-        km, kp = list(k), list(k)
-        km[dim_i], kp[dim_i] = (k[dim_i] - 1) % n, (k[dim_i] + 1) % n
-        fm, f0, fp = d2[tuple(km)], d2[k], d2[tuple(kp)]
-        den = fm - 2*f0 + fp
-        frac = 0.5*(fm - fp)/den if den > 0 else 0.0
-        a = (k[dim_i] + frac)/n
-        shifts['a' + name] = a - np.round(a)        # in [-1/2, 1/2]
-    # distance at the best grid shift computed directly (d2 above loses half the digits)
-    diff = [np.roll(b, [-ki for ki in k], axis=axes) - a for a, b in zip(xb, yb)]
-    return np.sqrt(sum(np.sum(dd**2) for dd in diff))/np.linalg.norm(x), shifts
+    others = tuple(i for i in range(1 + model.dim) if i not in axes)
+    xh, yh = ([np.fft.fftn(b, axes=axes) for b in _blocks(model, v)] for v in (x, y))
+    # C(m) = sum conj(X) Y over components / other axes;  sum x S(a) y ~ Re sum_m C(m) e^{2 pi i m.a}
+    C = sum((np.conj(xb)*yb).sum(axis=others) for xb, yb in zip(xh, yh))
+    m = np.meshgrid(*[np.fft.fftfreq(n, 1/n) for n in C.shape], indexing='ij')
+    corr = np.fft.ifftn(C).real                             # sum x(xi) y(xi + k) for all grid shifts k
+    k = np.unravel_index(np.argmax(corr), corr.shape)
+    a_grid = np.array(k)/corr.shape
+    a0 = a_grid.copy()                                      # start of Newton: parabola through the maximum
+    for i, n in enumerate(corr.shape):
+        cm, cp = (corr[k[:i] + ((k[i] + s) % n,) + k[i+1:]] for s in (-1, 1))
+        if cm - 2*corr[k] + cp < 0:
+            a0[i] += 0.5*(cm - cp)/(cm - 2*corr[k] + cp)/n
+
+    def distance(a):    # from the difference: |x|^2 + |y|^2 - 2 sum x S(a) y loses half the digits
+        phase = np.expand_dims(np.exp(2j*np.pi*sum(mi*ai for mi, ai in zip(m, a))), others)
+        d2 = sum(np.sum(np.abs(phase*yb - xb)**2) for xb, yb in zip(xh, yh))/C.size
+        return np.sqrt(d2)/np.linalg.norm(x)
+
+    a = min(_refine_shift(C, m, a0), a0, a_grid, key=distance)
+    d = distance(a)
+    a = a - np.round(a)                                 # in [-1/2, 1/2]
+    return d, {'a' + name: float(ai) for name, ai in zip(shift_axes, a)}
+
+
+def _refine_shift(C, m, a0, n_iter=20):
+    """Newton iterations for the shift a maximising Re sum_m C(m) e^{2 pi i m.a}, from a0."""
+    a = a0
+    for _ in range(n_iter):
+        e = C*np.exp(2j*np.pi*sum(mi*ai for mi, ai in zip(m, a)))
+        grad = np.array([-(2*np.pi*mi*e).imag.sum() for mi in m])
+        hess = np.array([[-(4*np.pi**2*mi*mj*e).real.sum() for mj in m] for mi in m])
+        try:
+            # least squares: hess is singular for a roll, whose best shift is not unique along it
+            step = -np.linalg.lstsq(hess, grad, rcond=1e-12)[0]
+        except np.linalg.LinAlgError:
+            break
+        if np.any(np.abs(a + step - a0) > 1/np.array(C.shape)):  # left the grid cell
+            break
+        a = a + step
+        if np.max(np.abs(step)) < 1e-15:
+            break
+    return a
 
 
 def recurrence_search(model, states, times, shift_axes=(), T_min=0.0, T_max=np.inf, n_best=5):

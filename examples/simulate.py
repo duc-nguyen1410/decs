@@ -4,10 +4,8 @@ from pathlib import Path
 root_dir = Path(__file__).resolve().parent.parent # Get decs paths
 sys.path.insert(0, str(root_dir)) # Insert into sys.path
 
-import numpy as np
 import logging
 logger = logging.getLogger(__name__)
-import matplotlib.pyplot as plt
 import dedalus.public as de
 from physics import SaltFinger # import your physics model here 
 
@@ -31,8 +29,7 @@ params = {'Ra': Ra, 'Pr': Pr, 'tau': tau, 'Rrho': Rrho,
           'ext': '.nc'} # set extension of output file: .nc or .h5
 SFC = SaltFinger(params=params, 
                  sizes=sizes, 
-                 bounds=bounds, 
-                 mode='sim')
+                 bounds=bounds)
 solver = SFC.ivp_problem.build_solver(de.RK222)
 
 SFC.set_initial_conditions(mode='random')

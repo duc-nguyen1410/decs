@@ -39,19 +39,28 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 | `krylov_dim` | `50` | maximum Krylov vectors per Newton step |
 | `krylov_dim_min` | `20` | minimum Krylov vectors before GMRES may stop on `gmres_min_error` |
 | `gmres_min_error` | `1e-20` | GMRES stopping threshold (squared linear-model residual) |
+| `gmres_rel_tol` | `None` | stop GMRES at this relative residual of the linear system, e.g. `1e-3` (`None`: use `krylov_dim` vectors) |
+| `krylov_reuse` | `0` | reuse the GMRES vectors of the previous Newton steps to precondition the next one: number of pairs kept (0: off), see [here](preconditioning.md#2-reusing-gmres-vectors-krylov_reuse) |
+| `cfl_number` | `None` | automatic time step: `solve()` sets the model's `init_dt` from the initial guess for this CFL number, e.g. `0.3`, see [below](#automatic-time-step) (`None`: the `init_dt` given to the model) |
+| `steady_dt` | `None` | equilibria and traveling waves: Newton on one implicit time step of this size instead of the flow map, see [here](preconditioning.md#1-one-implicit-step-steady_dt) |
+| `steady_krylov_dim` | `200` | maximum Krylov vectors per Newton step with `steady_dt` |
+| `salt_solve` | `False` | with `steady_dt`: also invert the salinity equation with the flow of the state, for slowly diffusing salinity (needed for thermohaline shear), see [here](preconditioning.md#slowly-diffusing-salinity-salt_solve) |
 | `trust_radius` | `1.0` | initial trust radius of the hookstep |
 | `trust_radius_max` | `trust_radius` | largest radius the trust region may grow back to |
 | `trust_radius_min` | `1e-4` | smallest radius |
-| `eps_x` | `1e-7` | finite-difference step for $J v$ |
+| `eps_x` | `None` | finite-difference step $\lVert\epsilon v\rVert$ for $J v$; `None`: $10^{-7}\,\lVert x\rVert$, near the minimum of round-off and curvature error. A number is used as it is |
 | `eps_t` | `1e-6` | time step for $\partial_t x$ (period phase condition) |
 | `computeStability` | `False` | run stability analysis after convergence |
-| `stability_method` | `'arnoldi'` | `'arnoldi'` (any solution) or `'evp'` (equilibria and traveling waves, see below) |
+| `stability_method` | `'arnoldi'` | `'arnoldi'` (any solution), `'coarse'` (any solution, corrections from a coarser grid) or `'evp'` (equilibria and traveling waves), see below |
 | `Neigen` | `50` | Arnoldi iterations (the maximum with `arnoldi_tol`); with `'evp'`, number of eigenvalues returned |
 | `arnoldi_tol` | `None` | Arnoldi: stop once the `arnoldi_nconv` leading modes have relative Ritz residual below this (`None`: always `Neigen` iterations) |
 | `arnoldi_nconv` | `5` | Arnoldi: number of leading modes that must converge (and that `arnoldi_warm_start` keeps) |
 | `stability_guess` | `None` | Arnoldi: list of state vectors close to the wanted modes, used as the start vector (`None`: random) |
 | `arnoldi_warm_start` | `False` | Arnoldi: each analysis keeps its `arnoldi_nconv` leading modes as `stability_guess` for the next one (continuation) |
 | `Nsave_modes` | `5` | number of unstable modes written to disk, most unstable first (`None`: all); the eigenvalue files list all the modes computed |
+| `coarse_sizes` | `1/2` | with `'coarse'`: the coarse grid, as a fraction of the points in each direction (a direction with 16 points or fewer is kept) or as a grid, e.g. `(128, 32)` for a `(384, 64)` model |
+| `coarse_dt` | `None` | with `'coarse'`: time step of the coarse grid (`None`: the CFL number of the fine grid, so about twice its `init_dt` on a grid of 1/2) |
+| `coarse_krylov` | `250` | with `'coarse'`: maximum number of Arnoldi vectors on the coarse grid |
 | `evp_target` | `0.0` | with `'evp'`: the sparse eigenvalue search returns eigenvalues nearest this value (keep 0, see below) |
 | `projectNeutralDrift` | `False` | Arnoldi: project neutral (shift / time) directions out of the analysis; EVP: drop the modes that are neutral shifts of the base state and return `Neigen` other modes |
 | `save_ecs_history` | `False` | keep the iterate of every Newton step (`solution_iter_<i>`) instead of overwriting `solution` |
@@ -66,6 +75,25 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 - `ax`, `ay`, `az`: initial shifts as fractions of the domain length (used when the matching `R*search` is on).
 
 Returns `(xi, success, residual, norm, properties)`: the final unknowns, whether `tol` was reached, the residual norm, $\lVert x\rVert$, and a dict of searched parameters plus the model's flow properties. Use `solver.unpack_xi(xi)` to get `(x, Tp, ax, ay, az)`.
+
+### Automatic time step
+
+With `cfl_number`, `solve()` chooses the model's `init_dt` before the first Newton step and then keeps it fixed:
+
+$$\Delta t = \frac{C}{f}, \qquad f = \max_{\mathbf{x},\,t}\ \sum_i \frac{|u_i|}{\Delta x_i},$$
+
+where $C$ is `cfl_number` and $f$ is the largest grid-crossing frequency at 20 times along the flow of the initial guess over $T_p$, with the background shear included. This costs about one flow map. The step used is printed in `output.log` (`initial dt`).
+
+- **Why fixed.** Newton needs the same flow map in every evaluation: a step that changes with the state (`use_CFL`) adds small jumps to $G$, which spoil the finite differences.
+- **Why not an automatic $C$.** $C$ belongs to the time scheme (RK222) and varies much less between flows than the step itself. Recommended: 0.3. Measured for thermohaline shear: in 2-D (192×32) 0.4 is stable and 0.5 is not; in 3-D (128×16×48) 0.4 is not stable, and at 0.3 the leading eigenvalues of the flow map are those at 0.25.
+- **Accuracy.** An equilibrium does not depend on the step. A traveling wave or an orbit does: the flow map of three salt-finger solutions changed by 1e-4 to 4e-4 (relative) at $C = 0.5$ and by about four times less at 0.25. Use a smaller $C$ for final values.
+- The step comes from the initial guess. If the solution is much stronger than the guess (e.g. a base state plus a small eigenmode), give `init_dt` yourself.
+
+`model.cfl_timestep(x0, Tp, safety)` gives the same step without a solver.
+
+### Faster solves
+
+[Faster Newton and stability solves](preconditioning.md) explains the options that reduce the number or the cost of the flow maps: one implicit step for equilibria and traveling waves (`steady_dt`, with `salt_solve` for slowly diffusing salinity), reuse of GMRES vectors between Newton steps (`krylov_reuse`), and coarse-grid stability (`stability_method='coarse'`).
 
 ## Multiple shooting
 
@@ -106,7 +134,7 @@ A `.sym` file holds one line `s sx sy sz ax ay az [rz]` for $u(x,y,z) \to s\,u(s
 | [symmetry_pixz.sym](../examples/symmetry_pixz.sym) | `1 -1 1 -1 0 0 0` | reflections $x \to -x$ and $z \to -z$ |
 | [symmetry_screw.sym](../examples/symmetry_screw.sym) | `1 1 1 1 0 0 0.25 1` | screw: rotation by $90^\circ$ about $z$, then shift by $L_z/4$ (3-D) |
 
-Reflections flip the sign of the matching velocity component; a $z$-reflection also flips the sign of scalar fields. The global parity `s` is stored but not currently applied.
+Reflections flip the sign of the matching velocity component; a $z$-reflection also flips the sign of scalar fields. Scalars named in `model.pseudoscalars` (the electric potential `Phi` of 3-D magnetoconvection) behave like the vertical vorticity instead: they flip under an $x$- or $y$-reflection and not under a $z$-reflection. The global parity `s` is stored but not currently applied.
 
 ### Several symmetries at once
 
@@ -115,6 +143,8 @@ To impose several commuting symmetries $\sigma_1, \dots, \sigma_m$ together, put
 $$G(x) = P\,S(a)\,F^{T_p}(x), \qquad P = P_1 \cdots P_m, \qquad P_i = \frac{1}{n_i}\sum_{k=0}^{n_i-1} \sigma_i^k \quad (\sigma_i^{n_i} = 1),$$
 
 the projection onto the states invariant under every $\sigma_i$ ($P_i = (1+\sigma_i)/2$ for an involution; for two, $P = (1 + \sigma_1 + \sigma_2 + \sigma_1\sigma_2)/4$). Applying the product $\sigma_1\sigma_2$ alone would not do this: it only imposes the single symmetry $\sigma_1\sigma_2$. Directions that break any $\sigma_i$ are mapped to zero by $DG$, so Newton cannot move along them. The orders $n_i$ come from the shifts and reflections (exact rational arithmetic, override with `group.add(sigma, order=n)`), and generators that do not commute are rejected. A plain `Symmetry` keeps the map $G = \sigma S F^{T_p}$, as before.
+
+Imposing every symmetry the solution has, not only one, saves GMRES vectors with `steady_dt`: see [impose every symmetry](preconditioning.md#first-impose-every-symmetry-of-the-solution).
 
 ```python
 from physics import Symmetry, SymmetryGroup
@@ -157,7 +187,7 @@ With $\sigma_h$ imposed, $x$- and $y$-shifts are not neutral (they move the rota
 
 ## Stability analysis
 
-With `computeStability=True`, a converged solution is analysed automatically (or call `solver.stability(xi)` yourself). The analysis is skipped unless the residual is below `1e-6`, and the imposed symmetry (every generator of a `SymmetryGroup`) is not applied to perturbations, so symmetry-breaking modes are reported too. Two methods are available (`stability_method`); both write growth rates $\lambda$ and multipliers $\mu = e^{\lambda T}$ sorted from most unstable, plus the unstable modes.
+With `computeStability=True`, a converged solution is analysed automatically (or call `solver.stability(xi)` yourself). The analysis is skipped unless the residual is below `1e-6`, and the imposed symmetry (every generator of a `SymmetryGroup`) is not applied to perturbations, so symmetry-breaking modes are reported too. Three methods are available (`stability_method`); both write growth rates $\lambda$ and multipliers $\mu = e^{\lambda T}$ sorted from most unstable, plus the unstable modes.
 
 ### Arnoldi (`'arnoldi'`, default)
 
@@ -179,6 +209,24 @@ nsolver.stability_guess = guess
 ```
 
 **Memory under MPI.** The Krylov bases of GMRES (`krylov_dim + 1` vectors) and Arnoldi (`Neigen + 1` vectors) are stored on rank 0 only, which also does the orthogonalisation, the hookstep and the small eigenvalue problem. For each Jacobian- or DG-vector product, rank 0 broadcasts the vector, every rank runs the time stepper on it, and the result comes back. Decisions that change the control flow (GMRES stopping, trust-region shrinking, a closed Krylov subspace) are taken on rank 0 and broadcast. The Arnoldi start vector is drawn on rank 0 (`np.random.seed` reproduces it) and broadcast, so every rank perturbs with the same vector. Only the Ritz vectors of the saved modes (`Nsave_modes`) are formed. The basis therefore costs $8 N (k+1)$ bytes on rank 0 and nothing on the other ranks, whatever their number; $N$ is the length of the state vector (e.g. $N = 5 \cdot 128 \cdot 64 \cdot 48 \approx 2\times10^6$ gives 1.6 GB for `Neigen = 100`). Newton and continuation still keep a few full state vectors (the current iterate, residual and map, the branch history) on every rank.
+
+### Coarse-grid preconditioner (`'coarse'`)
+
+The method is explained in detail in [Faster Newton and stability solves](preconditioning.md#3-coarse-grid-stability-stability_methodcoarse); in short:
+
+For slow modes whose multipliers cluster near 1, where Arnoldi needs many fine-grid flow maps. The modes are first computed on a coarser grid of the same model, moved to the fine grid, and then corrected there (Davidson iteration): each iteration takes one fine flow map (two for a complex mode) to measure the residual $\mathcal{D}G\,u-\mu u$ and solves for the correction on the coarse grid, because small scales mostly decay within one flow map.
+
+```python
+solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True,
+                           'stability_method': 'coarse', 'coarse_sizes': 1/2,
+                           'Neigen': 40, 'arnoldi_tol': 1e-5, 'arnoldi_nconv': 3})
+```
+
+- **Applies to** every model and solution type: it uses only the return map (flow, shift and period).
+- **Options.** `Neigen` is the maximum number of fine-grid vectors (rank 0 stores two per vector: the vector and its image), `arnoldi_nconv` the number of leading modes that must converge and `arnoldi_tol` their relative residual (`None`: `1e-5`). Progress is in `stability/coarse_history.csv`; a warning is logged if the modes have not converged.
+- **The coarse grid affects the cost, not the rates:** residuals are those of the fine grid. A mode that the coarse grid does not resolve at all can be missed, so cross-check important points with `'arnoldi'`.
+- **Not always faster.** If the leading modes are well separated, or the fine grid is already small, plain Arnoldi is faster.
+- Only the `arnoldi_nconv` leading modes are converged; check `residual.mtx` before using the others.
 
 ### Eigenvalue problem (`'evp'`)
 

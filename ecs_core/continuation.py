@@ -99,9 +99,6 @@ class Continuation:
         """Set mu in the model."""
         self.ECSSolver.model.set_param(self.mu_name, value)
 
-    def get_parameter(self):
-        return getattr(self.ECSSolver.model, self.mu_name)
-
     # ------------------------------------------------------------------
     # Corrector and residual of a guess
     # ------------------------------------------------------------------

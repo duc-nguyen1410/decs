@@ -3,7 +3,7 @@ import dedalus.public as de
 from mpi4py import MPI
 import gc
 import matplotlib.pyplot as plt
-from .symmetry import Symmetry, SymmetryOps
+from .symmetry import SymmetryOps
 from .state_io import StateIO
 import os
 import time
@@ -42,7 +42,14 @@ class _BuildOnInit(type):
 
 
 class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
-    def __init__(self, params, sizes, bounds, bounded=False, mode='ecs', dealias=3/2, comm=None):
+    # Fields are real (float64, RealFourier). solve_evp needs complex fields (complex128,
+    # ComplexFourier) and runs on a copy of the model made from _complex_class().
+    _complex = False
+    # False in models periodic in z whose equations depend on z (e.g. a background shear
+    # baru(z)): a z shift of a solution is then no solution, and d/dz is not a neutral direction.
+    z_shift_symmetry = True
+
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         """
         The problems are built on construction (build_problems); pass build=False to skip that
         when the model only loads, regrids or compares states.
@@ -50,7 +57,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         :param float sizes: Grid mesh of domain (Nx, Nz) or (Nx, Ny, Nz)
         :param float bounds: Domain size (Lx, Lz) or (Lx, Ly, Lz)
         :param bool bounded: Is this a domain bounded in vertical (z) direction? If yes, model will use Chebyshev grid instead of Fourier mode
-        :param str mode: The model will build dist with dtype=np.complex128 and bases with de.ComplexFourier as defaults to impose ECS's symmetry. However, CFL(u) will loss stability during long-term simulation due to ComplexFourier. Therefore, you need to set mode='sim' to use dtype=float64 and RealFourier instead, to get stability of CFL(u) operator for long-time simulation. 
+        Fields are real (dtype=float64, de.RealFourier), for simulations and for the ECS solver. solve_evp needs complex fields and builds a complex copy of the model itself. 
         :param float dealias: Grid will be scaled for enhancing convective term
         :param comm: MPI communicator of the model (default MPI.COMM_WORLD)
         """
@@ -60,7 +67,6 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         self.bounds = bounds
         self.dim = len(sizes)
         self.bounded = bounded
-        self.mode = mode
         self.dealias = dealias
         self.coords = None
         self.dist = None
@@ -81,6 +87,9 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         self._evp_problems = {}      # coupled (True/False) -> EVP built by build_evp_problem
         self.frame_velocity = None   # constant vector field: velocity of the co-moving frame (TW)
         self._evp_serial = None      # (key, single-process copy) for coupled EVPs under MPI
+        self._evp_complex = None     # (key, complex copy) for solve_evp on a model with real fields
+
+        self.shear_velocity = None   # background flow on top of fields[0], set by the models that have one
 
         # CFL function
         self.use_CFL = (params or {}).get('use_CFL', False)
@@ -219,7 +228,6 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
                 reshape_to = (num_components,) + grid_shape
             else:
                 reshape_to = grid_shape
-            # print(f"Setting field '{field.name}' with size {size} and reshape {reshape_to}")
             data = state_vector[cursor:cursor+size].reshape(reshape_to)
             field.load_from_global_grid_data(data)
             cursor += size
@@ -346,8 +354,11 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         as get_state()). The model's state fields are overwritten.
         """
         comm = self.dist.comm
-        if self.dist.dtype != np.complex128:
-            raise ValueError("solve_evp needs complex fields: build the model with mode='ecs'.")
+        if self.dist.dtype != np.complex128:      # real fields: the EVP is solved on a complex copy
+            return self._complex_copy().solve_evp(
+                x_eq, N=N, target=target, frame_velocity=frame_velocity, coupled=coupled,
+                dense_limit=dense_limit, ncc_cutoff=ncc_cutoff, max_memory=max_memory,
+                exclude=exclude, exclude_overlap=exclude_overlap)
         if coupled is None:
             coupled = self.varies_horizontally(x_eq)
         n, need = self.evp_unknowns(coupled), self.evp_memory_estimate(coupled)
@@ -434,12 +445,27 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         field.change_scales(1)
         return field.allgather_data('g')
 
+    @classmethod
+    def _complex_class(cls):
+        """This model class with complex fields (for solve_evp)."""
+        return cls if cls._complex else type(cls.__name__, (cls,), {'_complex': True})
+
+    def _complex_copy(self):
+        """Copy of this model with complex fields on the same communicator, for solve_evp;
+        rebuilt only when the parameters or the domain change."""
+        key = (repr(sorted(self.params.items())), tuple(self.sizes), tuple(self.bounds))
+        if self._evp_complex is None or self._evp_complex[0] != key:
+            copy = self._complex_class()(dict(self.params), self.sizes, self.bounds, self.bounded,
+                              self.dealias, comm=self.comm)
+            self._evp_complex = (key, copy)
+        return self._evp_complex[1]
+
     def _serial_copy(self):
         """Single-process copy of this model (same class, parameters and domain) on rank 0,
         rebuilt only when the parameters or the domain change."""
         key = (repr(sorted(self.params.items())), tuple(self.sizes), tuple(self.bounds))
         if self._evp_serial is None or self._evp_serial[0] != key:
-            copy = type(self)(dict(self.params), self.sizes, self.bounds, self.bounded, self.mode,
+            copy = type(self)(dict(self.params), self.sizes, self.bounds, self.bounded,
                               self.dealias, comm=MPI.COMM_SELF)
             self._evp_serial = (key, copy)
         return self._evp_serial[1]
@@ -470,6 +496,34 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
             self.set_state(modes[:, -1])   # same side effect as the serial path: state fields overwritten
         return eigenvalues, modes
 
+    def preview(self, field_idx=-1):
+        """ Preview the current state using last field of the system. """
+        field = self.fields[field_idx].copy()  # the solver's own field keeps its layout
+        field.change_scales(self.dealias)      # same grid as the axes below
+        data_g = field.allgather_data('g').real
+        if self.dist.comm.rank == 0:
+            xaxis = self.bases[0].global_grid(self.dist, scale=self.dealias)
+            zaxis = self.bases[-1].global_grid(self.dist, scale=self.dealias)
+            if self.dim == 3:
+                data_g = data_g[:,0,:] # get a 2D slice
+            # Initialize the figure only once
+            if self.preview_fig is None:
+                plt.ion()  # Turn on interactive mode
+                self.preview_fig, self.preview_ax = plt.subplots(figsize=(4,3))
+                self.preview_im = self.preview_ax.pcolormesh(xaxis.ravel(), zaxis.ravel(), data_g.T, 
+                                             cmap='RdBu_r', shading='auto')
+                self.preview_ax.set_xlabel('x')
+                self.preview_ax.set_ylabel('z')
+                self.preview_fig.colorbar(self.preview_im)
+                self.preview_fig.canvas.draw()
+                self.preview_fig.canvas.flush_events()  
+            else:
+                self.preview_im.set_array(data_g.T.ravel())
+                v_min, v_max = np.min(data_g), np.max(data_g)
+                self.preview_im.set_clim(vmin=v_min, vmax=v_max)
+                self.preview_fig.canvas.draw()
+                self.preview_fig.canvas.flush_events()  
+
     def show_state(self):
         """
         Show the current state of the system.
@@ -492,8 +546,8 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
     # ------------------------------------------------------------------
     # Time integration
     # ------------------------------------------------------------------
-    def _new_ivp_solver(self, x0, stop_time, reuse=False):
-        """RK222 IVP solver starting from state x0 at t = 0.
+    def _new_ivp_solver(self, x0, stop_time, reuse=False, scheme=de.RK222):
+        """IVP solver (RK222; SBDF1 for step_map) starting from state x0 at t = 0.
         reuse: return the cached solver (built once per IVP problem; set_param drops it),
         which avoids rebuilding the matrices on every call. RK222 keeps no history between
         steps, so a reused solver gives the same result as a fresh one. Use reuse=False
@@ -503,10 +557,12 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         build solvers from model.ivp_problem directly between flow_map calls."""
         if not reuse:
             self._ivp_cache = None
-            solver = self.ivp_problem.build_solver(de.RK222)
+            solver = self.ivp_problem.build_solver(scheme)
         else:
-            if self._ivp_cache is None or self._ivp_cache[0] is not self.ivp_problem:
-                self._ivp_cache = (self.ivp_problem, self.ivp_problem.build_solver(de.RK222))
+            # one cached solver: a change of scheme (flow_map <-> step_map) rebuilds it
+            if (self._ivp_cache is None or self._ivp_cache[0] is not self.ivp_problem
+                    or self._ivp_cache[2] is not scheme):
+                self._ivp_cache = (self.ivp_problem, self.ivp_problem.build_solver(scheme), scheme)
             solver = self._ivp_cache[1]
             # Handlers (incl. the nonlinear terms F and the CFL) fire only when their schedule
             # counter increases; reset them, or the first step after iteration = 0 would reuse
@@ -555,6 +611,43 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         self.comm.Barrier()
         solver = self._new_ivp_solver(x0, Tp, reuse=True)
         self._integrate(solver, Tp, callback)
+        return self.get_state()
+
+    def cfl_frequency(self, x):
+        """Largest grid-crossing frequency max(sum_i |u_i|/dx_i) of the velocity of state x, with
+        the background flow (shear_velocity) of the models that have one."""
+        self.set_state(x)
+        u = self.fields[0].copy()
+        if self.shear_velocity is not None:
+            u = (u + self.shear_velocity).evaluate().copy()
+        freq = de.AdvectiveCFL(u, u.tensorsig[0]).evaluate()
+        return self.comm.allreduce(np.max(np.abs(freq['g']), initial=0.0), op=MPI.MAX)
+
+    def cfl_timestep(self, x0, Tp, safety=0.3, samples=20):
+        """Fixed time step for flow maps of length Tp from x0: safety / (largest CFL frequency at
+        `samples` times along the flow), at most CFL_max_dt. Costs about one flow map.
+        Measured limit of safety: 0.4 (2-D) and between 0.3 and 0.4 (3-D) for thermohaline shear."""
+        saved, x, freq = self.init_dt, x0, self.cfl_frequency(x0)
+        limit = lambda: min(safety/freq if freq > 0 else np.inf, self.CFL_max_dt)
+        try:
+            for _ in range(samples):
+                self.init_dt = limit()
+                x = self.flow_map(x, Tp/samples)
+                freq = max(freq, self.cfl_frequency(x))
+        finally:
+            self.init_dt = saved
+        return limit()
+
+    def step_map(self, x0, dt):
+        """One first-order IMEX step (SBDF1: implicit linear terms, explicit nonlinear terms)
+        of size dt from x0. It is not time accurate for large dt, but has the same fixed
+        points as the flow (the steady states), and
+            step_map(x) - x = (M + dt L)^-1 dt (F(x) - L x),
+        the steady residual preconditioned by the linear (Stokes) operator (Tuckerman's
+        Stokes preconditioning). Used by ECSSolver with steady_dt."""
+        self.comm.Barrier()
+        solver = self._new_ivp_solver(x0, dt, reuse=True, scheme=de.SBDF1)
+        solver.step(dt)
         return self.get_state()
 
     def save_time_dependent_solution(self, x0, Tp:float, ax=0, ay=0, az=0):

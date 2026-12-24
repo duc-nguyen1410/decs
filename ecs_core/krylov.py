@@ -63,13 +63,6 @@ def orthogonalize(Q, k, v):
     return v, h
 
 
-def arnoldi_step(matvec, Q, k):
-    """One Arnoldi step (k >= 1, serial): orthogonalise A Q[:, k-1] against Q[:, :k]
-    with modified Gram-Schmidt. Returns the new basis vector and column k-1 of H."""
-    v, h = orthogonalize(Q, k, matvec(Q[:, k-1]))
-    return v/h[k], h
-
-
 def hookstep(H, beta, k, radius):
     """Minimise || H[:k+1, :k] w + beta e1 ||^2 subject to ||w|| <= radius.
     Returns (w, res_sq)."""
@@ -94,10 +87,60 @@ def hookstep(H, beta, k, radius):
     return res.x, res.fun
 
 
-def gmres_hookstep(matvec, b, kmax, radius, kmin=1, min_error=0.0, comm=None):
+def linear_residual(H, beta, k):
+    """Relative GMRES residual min_y || H[:k+1, :k] y + beta e1 || / beta of the linear system
+    (no trust region)."""
+    e1 = np.zeros(k+1)
+    e1[0] = beta
+    y = np.linalg.lstsq(H[:k+1, :k], -e1, rcond=None)[0]
+    return np.linalg.norm(np.matmul(H[:k+1, :k], y) + e1)/beta if beta > 0 else 0.0
+
+
+class KrylovReuse:
+    """Directions Z and images W = A Z of earlier linear solves, used to precondition the next one.
+    The Jacobian A = DG - I changes little between Newton steps, and A ~ -I on what decays over Tp, so
+
+        M^-1 v = Z W^+ v - (v - W W^+ v)
+
+    is close to A^-1 on span(W). It costs no matvec and only steers the search: the residual of the
+    linear system stays the true one. Kept on rank 0: at most nmax pairs, the latest ones."""
+
+    def __init__(self, nmax, rcond=1e-6):
+        self.nmax, self.rcond = nmax, rcond
+        self.Z = self.W = None
+
+    def store(self, Z, W):
+        if self.Z is not None:
+            Z, W = np.hstack([self.Z, Z]), np.hstack([self.W, W])
+        self.Z, self.W = Z[:, -self.nmax:], W[:, -self.nmax:]
+
+    def preconditioner(self, rest=None):
+        """v -> M^-1 v, or None if nothing is stored yet. rest: another preconditioner for the part of
+        v outside span(W), instead of -1 (SaltSolve)."""
+        if self.Z is None:
+            return rest
+        norms = np.linalg.norm(self.W, axis=0)
+        U, d, Vt = np.linalg.svd(self.W/norms, full_matrices=False)
+        keep = d > self.rcond*d[0]             # directions repeated in several solves are used once
+        U = U[:, keep]
+        ZV = (self.Z/norms) @ (Vt[keep].T/d[keep])
+
+        def apply(v):
+            c = U.T @ v
+            r = v - U @ c
+            return ZV @ c + (rest(r) if rest else -r)
+        return apply
+
+
+def gmres_hookstep(matvec, b, kmax, radius, kmin=1, min_error=0.0, comm=None, rel_tol=None, reuse=None):
     """Build a Krylov basis for A dx = -b, solving the trust-region (hookstep)
     problem after every step. Stops after kmax steps, or once k >= kmin and the
-    linear-model error drops below min_error.
+    linear-model error drops below min_error, or (rel_tol given) the relative GMRES
+    residual of the linear system (linear_residual) drops below rel_tol.
+
+    reuse (KrylovReuse): flexible GMRES with its preconditioner, A P = Q H, where P[:, k-1] is
+    M^-1 Q[:, k-1] orthonormalised against the earlier columns. The step dx = P w then has
+    ||dx|| = ||w|| and the trust region applies as usual. P is returned in place of Q.
 
     matvec(v) is called on every rank with the same v (collective); b is only read on rank 0.
     Returns (Q, H, k, beta, w, res_sq) with Q of shape (n, k+1); with a multi-rank comm,
@@ -107,22 +150,43 @@ def gmres_hookstep(matvec, b, kmax, radius, kmin=1, min_error=0.0, comm=None):
     if root:
         r = -b
         beta = np.linalg.norm(r)
-        Q = np.zeros((b.size, kmax+1))
+        Q = np.zeros((b.size, kmax+1), order='F')  # by columns: orthogonalize is several times faster
         H = np.zeros((kmax+1, kmax))
         Q[:, 0] = r/beta if beta > 0 else r
+        precondition = reuse.preconditioner() if reuse is not None else None
+        if precondition is not None:
+            P = np.zeros((b.size, kmax), order='F')
 
     for k in range(1, kmax+1):
-        v = matvec(bcast_array(comm, Q[:, k-1] if root else None))
+        z = Q[:, k-1] if root else None
+        if root and precondition is not None:
+            z = precondition(z)
+            for _ in range(2):  # twice: M^-1 v is nearly dependent if A has neutral directions
+                z, h = orthogonalize(P, k-1, z)
+                z = z/h[k-1]
+            P[:, k-1] = z
+        v = matvec(bcast_array(comm, z))
         stop = False
         if root:
             v, h = orthogonalize(Q, k, v)
             Q[:, k], H[:k+1, k-1] = v/h[k], h
-            w, res_sq = hookstep(H, beta, k, radius)
-            # NOTE: res_sq is the *squared* linear-model residual (logged as "residual norm")
-            logger.info(f"GMRES iteration {k}, residual norm: {np.abs(res_sq):.5e}")
-            stop = kmin <= k and np.abs(res_sq) < min_error
+            if rel_tol is not None:
+                rel = linear_residual(H, beta, k)
+                logger.info(f"GMRES iteration {k}, relative residual: {rel:.5e}")
+                stop = kmin <= k and rel < rel_tol
+            # the hookstep is only needed for the min_error test and at the last step
+            if min_error > 0 or stop or k == kmax:
+                w, res_sq = hookstep(H, beta, k, radius)
+                # NOTE: res_sq is the *squared* linear-model residual (logged as "residual norm")
+                logger.info(f"GMRES iteration {k}, residual norm: {np.abs(res_sq):.5e}")
+                stop = stop or (kmin <= k and np.abs(res_sq) < min_error)
         if bcast_value(comm, stop):
             break
+    if root and reuse is not None:
+        basis = (Q if precondition is None else P)[:, :k]
+        reuse.store(basis.copy(), Q[:, :k+1] @ H[:k+1, :k])
+        if precondition is not None:
+            return basis, H, k, beta, w, res_sq
     return (Q[:, :k+1] if root else None), H, k, beta, w, res_sq
 
 

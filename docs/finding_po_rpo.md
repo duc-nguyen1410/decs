@@ -40,7 +40,7 @@ model = SaltFinger(params=params, sizes=(128, 128), bounds=(0.8, 1.0))
 ```
 
 - **Resolution.** Use the resolution you will converge at. Recurrences found at a coarser resolution are fine as rough guesses, but then interpolate and reconverge.
-- **Time stepping.** CFL time stepping (`model.use_CFL = True`) is fastest for the long turbulent run. The model docstring warns that CFL can lose stability in long runs with the default `mode='ecs'` (complex Fourier bases); if that happens, run the turbulence with `mode='sim'` and transfer states to an `'ecs'` model with `save_state` / `load_state` (same grid). For Newton on PO / RPO the examples use fixed time steps (`use_CFL = False`).
+- **Time stepping.** CFL time stepping (`model.use_CFL = True`) is fastest for the long turbulent run. For Newton on PO / RPO the examples use fixed time steps (`use_CFL = False`).
 
 ---
 

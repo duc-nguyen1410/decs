@@ -76,7 +76,7 @@ class MultiShootECSSolver(ECSSolver):
         norm_v = np.linalg.norm(dx)
         if norm_v == 0:
             return np.zeros_like(dx)
-        epsilon = self.eps_x/norm_v
+        epsilon = self._fd_step(x)/norm_v
         return (self._segment_map(x + epsilon*dx, i, tau, ax, ay, az) - phi)/epsilon
 
     def _evaluate(self, xi):
