@@ -121,6 +121,7 @@ class ECSSolver:
         self.coarse_dt = p.get('coarse_dt', None)
         self.coarse_krylov = p.get('coarse_krylov', 250)
         self._coarse = None  # (key, coarse model), see coarse.py
+        self._coarse_basis = None  # coarse basis of the last analysis, with arnoldi_warm_start
         self.evp_target = p.get('evp_target', 0.0)  # sparse EVP: eigenvalues nearest this
 
     @property

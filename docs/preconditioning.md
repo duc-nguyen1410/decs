@@ -250,6 +250,24 @@ solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True
                            'Neigen': 40, 'arnoldi_tol': 1e-5, 'arnoldi_nconv': 3})
 ```
 
+**In a continuation.** Set `arnoldi_warm_start=True`. The coarse grid only decides how fast the iteration converges, not the result, so the coarse basis of one point is used at the next point as it is, and step 1 is skipped:
+
+- $V$ starts from the modes of the previous point. The $2\times$`arnoldi_nconv` leading coarse modes (at least 6) are measured again at the new point, and a leading one that $V$ does not contain is added, so that a mode that has become unstable is not overlooked.
+- New coarse vectors are still added when a correction needs them. When the basis has more than `coarse_krylov` vectors, only the slowest modes are kept.
+- The basis is built anew if an analysis did not converge, needed more than 1.5 times the fine flow maps of the analysis that built the basis, or if $T_p$ changed by more than 10 %.
+
+The basis stays in the memory of rank 0 between two points.
+
+Fine / coarse flow maps and time for three points of the thermohaline-shear equilibrium (192×48, coarse grid 128×32, $T_p = 0.5$, three modes to 1e-5, one process, on a busy machine), `arnoldi_warm_start` on in both columns:
+
+| Ri | Only the modes kept | Modes and coarse basis kept |
+|---|---|---|
+| 10.0 (first point) | 18 / 180, 650 s | 18 / 180, 681 s |
+| 10.1 | 18 / 131, 449 s | 22 / 47, 295 s |
+| 10.2 | 23 / 139, 455 s | 18 / 32, 223 s |
+
+Over eight points of a salt-finger equilibrium (1 % steps of $R_\rho$) the coarse maps stayed at 12 to 26 per point instead of 44 to 55, and the fine ones at 12 to 15 instead of 15 to 17. Only coarse maps are saved, so the gain is smaller when a fine map costs many coarse ones, or when the modes are well separated and the coarse stage is short. A growth rate that occurs twice because of a symmetry is usually found once from a random start, and may appear twice here: allow for this in `arnoldi_nconv`.
+
 **Choosing the coarse grid.** `coarse_sizes` is a fraction of the points in each direction (default 1/2; a direction with 16 points or fewer is kept) or a grid such as `(128, 32)`. The best choice is the coarsest grid that still resolves the leading modes: a finer one needs fewer fine flow maps but makes the coarse work dearer. Its time step follows from the CFL number of the fine grid unless `coarse_dt` is given. On the case measured below, 1/2 and 1/3 took the same time (15 fine and 109 coarse flow maps against 22 and 138), but the leading modes of the 1/3 grid were much less accurate.
 
 **Limits**
