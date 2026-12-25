@@ -56,7 +56,7 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 | `arnoldi_tol` | `None` | Arnoldi: stop once the `arnoldi_nconv` leading modes have relative Ritz residual below this (`None`: always `Neigen` iterations) |
 | `arnoldi_nconv` | `5` | Arnoldi: number of leading modes that must converge (and that `arnoldi_warm_start` keeps) |
 | `stability_guess` | `None` | Arnoldi: list of state vectors close to the wanted modes, used as the start vector (`None`: random) |
-| `arnoldi_warm_start` | `False` | Arnoldi: each analysis keeps its `arnoldi_nconv` leading modes as `stability_guess` for the next one (continuation) |
+| `arnoldi_warm_start` | `False` | each analysis keeps its `arnoldi_nconv` leading modes as `stability_guess` for the next one (continuation); with `'coarse'` it also keeps the coarse-grid basis |
 | `Nsave_modes` | `5` | number of unstable modes written to disk, most unstable first (`None`: all); the eigenvalue files list all the modes computed |
 | `coarse_sizes` | `1/2` | with `'coarse'`: the coarse grid, as a fraction of the points in each direction (a direction with 16 points or fewer is kept) or as a grid, e.g. `(128, 32)` for a `(384, 64)` model |
 | `coarse_dt` | `None` | with `'coarse'`: time step of the coarse grid (`None`: the CFL number of the fine grid, so about twice its `init_dt` on a grid of 1/2) |
