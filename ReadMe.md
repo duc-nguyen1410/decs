@@ -165,9 +165,10 @@ If a change is *meant* to alter the numerical results, check the new results, th
 
 ## How to cite
 
-If you use DECS, please cite the release you used. All releases and their DOIs are listed at
-[10.5281/zenodo.23441541](https://doi.org/10.5281/zenodo.23441541). The "Cite this repository" button on GitHub
-gives the citation as APA text or BibTeX (from [CITATION.cff](CITATION.cff)).
+If you use DECS, please cite the release with its DOI, [10.5281/zenodo.23441541](https://doi.org/10.5281/zenodo.23441541), or cite our papers:
+
+- Van Duc Nguyen, Chang Liu (2026) "Exact Coherent Structures of Salt-Finger Convection: Layering and Shear Generation." (Under review by Journal of Fluid Mechanics).
+- Van Duc Nguyen, Chang Liu (2025) "Exact Coherent Structures of Sheared Double-Diffusive Convection." [arXiv:2512.19875](https://arxiv.org/abs/2512.19875).
 
 Contact: PhD candidate Van Duc (Duc) Nguyen, School of Mechanical, Aerospace, and Manufacturing Engineering, University of Connecticut, CT, USA
 
