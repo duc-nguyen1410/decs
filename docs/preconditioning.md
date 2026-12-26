@@ -83,7 +83,7 @@ $$\frac{a\,\Delta t}{T_p}\,(M + \Delta t\,L)^{-1} M\,(L_z\,\partial_z x).$$
 The equations of the model do not change. The solver obtains $(M + \Delta t\,L)^{-1} M\,g$ by one step from the very small state $\varepsilon g$ (amplitude 1e-12), divided by $\varepsilon$: the nonlinear terms are of order $\varepsilon^2$ and drop out. A GMRES vector therefore costs two steps instead of one. Imposed symmetries act on the result as before.
 
 - **Use:** set `steady_dt` and call `solve` with `Rxsearch`, `Rysearch` or `Rzsearch` as usual. A poor guess of the shift is enough (0 worked in the test below), because the residual is linear in it.
-- **Acceptance:** the flow map moves a wave with a time error of order `init_dt`², which the one-step solution does not have, so the residual over $T_p$ of a converged wave stops at this error, well above `tol`. The solver repeats the flow map with half the time step. If the residual falls to less than half (second order: a quarter), the wave is accepted, and the residual reported is that of the one-step equation. Otherwise the solve continues as for equilibria.
+- **Acceptance:** the flow map moves a wave with a time error of order `init_dt`², which the one-step solution does not have, so the residual over $T_p$ of a converged wave stops at this error, well above `tol`. The solver repeats the flow map with half the time step. If the residual falls to less than half (second order: a quarter), the wave is accepted, and the residual reported is that of the one-step equation. Otherwise the solve continues as for equilibria. The stability of an accepted wave has the same time error. For the wave of the table below on a 32×32 grid (`init_dt` 0.002), the unstable growth rates (1.29 to 1.52) agree to 0.03 % with those of the wave converged with the flow map, but one of the two neutral modes is −0.021 instead of 0 (−0.004 with half the time step). Reduce `init_dt` before judging a growth rate that is this small.
 - **Limit:** models with a constant forcing term are refused.
 
 | Salt-finger wave (`examples/Lx0.6_TM1`, one process) | Flow map | One step, $\Delta t = 1$ |
@@ -249,6 +249,24 @@ solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True
                            'stability_method': 'coarse', 'coarse_sizes': 1/2,
                            'Neigen': 40, 'arnoldi_tol': 1e-5, 'arnoldi_nconv': 3})
 ```
+
+**In a continuation.** Set `arnoldi_warm_start=True`. The coarse grid only decides how fast the iteration converges, not the result, so the coarse basis of one point is used at the next point as it is, and step 1 is skipped:
+
+- $V$ starts from the modes of the previous point. The $2\times$`arnoldi_nconv` leading coarse modes (at least 6) are measured again at the new point, and a leading one that $V$ does not contain is added, so that a mode that has become unstable is not overlooked.
+- New coarse vectors are still added when a correction needs them. When the basis has more than `coarse_krylov` vectors, only the slowest modes are kept.
+- The basis is built anew if an analysis did not converge, needed more than 1.5 times the fine flow maps of the analysis that built the basis, or if $T_p$ changed by more than 10 %.
+
+The basis stays in the memory of rank 0 between two points.
+
+Fine / coarse flow maps and time for three points of the thermohaline-shear equilibrium (192×48, coarse grid 128×32, $T_p = 0.5$, three modes to 1e-5, one process, on a busy machine), `arnoldi_warm_start` on in both columns:
+
+| Ri | Only the modes kept | Modes and coarse basis kept |
+|---|---|---|
+| 10.0 (first point) | 18 / 180, 650 s | 18 / 180, 681 s |
+| 10.1 | 18 / 131, 449 s | 22 / 47, 295 s |
+| 10.2 | 23 / 139, 455 s | 18 / 32, 223 s |
+
+Over eight points of a salt-finger equilibrium (1 % steps of $R_\rho$) the coarse maps stayed at 12 to 26 per point instead of 44 to 55, and the fine ones at 12 to 15 instead of 15 to 17. Only coarse maps are saved, so the gain is smaller when a fine map costs many coarse ones, or when the modes are well separated and the coarse stage is short. A growth rate that occurs twice because of a symmetry is usually found once from a random start, and may appear twice here: allow for this in `arnoldi_nconv`.
 
 **Choosing the coarse grid.** `coarse_sizes` is a fraction of the points in each direction (default 1/2; a direction with 16 points or fewer is kept) or a grid such as `(128, 32)`. The best choice is the coarsest grid that still resolves the leading modes: a finer one needs fewer fine flow maps but makes the coarse work dearer. Its time step follows from the CFL number of the fine grid unless `coarse_dt` is given. On the case measured below, 1/2 and 1/3 took the same time (15 fine and 109 coarse flow maps against 22 and 138), but the leading modes of the 1/3 grid were much less accurate.
 

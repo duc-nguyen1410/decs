@@ -17,6 +17,9 @@ Each pass of 2-3 needs one flow map of the fine grid (two for a complex mode). T
 decides how fast this converges, not the result: residuals are those of the fine-grid DG. A mode that
 the coarse grid does not have at all can be missed, however.
 
+For the same reason the coarse basis of one point of a continuation serves the next one as it is (with
+arnoldi_warm_start): step 1 is replaced by the modes of the previous point.
+
 Only the return map is used, so it applies to equilibria, traveling waves and (relative) periodic
 orbits of every model. MPI: as in stability.py, the bases are stored on rank 0 only.
 """
@@ -110,6 +113,25 @@ class _Basis:
         self.m = m + 1
         return True
 
+    def extend(self, u):
+        """Append u, or the real and imaginary parts of a complex u."""
+        self.add(u.real)
+        if np.iscomplexobj(u) and np.linalg.norm(u.imag) > 1e-10*np.linalg.norm(u):
+            self.add(u.imag)
+
+    def reduce(self, k):
+        """Keep only the invariant subspace of G of its k eigenvalues of largest modulus (k+1 if a pair is cut)."""
+        if is_root(self.comm):
+            G = self.G[:self.m, :self.m]
+            smallest = np.sort(np.abs(np.linalg.eigvals(G)))[-k]*(1 - 1e-10)
+            T, Z, k = scipy.linalg.schur(G, sort=lambda re, im: np.hypot(re, im) >= smallest)
+            for B in (self.V, self.W):         # in place, by blocks of rows
+                for i in range(0, B.shape[0], 4096):
+                    B[i:i+4096, :k] = B[i:i+4096, :self.m] @ Z[:, :k]
+            self.G[:k, :k] = T[:k, :k]
+        self.m = bcast_value(self.comm, k)
+        self.G = bcast_array(self.comm, self.G)
+
     def ritz(self, Tp):
         """(growth rates, multipliers, eigenvectors of G, residuals |A u - mu u|), most unstable first."""
         out = None
@@ -123,6 +145,17 @@ class _Basis:
             res = np.array([np.linalg.norm(self.W[:, :m] @ y - s*(self.V[:, :m] @ y)) for s, y in zip(mu, Y.T)])
             out = lam, mu, Y, res
         return bcast_value(self.comm, out)
+
+
+class _Kept:
+    """The coarse basis of one analysis for the next one; maps: fine flow maps of the analysis that built it."""
+
+    def __init__(self, basis, sizes, Tp, maps):
+        basis.level = None                     # it refers to the solver: the memory of its last Newton solve would stay in use
+        self.basis, self.sizes, self.Tp, self.maps = basis, tuple(sizes), Tp, maps
+
+    def fits(self, sizes, Tp):
+        return self.sizes == tuple(sizes) and abs(Tp - self.Tp) < 0.1*self.Tp
 
 
 def _solve_coarse(basis, b, s, tol=0.1, max_new=40):
@@ -186,28 +219,50 @@ def stability_coarse(solver, xi):
     fine = _Level(solver, model, x0, Tp, shifts, neutral_basis)
     coarse = _Level(solver, cmodel, down(x0), Tp, shifts, neutral_basis)
 
-    # coarse grid: leading modes to a loose tolerance; the basis is kept for the corrections
-    def found(H, k):
-        _, mu, res, _ = ritz(H, Tp)
-        return k >= 2*nev and np.max(res[:nev]/np.abs(mu[:nev])) < 1e-3
-    guess = solver.stability_guess
-    if guess is not None:
-        guess = [down(np.asarray(v)) for v in guess]
-    r = start_vector(cmodel.size(), guess) if root else None
-    Q, H = arnoldi(coarse.derivative, r, solver.coarse_krylov, coarse.project, comm, found)
-    cbasis = _Basis(coarse, cmodel.size(), solver.coarse_krylov + 10*solver.Neigen, comm)
-    cbasis.load_arnoldi(Q, H)
-    del Q
-    lam, mu, Y, _ = cbasis.ritz(Tp)
-    logger.info(f"Coarse grid {tuple(cmodel.sizes)}: {cbasis.m} vectors, leading growth rates "
-                + ', '.join(f'{v:.6g}' for v in lam[:nev]))
-
     basis = _Basis(fine, model.size(), solver.Neigen, comm)
-    for j in range(min(nev, cbasis.m)):
-        u = up(cbasis.combine(Y[:, j]))
-        basis.add(u.real)
-        if mu[j].imag > 0:
-            basis.add(u.imag)
+    guess, kept = solver.stability_guess, solver._coarse_basis
+    warm = solver.arnoldi_warm_start and guess is not None and kept is not None and kept.fits(cmodel.sizes, Tp)
+    if warm:
+        # modes of the previous point, and its coarse basis with the old images: only the corrections use them
+        cbasis = kept.basis
+        cbasis.level = coarse
+        if cbasis.m > solver.coarse_krylov:
+            cbasis.reduce(solver.coarse_krylov)
+        for u in guess:
+            basis.extend(np.asarray(u))
+        # a mode that has moved up among the leading ones since then: p coarse modes at this point
+        p = max(2*nev, 6)
+        check = _Basis(coarse, cmodel.size(), 2*p, comm)
+        _, mu, Y, _ = cbasis.ritz(Tp)
+        for j in range(min(p, cbasis.m)):
+            if mu[j].imag >= 0:
+                check.extend(cbasis.combine(Y[:, j]))
+        _, mu, Y, _ = check.ritz(Tp)
+        for j in range(min(nev, check.m)):
+            if mu[j].imag >= 0:
+                u = up(check.combine(Y[:, j]))
+                if np.linalg.norm(u - basis.combine(basis.coefficients(u))) > 0.5*np.linalg.norm(u):
+                    basis.extend(u)
+        logger.info(f"Coarse grid {tuple(cmodel.sizes)}: {cbasis.m} vectors of the previous point, "
+                    f"{coarse.maps} new flow maps")
+    else:
+        # leading modes of the coarse grid to a loose tolerance; the basis is kept for the corrections
+        def found(H, k):
+            _, mu, res, _ = ritz(H, Tp)
+            return k >= 2*nev and np.max(res[:nev]/np.abs(mu[:nev])) < 1e-3
+        if guess is not None:
+            guess = [down(np.asarray(v)) for v in guess]
+        r = start_vector(cmodel.size(), guess) if root else None
+        Q, H = arnoldi(coarse.derivative, r, solver.coarse_krylov, coarse.project, comm, found)
+        cbasis = _Basis(coarse, cmodel.size(), solver.coarse_krylov + 10*solver.Neigen, comm)
+        cbasis.load_arnoldi(Q, H)
+        del Q
+        lam, mu, Y, _ = cbasis.ritz(Tp)
+        logger.info(f"Coarse grid {tuple(cmodel.sizes)}: {cbasis.m} vectors, leading growth rates "
+                    + ', '.join(f'{v:.6g}' for v in lam[:nev]))
+        for j in range(min(nev, cbasis.m)):
+            if mu[j].imag >= 0:
+                basis.extend(up(cbasis.combine(Y[:, j])))
 
     history = os.path.join(solver.odir, 'stability', 'coarse_history.csv')
     if root:
@@ -226,7 +281,8 @@ def stability_coarse(solver, xi):
         logger.info(f"Coarse-preconditioned stability: {fine.maps} fine and {coarse.maps} coarse flow maps, "
                     f"max relative residual of the {nev} leading modes {rel.max():.2e}")
         open_modes = np.where(rel >= tol)[0]
-        if open_modes.size == 0:
+        converged = open_modes.size == 0
+        if converged:
             break
         # correction of the first mode that has not converged
         t = open_modes[0]
@@ -257,6 +313,10 @@ def stability_coarse(solver, xi):
             break
 
     ritz_vectors = lambda cols: basis.combine(Y[:, np.asarray(cols, dtype=int)])
+    solver._coarse_basis = None
     if solver.arnoldi_warm_start:              # leading modes: start of the next analysis (continuation)
         solver.stability_guess = list(ritz_vectors(range(n)).T)
+        built = kept.maps if warm else fine.maps
+        if converged and fine.maps <= 1.5*built:   # else the coarse basis is too old: the next analysis builds a new one
+            solver._coarse_basis = _Kept(cbasis, cmodel.sizes, Tp, built)
     return lam, mu, ritz_vectors, res

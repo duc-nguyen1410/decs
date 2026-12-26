@@ -56,7 +56,7 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 | `arnoldi_tol` | `None` | Arnoldi: stop once the `arnoldi_nconv` leading modes have relative Ritz residual below this (`None`: always `Neigen` iterations) |
 | `arnoldi_nconv` | `5` | Arnoldi: number of leading modes that must converge (and that `arnoldi_warm_start` keeps) |
 | `stability_guess` | `None` | Arnoldi: list of state vectors close to the wanted modes, used as the start vector (`None`: random) |
-| `arnoldi_warm_start` | `False` | Arnoldi: each analysis keeps its `arnoldi_nconv` leading modes as `stability_guess` for the next one (continuation) |
+| `arnoldi_warm_start` | `False` | each analysis keeps its `arnoldi_nconv` leading modes as `stability_guess` for the next one (continuation); with `'coarse'` it also keeps the coarse-grid basis |
 | `Nsave_modes` | `5` | number of unstable modes written to disk, most unstable first (`None`: all); the eigenvalue files list all the modes computed |
 | `coarse_sizes` | `1/2` | with `'coarse'`: the coarse grid, as a fraction of the points in each direction (a direction with 16 points or fewer is kept) or as a grid, e.g. `(128, 32)` for a `(384, 64)` model |
 | `coarse_dt` | `None` | with `'coarse'`: time step of the coarse grid (`None`: the CFL number of the fine grid, so about twice its `init_dt` on a grid of 1/2) |
@@ -187,7 +187,7 @@ With $\sigma_h$ imposed, $x$- and $y$-shifts are not neutral (they move the rota
 
 ## Stability analysis
 
-With `computeStability=True`, a converged solution is analysed automatically (or call `solver.stability(xi)` yourself). The analysis is skipped unless the residual is below `1e-6`, and the imposed symmetry (every generator of a `SymmetryGroup`) is not applied to perturbations, so symmetry-breaking modes are reported too. Three methods are available (`stability_method`); both write growth rates $\lambda$ and multipliers $\mu = e^{\lambda T}$ sorted from most unstable, plus the unstable modes.
+With `computeStability=True`, a converged solution is analysed automatically (or call `solver.stability(xi)` yourself). If the residual over $T_p$ is not below `1e-6`, the analysis is skipped with a warning in the log; `solver.stability(xi, residual_tol=1e-5)` raises this limit, and a traveling wave accepted by the one-step method is always analysed. The imposed symmetry (every generator of a `SymmetryGroup`) is not applied to perturbations, so symmetry-breaking modes are reported too. Three methods are available (`stability_method`); both write growth rates $\lambda$ and multipliers $\mu = e^{\lambda T}$ sorted from most unstable, plus the unstable modes.
 
 ### Arnoldi (`'arnoldi'`, default)
 
