@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it with the DOI of the release you used. All releases and their DOIs are listed at https://doi.org/10.5281/zenodo.23441541."
+type: software
+title: "Dedalus-ECS: A Dedalus-based solver finding Exact Coherent Structures in Fluid Dynamics"
+authors:
+  - family-names: Nguyen
+    given-names: Van Duc
+    affiliation: University of Connecticut
+    orcid: "https://orcid.org/0000-0001-5864-5555"
+  - family-names: Liu
+    given-names: Chang
+    affiliation: University of Connecticut
+    orcid: "https://orcid.org/0000-0003-2091-6545"
+doi: 10.5281/zenodo.23441541
+repository-code: "https://github.com/duc-nguyen1410/decs"
+license: MIT
