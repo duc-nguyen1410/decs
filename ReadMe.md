@@ -163,7 +163,11 @@ If a change is *meant* to alter the numerical results, check the new results, th
 - [Finding periodic orbits from turbulence](docs/finding_po_rpo.md): Poincaré section, recurrence search, choosing the number of segments and the initial guess for PO / RPO
 - [New problems](docs/new_problem.md): adding your own model
 
-<!-- Please cite as :  -->
+## How to cite
+
+If you use DECS, please cite the release you used. All releases and their DOIs are listed at
+[10.5281/zenodo.23441541](https://doi.org/10.5281/zenodo.23441541). The "Cite this repository" button on GitHub
+gives the citation as APA text or BibTeX (from [CITATION.cff](CITATION.cff)).
 
 Contact: PhD candidate Van Duc (Duc) Nguyen, School of Mechanical, Aerospace, and Manufacturing Engineering, University of Connecticut, CT, USA
 
