@@ -25,6 +25,7 @@ Module layout
     salt_solve.py sparse salinity solve, preconditioner for steady_dt
     stability.py  Floquet stability analysis
     coarse.py     stability with a coarse-grid preconditioner
+    steady_stability.py  stability from single implicit steps (experimental, 2-D equilibria)
     output.py     run log, CSV and parameter files
 """
 import logging
@@ -114,7 +115,7 @@ class ECSSolver:
         self.stability_guess = p.get('stability_guess', None)
         self.arnoldi_warm_start = p.get('arnoldi_warm_start', False)
         self.Nsave_modes = p.get('Nsave_modes', 5)  # save only the N most unstable modes (None: all)
-        self.stability_method = p.get('stability_method', 'arnoldi')  # 'arnoldi', 'coarse' or 'evp'
+        self.stability_method = p.get('stability_method', 'arnoldi')  # 'arnoldi', 'coarse', 'evp' or 'steady'
         # 'coarse' (coarse.py): coarse grid, its time step (None: the model's) and its maximum number
         # of Arnoldi vectors; Neigen, arnoldi_tol and arnoldi_nconv then refer to the fine grid
         self.coarse_sizes = p.get('coarse_sizes', 1/2)

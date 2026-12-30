@@ -2,7 +2,7 @@
 
 Almost all the time of a DECS run goes into flow maps. One GMRES vector, or one Arnoldi vector, needs one time integration over $T_p$ on the full grid. A solve that needs 80 vectors therefore costs 80 time integrations, however small the Newton step is.
 
-Four options reduce the number, or the cost, of these flow maps. All are off by default.
+Five options reduce the number, or the cost, of these flow maps. All are off by default.
 
 | Option | Speeds up | Works for | Section |
 |---|---|---|---|
@@ -10,6 +10,7 @@ Four options reduce the number, or the cost, of these flow maps. All are off by 
 | `salt_solve` (with `steady_dt`) | Newton | equilibria and traveling waves with slowly diffusing salinity: salt fingers, needed for thermohaline shear | [1](#slowly-diffusing-salinity-salt_solve) |
 | `krylov_reuse` | Newton | every solution type and model | [2](#2-reusing-gmres-vectors-krylov_reuse) |
 | `stability_method='coarse'` | stability | every solution type and model | [3](#3-coarse-grid-stability-stability_methodcoarse) |
+| `stability_method='steady'` | stability | 2-D equilibria; experimental | [4](#4-stability-from-single-implicit-steps-stability_methodsteady-experimental) |
 
 Notation: $x$ is the state, $G(x)$ the return map (flow over $T_p$, then shift and imposed symmetries), $DG$ its derivative at $x$, $r = x - G(x)$ the residual.
 
@@ -285,6 +286,38 @@ Over eight points of a salt-finger equilibrium (1 % steps of $R_\rho$) the coars
 | `'coarse'` | 16 | 918 s | +0.013814, −0.006974, −0.012094 |
 
 For the periodic orbit [Lx0.8_PO3](../examples/Lx0.8_PO3) (128×128, coarse grid 64×64) three modes converged to 1e-5 in 9 fine flow maps. On a 48×24 grid, where the leading modes are well separated, `'coarse'` was about twice as slow as `'arnoldi'`.
+
+## 4. Stability from single implicit steps (`stability_method='steady'`, experimental)
+
+For an equilibrium the growth rates also follow from the steady equations. With the implicit step $S$ of section 1, $J v = DS(x)\,v - v$ and $C v = \Delta t\,(M + \Delta t L)^{-1} M v$, the modes satisfy
+
+$$J u = \lambda\, C u ,$$
+
+and each product costs one time step instead of one flow map.
+
+1. **Coarse grid.** Arnoldi on `coarse_sizes` gives the `arnoldi_nconv` leading modes. This step decides which $\lambda$ to look for: the steady equations alone favour the $\lambda$ nearest zero, and can miss a growing mode that oscillates fast.
+2. **Full grid.** All modes are refined together. Each round adds the residuals $J u - \lambda C u$, preconditioned with the salinity solve if `salt_solve` is on, to one basis that is never discarded, until they are below $2\times10^{-5}$ (at most 500 vectors, two time steps each).
+3. **Check.** One flow map per real mode, two per complex pair. `residual.mtx` holds these flow-map residuals.
+
+```python
+solver = ECSSolver(model, {'computeStability': True, 'stability_method': 'steady',
+                           'steady_dt': 1.0, 'salt_solve': True,      # as in the Newton solve
+                           'coarse_sizes': 1/2, 'arnoldi_nconv': 3})
+```
+
+**Measured** (one process, three leading modes; time of the whole analysis):
+
+| Equilibrium | Full-grid time steps | Time | Growth rates |
+|---|---|---|---|
+| salt finger 64×64, Rρ = 40, coarse 32×32 | 186 | 21 s (`'coarse'`: 43 s, `'arnoldi'`: 64 s) | +5.3883, +0.8163 ± 9.8663i |
+| thermohaline shear 64×32, Ri = 10, coarse 48×24 | 520 | 34 s | +0.026335, −0.006946, −0.007833 |
+
+**Why it is not recommended in general**
+
+- A mode that the coarse grid misses is not found, and nothing warns about it.
+- It has been tested on few cases, all in 2-D with salinity.
+- In 3-D the salinity solve is not a good enough preconditioner: buoyancy couples salinity, temperature and the vertical velocity too strongly. 3-D models are refused; use `'coarse'`.
+- Traveling waves, periodic orbits, models with constant forcing and runs on several processes are refused too.
 
 ## Which one to use
 

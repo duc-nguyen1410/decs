@@ -51,14 +51,14 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 | `eps_x` | `None` | finite-difference step $\lVert\epsilon v\rVert$ for $J v$; `None`: $10^{-7}\,\lVert x\rVert$, near the minimum of round-off and curvature error. A number is used as it is |
 | `eps_t` | `1e-6` | time step for $\partial_t x$ (period phase condition) |
 | `computeStability` | `False` | run stability analysis after convergence |
-| `stability_method` | `'arnoldi'` | `'arnoldi'` (any solution), `'coarse'` (any solution, corrections from a coarser grid) or `'evp'` (equilibria and traveling waves), see below |
+| `stability_method` | `'arnoldi'` | `'arnoldi'` (any solution), `'coarse'` (any solution, corrections from a coarser grid) `'evp'` (equilibria and traveling waves) or `'steady'` (experimental, 2-D equilibria), see below |
 | `Neigen` | `50` | Arnoldi iterations (the maximum with `arnoldi_tol`); with `'evp'`, number of eigenvalues returned |
 | `arnoldi_tol` | `None` | Arnoldi: stop once the `arnoldi_nconv` leading modes have relative Ritz residual below this (`None`: always `Neigen` iterations) |
 | `arnoldi_nconv` | `5` | Arnoldi: number of leading modes that must converge (and that `arnoldi_warm_start` keeps) |
 | `stability_guess` | `None` | Arnoldi: list of state vectors close to the wanted modes, used as the start vector (`None`: random) |
 | `arnoldi_warm_start` | `False` | each analysis keeps its `arnoldi_nconv` leading modes as `stability_guess` for the next one (continuation); with `'coarse'` it also keeps the coarse-grid basis |
 | `Nsave_modes` | `5` | number of unstable modes written to disk, most unstable first (`None`: all); the eigenvalue files list all the modes computed |
-| `coarse_sizes` | `1/2` | with `'coarse'`: the coarse grid, as a fraction of the points in each direction (a direction with 16 points or fewer is kept) or as a grid, e.g. `(128, 32)` for a `(384, 64)` model |
+| `coarse_sizes` | `1/2` | with `'coarse'` and `'steady'`: the coarse grid, as a fraction of the points in each direction (a direction with 16 points or fewer is kept) or as a grid, e.g. `(128, 32)` for a `(384, 64)` model |
 | `coarse_dt` | `None` | with `'coarse'`: time step of the coarse grid (`None`: the CFL number of the fine grid, so about twice its `init_dt` on a grid of 1/2) |
 | `coarse_krylov` | `250` | with `'coarse'`: maximum number of Arnoldi vectors on the coarse grid |
 | `evp_target` | `0.0` | with `'evp'`: the sparse eigenvalue search returns eigenvalues nearest this value (keep 0, see below) |
@@ -227,6 +227,10 @@ solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True
 - **The coarse grid affects the cost, not the rates:** residuals are those of the fine grid. A mode that the coarse grid does not resolve at all can be missed, so cross-check important points with `'arnoldi'`.
 - **Not always faster.** If the leading modes are well separated, or the fine grid is already small, plain Arnoldi is faster.
 - Only the `arnoldi_nconv` leading modes are converged; check `residual.mtx` before using the others.
+
+### Single implicit steps (`'steady'`, experimental)
+
+For 2-D equilibria on one process. The leading modes of a coarse grid, steady or oscillating, are refined on the full grid with single implicit steps instead of flow maps; one or two flow maps per mode check the result. **Not recommended in general:** a mode that the coarse grid misses is not found, and 3-D cases converge too slowly (they are refused). Confirm important points with `'arnoldi'` or `'coarse'`. See [Faster Newton and stability solves](preconditioning.md#4-stability-from-single-implicit-steps-stability_methodsteady-experimental).
 
 ### Eigenvalue problem (`'evp'`)
 

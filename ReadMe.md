@@ -57,6 +57,7 @@ ecs_core/                   ECS solver
   stability.py              Floquet stability analysis
   arnoldi.py                Arnoldi iteration, Ritz values, neutral directions
   coarse.py                 coarse-grid preconditioned stability
+  steady_stability.py       stability from single implicit steps (experimental, 2-D equilibria)
   continuation.py           Continuation: natural / pseudo-arclength continuation
   output.py                 logs, CSV and parameter files
 tools/                      tools around the solver (need only a model)
