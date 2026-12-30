@@ -319,6 +319,8 @@ class ShearedDiffusiveConvection(DoubleDiffusion):
     z_shift_symmetry = False
     # diffusivity of the salinity in the units of the model, for advdiff_precond of ECSSolver
     salt_diffusivity = property(lambda self: self.params['tau']/np.sqrt(self.params['Pr']*self.params['Ra']))
+    # set_param builds the equations again for these: the background flow depends on them (see FluidModel)
+    rebuild_params = ('Ri', 'Lambda')
 
     def build_ivp_problem(self):
         """Set up the equations of the class docstring as the initial-value problem self.ivp_problem."""
@@ -455,6 +457,8 @@ class WallShearedDiffusiveConvection(DoubleDiffusion):
     """
     # diffusivity of the salinity in the units of the model, for advdiff_precond of ECSSolver
     salt_diffusivity = property(lambda self: self.params['tau']/np.sqrt(self.params['Pr']*self.params['Ra']))
+    # set_param builds the equations again for these: the background flow depends on them (see FluidModel)
+    rebuild_params = ('Ri',)
 
     def build_ivp_problem(self):
         """Set up the equations of the class docstring as the initial-value problem self.ivp_problem."""

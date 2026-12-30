@@ -4,8 +4,8 @@ Follow an equilibrium while the box width Lx changes, with the stability of ever
 Continuation computes the branch point by point: it guesses the next point from the earlier ones, and
 Newton's method corrects the guess. first_branch.py is a short example that runs in minutes.
 
-This is a template for a LONG RUN (up to 500 points at 128 x 128). It needs a converged solution at
-Lx = 0.6, called solution.nc, in the examples folder: for example a copy of Lx0.6_WF/solution.nc.
+This is a template for a LONG RUN (up to 500 points at 128 x 128). It starts from the stored solution
+Lx0.6_WF at Lx = 0.6 and goes to wider boxes.
 
 You get, in ContLx_up/: flow_properties.csv with one line per point, and a folder search-<i>/ with the
 solution and the stability of point i.
@@ -24,7 +24,7 @@ from ecs_core import ECSSolver, Continuation
 
 # 1. the flow. The width given in bounds is replaced by mu_start below.
 sizes = (128, 128)
-bounds = (0.5, 1.0)
+bounds = (0.6, 1.0)
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0,
           'init_dt': 2e-4,
           'ext': '.nc'}
@@ -54,5 +54,5 @@ cont_params = {'mu_name': 'Lx',           # the parameter that changes
 Cont = Continuation(nsolver, cont_params)
 
 # 4. start from the solution at mu_start; the first step is dmu
-model.load_state('solution')
-Cont.run_continuation(mu_start=0.6, dmu=0.005, n_steps=500, mu_target=0.3)
+model.load_state('Lx0.6_WF/solution')
+Cont.run_continuation(mu_start=0.6, dmu=0.005, n_steps=500, mu_target=0.9)

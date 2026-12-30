@@ -151,6 +151,7 @@ class Continuation:
     def _continue(self, ds, n_new, mu_target=None):
         """Add up to n_new points to the branch, starting with the step ds."""
         step = 0
+        ds_limit = self.ds_max          # largest step to try; smaller after a failed solve
         while step < n_new:
             M = self.mu_history
             if mu_target is not None and (M[-1] - mu_target)*(M[-2] - mu_target) <= 0:
@@ -165,7 +166,7 @@ class Continuation:
                 logger.info(f"ds ({ds:.4f}) dropped below ds_min ({self.ds_min}). Raising to ds_min.")
                 ds = self.ds_min
 
-            mu_pred, x_pred, ds = self._choose_step(ds)
+            mu_pred, x_pred, ds = self._choose_step(ds, ds_limit)
             sol, success, res, norm, properties = self.step_continuation(x_pred, mu_pred)
 
             if success:
@@ -178,6 +179,7 @@ class Continuation:
                             f"Res = {res:.2e}")
                 self.save_checkpoint(ds)
                 step += 1
+                ds_limit = self.ds_max
             else:
                 logger.info(f"Step {step}: Failed. Reducing step size...")
                 if np.isclose(ds, self.ds_min):
@@ -185,6 +187,7 @@ class Continuation:
                                        f"ds_min={self.ds_min}")
                 self._restore_searched()
                 ds = max(ds*0.5, self.ds_min)
+                ds_limit = ds           # or a small guess residual would make the step longer again
 
     # ==================================================================
     # 3. Predict: guess the next point from the last ones
@@ -252,10 +255,10 @@ class Continuation:
     # ==================================================================
     # 4. Adjust the step ds
     # ==================================================================
-    def _choose_step(self, ds):
+    def _choose_step(self, ds, ds_limit):
         """Predict the next point and look at the residual of this guess. Too large: Newton would
         probably fail, so make ds shorter. Very small: time is wasted, so make ds longer. Repeat at
-        most Ndsadjust times.
+        most Ndsadjust times. The step stays between ds_min and ds_limit.
 
         Returns (mu, x, ds) of the guess, and sets self.Tp, self.ax, ... to their guesses."""
         for _ in range(self.Ndsadjust):
@@ -273,11 +276,11 @@ class Continuation:
             if self.guess_error_min <= guess_err <= self.guess_error_max:
                 break                                   # good guess
             elif guess_err < self.guess_error_min:
-                if np.isclose(ds, self.ds_max):
+                if np.isclose(ds, ds_limit):
                     break                               # already at the largest step
-                ds = np.clip(ds*1.15, self.ds_min, self.ds_max)
+                ds = np.clip(ds*1.15, self.ds_min, ds_limit)
             else:                                       # Newton would likely fail
-                ds = np.clip(ds*(self.guesserrtarget/guess_err)**(1/3), self.ds_min, self.ds_max)
+                ds = np.clip(ds*(self.guesserrtarget/guess_err)**(1/3), self.ds_min, ds_limit)
         return mu_pred, x_pred, ds
 
     def check_residual(self, x_guess, mu_val):

@@ -170,7 +170,7 @@ class MyFamily(FluidModel):
 | parameters as `<name>_param` fields | continuation in that parameter, through `set_param` |
 | `self.dist` created only once in `create_domain` | continuation in the size of the box creates the domain again; a new distributor each time leaks MPI communicators |
 
-`set_param` changes only the field `<name>_param`. If your model computes something else from a parameter, such as a background flow, write it into the equations with the `<name>_param` field, so that it follows.
+`set_param` changes only the field `<name>_param`. If your model computes something else from a parameter, such as a background flow, list the parameter in the class: `rebuild_params = ('Ri',)`. Then `set_param` builds the equations again.
 
 ## Optional parts
 

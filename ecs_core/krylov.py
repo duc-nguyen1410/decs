@@ -119,11 +119,15 @@ def gmres_hookstep(matvec, b, kmax, radius, kmin=1, min_error=0.0, comm=None, re
         stop = False
         if root:
             v, h = orthogonalize(Q, k, v)
-            Q[:, k], H[:k+1, k-1] = v/h[k], h
+            H[:k+1, k-1] = h
+            closed = h[k] == 0      # nothing new: the solution lies in the vectors found so far
+            if not closed:
+                Q[:, k] = v/h[k]
             if rel_tol is not None:
                 rel = linear_residual(H, beta, k)
                 logger.info(f"GMRES iteration {k}, relative residual: {rel:.5e}")
                 stop = kmin <= k and rel < rel_tol
+            stop = stop or closed
             # the hookstep is only needed for the min_error test and at the last step
             if min_error > 0 or stop or k == kmax:
                 w, res_sq = hookstep(H, beta, k, radius)
@@ -218,7 +222,8 @@ def trust_region_step(Q, H, k, beta, w, res_sq, radius, b_norm, evaluate,
     new_norm, extra = evaluate(dx)
     new_norm = bcast_value(comm, new_norm)
 
-    while new_norm > 0.99*b_norm and radius > radius_min:
+    # 'not <=' instead of '>': also true if the flow blew up and new_norm is nan
+    while not new_norm <= 0.99*b_norm and radius > radius_min:
         radius = 0.5*radius
         if root:
             w, res_sq = hookstep(H, beta, k, radius)

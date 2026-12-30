@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 # ----------------------------------------------------------------------
 def search_values(solver, Tp, ax, ay, az):
     """The searched parameters as a dictionary {name: value}, e.g. {'Tp': ..} for a periodic orbit or
-    {'ax': .., 'cx': ..} for a travelling wave. cx, cy, cz are a*Tp*L, with L the box length."""
+    {'ax': .., 'cx': ..} for a travelling wave. cx, cy, cz are the wave speeds a*L/Tp, with L the box length."""
     out = {}
     if solver.Tsearch:
         out['Tp'] = Tp
@@ -36,7 +36,7 @@ def search_values(solver, Tp, ax, ay, az):
         if on:
             out[f'a{name}'] = a
             if not solver.Tsearch:
-                out[f'c{name}'] = a*Tp*solver.model.bounds[axis]
+                out[f'c{name}'] = a*solver.model.bounds[axis]/Tp
     return out
 
 

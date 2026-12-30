@@ -51,6 +51,11 @@ class ThermohalineShear(DoubleDiffusion):
     # diffusivity of the salinity in the units of the model, for advdiff_precond of ECSSolver
     salt_diffusivity = property(lambda self: self.params['tau']/self.params['Pe'])
 
+    @property
+    def rebuild_params(self):
+        """With 'infinite-Pr' the equations contain Ra, computed from these four (see FluidModel)."""
+        return ('Ri', 'Pr', 'Pe', 'Lambda') if self.params.get('infinite-Pr', False) else ()
+
     def build_ivp_problem(self):
         """Set up the equations of the class docstring as the initial-value problem self.ivp_problem."""
         # Tau terms: extra unknown constants, one for each integral condition at the end (see

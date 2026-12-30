@@ -105,6 +105,10 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
     # baru(z)): a z shift of a solution is then no solution, and d/dz is not a neutral direction.
     z_shift_symmetry = True
 
+    # Parameters from which the model computes something else, such as a background flow, when it builds its
+    # equations: set_param then builds the equations again. Other parameters are changed in place.
+    rebuild_params = ()
+
     @property
     def slow_scalars(self):
         """{field name: diffusivity} of the scalars that diffuse slowly, for the option advdiff_precond of
@@ -197,8 +201,9 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
 
         Box sizes ('Lx', 'Ly', 'Lz', or 'Aspect' = Lx/Lz): the grid, the fields and the equations are
         built again, so the state is lost. Physical parameters: params[name], the attribute <name>
-        and, inside the equations, the field <name>_param get the new value. Quantities computed from the
-        parameter when the model was built keep their old value. Other names: the attribute of that name is set."""
+        and, inside the equations, the field <name>_param get the new value; for a parameter in
+        rebuild_params the equations are built again and the state is kept. Other names: the attribute of
+        that name is set."""
         logger.info(f"Setting parameter {name} = {value}")
         GEOMETRY_PARAMS = {'Lx', 'Ly', 'Lz', 'Aspect'}
 
@@ -206,21 +211,17 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
             self._set_box_size(name, value)
             self.create_domain()
             self.build_fields()
-
-            # Let go of the old equations before the new ones are built. The last time stepper is still
-            # kept (self._ivp_cache) until a new one replaces it
-            self.ivp_problem = None
-            gc.collect()
-            self.comm.Barrier()
-
-            self.build_problems()
+            self._rebuild_problems()
             logger.info(f"Geometry parameter '{name}' updated to {value}. Full domain & problem rebuilt.")
 
         elif name in self.params:
             self.params[name] = value
             setattr(self, name, value)
             attr_name = f"{name}_param"
-            if hasattr(self, attr_name):
+            if name in self.rebuild_params:
+                self._rebuild_problems()
+                logger.info(f"Parameter '{name}' updated to {value}. Problem rebuilt.")
+            elif hasattr(self, attr_name):
                 param_field = getattr(self, attr_name)
                 param_field['g'] = value
                 self._ivp_cache = None  # parameter fields are built into the solver's matrices
@@ -233,13 +234,25 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         else:
             raise KeyError(f"Parameter '{name}' is unknown (not in self.params or model attributes).")
 
+    def _rebuild_problems(self):
+        """Build the equations again. First let go of everything made from the old ones, to free its memory."""
+        self.ivp_problem = None
+        self._ivp_cache = None
+        self.evp_problem, self._evp_problems = None, {}
+        self.eq_fields_z = self.frame_velocity = None
+        gc.collect()
+        self.comm.Barrier()
+        self.build_problems()
+
     def _set_box_size(self, name, value):
         """Put a new 'Lx', 'Ly', 'Lz' or 'Aspect' into self.bounds. 'Aspect' = Lx/Lz (= Ly/Lz in 3-D)
         keeps Lz."""
+        if name == 'Ly' and self.dim == 2:
+            raise ValueError("A 2-D model has no Ly.")
         bounds_list = list(self.bounds)
         if name == 'Lx':
             bounds_list[0] = value
-        elif name == 'Ly' and self.dim == 3:
+        elif name == 'Ly':
             bounds_list[1] = value
         elif name == 'Lz':
             bounds_list[-1] = value
@@ -330,8 +343,9 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
             for field in self.fields:
                 field.fill_random('g', seed=42, distribution='normal', scale=scale)
         elif mode == 'vertical_sin':
-            z = self.bases[-1].local_grid(self.dist, scale=self.dealias)
+            z = self.bases[-1].local_grid(self.dist, scale=1)
             for i, field in enumerate(self.fields):
+                field.change_scales(1)
                 if i==0: # velocity
                     field.fill_random('g', seed=42, distribution='normal', scale=1e-2)
                 else: # scalar fields
@@ -816,11 +830,13 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
     # 6. Plots
     # ==================================================================
     def preview(self, field_idx=-1):
-        """Show a scalar field of the current state (default: the last field) in a window that is updated
-        at every call. In 3-D it shows the slice at the first y. A running simulation is not disturbed."""
+        """Show a field of the current state (default: the last field; of a vector the vertical component)
+        in a window that is updated at every call. In 3-D it shows the slice at the first y. A running simulation is not disturbed."""
         field = self.fields[field_idx].copy()  # the solver's own field keeps its layout
         field.change_scales(self.dealias)      # same grid as the axes below
         data_g = field.allgather_data('g').real
+        if field.tensorsig:
+            data_g = data_g[-1]
         if self.dist.comm.rank == 0:
             xaxis = self.bases[0].global_grid(self.dist, scale=self.dealias)
             zaxis = self.bases[-1].global_grid(self.dist, scale=self.dealias)

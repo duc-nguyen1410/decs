@@ -45,15 +45,7 @@ The directions $x$ and $y$ are always periodic. The fields are real (real Fourie
 
 **State vector.** The solvers see the flow as one list of numbers: the grid values of the fields, one field after the other. The sections below give the order. The pressure is not part of it.
 
-**Changing a parameter.** `model.set_param('Ra', 2e5)` changes a parameter of an existing model, and continuation uses it. It does not repeat what was computed from the parameters when the model was built. For the following changes make a new model instead:
-
-| Model | Parameter | What would keep its old value |
-|---|---|---|
-| both magnetoconvection models with `scale_Ra_c` | `Q` | the critical Rayleigh number in the equations |
-| `BoundedQuasiStaticMagnetoConvection_SingleMode` | `kx`, `ky` | the wavenumbers in the equations |
-| `ThermohalineShear` with `infinite-Pr` | `Ri`, `Pr`, `Pe`, `Lambda` | $Ra$ in the momentum equation |
-| `ShearedDiffusiveConvection` | `Ri`, `Lambda` | the background flow |
-| `WallShearedDiffusiveConvection` | `Ri` | the background flow |
+**Changing a parameter.** `model.set_param('Ra', 2e5)` changes a parameter of an existing model, and continuation uses it. The state is kept. If the model computes something else from the parameter, such as a background flow or the critical Rayleigh number, the equations are built again automatically. Box sizes work too, but then the state is lost.
 
 # Double-diffusive convection
 

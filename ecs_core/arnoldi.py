@@ -24,10 +24,13 @@ This file holds what the stability methods share (stability.py, two_grid.py, sto
 
 MPI: the vectors Q and the matrix H exist on rank 0 (the first process) only.
 """
+import logging
 import os
 import numpy as np
 import scipy.linalg
 from .krylov import is_root, bcast_value, bcast_array
+
+logger = logging.getLogger(__name__)
 
 
 def arnoldi(matvec, r, n, project=None, comm=None, converged=None):

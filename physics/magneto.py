@@ -191,6 +191,11 @@ class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
         Rac = critical_rayleigh(self.params['Q']) if self.params.get('scale_Ra_c', False) else 1.0
         return {'te': 1/np.sqrt(self.params['Pr']*self.params['Ra']*Rac)}
 
+    @property
+    def rebuild_params(self):
+        """With 'scale_Ra_c' the equations contain Ra_c(Q) (see FluidModel)."""
+        return ('Q',) if self.params.get('scale_Ra_c', False) else ()
+
     def build_ivp_problem(self):
         """Set up the equations of the class docstring as the initial-value problem self.ivp_problem."""
         # Tau terms, one for each boundary condition or integral condition (see double_diffusion_base.py)
@@ -652,6 +657,11 @@ class BoundedQuasiStaticMagnetoConvection_SingleMode(MagnetoConvection_SingleMod
         stress-free   dz(u) = dz(v) = dz(U0) = dz(V0) = 0
     The average of the pressure amplitude p over z is zero.
     """
+
+    @property
+    def rebuild_params(self):
+        """The wavenumbers are numbers in the equations; with 'scale_Ra_c' also Ra_c(Q) (see FluidModel)."""
+        return ('kx', 'ky') + (('Q',) if self.params.get('scale_Ra_c', False) else ())
 
     def build_ivp_problem(self):
         """Set up the equations of the class docstring as the initial-value problem self.ivp_problem."""
