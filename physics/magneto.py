@@ -124,6 +124,12 @@ class MagnetoConvection(FluidModel):
             self.eq_fields = [self.u_eq, self.te_eq] # for EVP
     
 class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
+    @property
+    def slow_scalars(self):
+        """The temperature, for salt_solve of ECSSolver (see FluidModel)."""
+        Rac = critical_rayleigh(self.params['Q']) if self.params.get('scale_Ra_c', False) else 1.0
+        return {'te': 1/np.sqrt(self.params['Pr']*self.params['Ra']*Rac)}
+
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')
         tau_u1 = self.dist.VectorField(self.coords, name='tau_u1', bases=self.bases[:-1])

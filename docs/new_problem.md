@@ -91,6 +91,19 @@ Optional:
 - `build_evp_problem(self, coupled=True)`: the IVP linearised about a base state, **returning** a `de.EVP`, for `model.solve_evp(...)` and `stability_method='evp'`. Replace `dt(q)` by `sigma*q - c@grad(q)` and each nonlinear term by its linearisation, e.g. `u@grad(u)` by `u@grad(u_eq) + u_eq@grad(u)`. Take the base fields from `self.evp_base_fields(coupled)` (full fields, or z-only copies for horizontally uniform base states) and the frame velocity `c` from `self.evp_frame_velocity()`. See [`physics/salt_finger.py`](../physics/salt_finger.py) and [`physics/thermohaline_shear.py`](../physics/thermohaline_shear.py).
 - `preview()`: quick plot of the current state.
 
+### Slowly diffusing scalars
+
+For the option [`salt_solve`](preconditioning.md#slowly-diffusing-salinity-salt_solve), name the scalars that diffuse slowly, with their diffusivities in the units of the model:
+
+```python
+class MyModel(FluidModel):
+    @property
+    def slow_scalars(self):
+        return {'te': 1/np.sqrt(self.params['Pr']*self.params['Ra'])}      # field name: diffusivity
+```
+
+Each must obey $\partial_t s + (U + u)\cdot\nabla s = \kappa\nabla^2 s$ + linear terms, with $s = 0$ on walls. A background flow $U$ belongs in `self.shear_velocity` (set it in `build_ivp_problem`). Models with a `salt_diffusivity` name `sa` automatically.
+
 ## Register the model
 
 Export the class in [`physics/__init__.py`](../physics/__init__.py) so it can be imported as `from physics import MyModel`:

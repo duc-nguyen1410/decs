@@ -49,6 +49,13 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
     # baru(z)): a z shift of a solution is then no solution, and d/dz is not a neutral direction.
     z_shift_symmetry = True
 
+    @property
+    def slow_scalars(self):
+        """{field name: diffusivity} of the scalars s that diffuse slowly, for salt_solve of ECSSolver:
+        ds/dt + (U + u).grad(s) = diffusivity*lap(s) + linear terms, s = 0 on walls. Salinity, if the model has a
+        salt_diffusivity; override it for other scalars."""
+        return {'sa': self.salt_diffusivity} if hasattr(self, 'salt_diffusivity') else {}
+
     def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         """
         The problems are built on construction (build_problems); pass build=False to skip that

@@ -44,7 +44,7 @@ Each Newton step solves $J\,\delta\xi = -r$ with GMRES, using only matrix-free p
 | `cfl_number` | `None` | automatic time step: `solve()` sets the model's `init_dt` from the initial guess for this CFL number, e.g. `0.3`, see [below](#automatic-time-step) (`None`: the `init_dt` given to the model) |
 | `steady_dt` | `None` | equilibria and traveling waves: Newton on one implicit time step of this size instead of the flow map, see [here](preconditioning.md#1-one-implicit-step-steady_dt) |
 | `steady_krylov_dim` | `200` | maximum Krylov vectors per Newton step with `steady_dt` |
-| `salt_solve` | `False` | with `steady_dt`: also invert the salinity equation with the flow of the state, for slowly diffusing salinity (needed for thermohaline shear), see [here](preconditioning.md#slowly-diffusing-salinity-salt_solve) |
+| `salt_solve` | `False` | with `steady_dt`: also invert the equation of the slowly diffusing scalars (salinity, or temperature at high $Pr$) with the flow of the state; needed for thermohaline shear, see [here](preconditioning.md#slowly-diffusing-salinity-salt_solve) |
 | `trust_radius` | `1.0` | initial trust radius of the hookstep |
 | `trust_radius_max` | `trust_radius` | largest radius the trust region may grow back to |
 | `trust_radius_min` | `1e-4` | smallest radius |

@@ -16,6 +16,8 @@ from .double_diffusion_base import DoubleDiffusion
 
 
 class BoundedSaltFinger(DoubleDiffusion):
+    salt_diffusivity = property(lambda self: self.params['tau']/np.sqrt(self.params['Pr']*self.params['Ra']))  # ECSSolver, salt_solve
+
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')
         tau_u1 = self.dist.VectorField(self.coords, name='tau_u1', bases=self.bases[:-1])
@@ -202,6 +204,8 @@ class DiffusiveConvection(DoubleDiffusion):
 
 
 class ShearedDiffusiveConvection(DoubleDiffusion):
+    salt_diffusivity = property(lambda self: self.params['tau']/np.sqrt(self.params['Pr']*self.params['Ra']))  # ECSSolver, salt_solve
+
     ''' Thermohaline-shear instability in paper Radko (2019) '''
     z_shift_symmetry = False  # background shear A_s sin(2 pi z)
     def build_ivp_problem(self):
@@ -237,6 +241,7 @@ class ShearedDiffusiveConvection(DoubleDiffusion):
 
         A_s = np.sqrt((self.params['Lambda']-1.0)/self.params['Ri'])
         baru = self.dist.Field(bases=self.bases[-1]); baru['g'] = A_s*np.sin(2*np.pi*z)
+        self.shear_velocity = baru*ex
 
         ns = {'np': np,
               'Ra': self.Ra_param, 'Pr': self.Pr_param, 'Lambda': self.Lambda_param, 'tau': self.tau_param, 'Ri': self.Ri_param,
@@ -292,6 +297,8 @@ class ShearedDiffusiveConvection(DoubleDiffusion):
         snapshots.add_task(self.sa, name='sa')
 
 class WallShearedDiffusiveConvection(DoubleDiffusion):
+    salt_diffusivity = property(lambda self: self.params['tau']/np.sqrt(self.params['Pr']*self.params['Ra']))  # ECSSolver, salt_solve
+
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')
         tau_u1 = self.dist.VectorField(self.coords, name='tau_u1', bases=self.bases[:-1])
@@ -332,6 +339,7 @@ class WallShearedDiffusiveConvection(DoubleDiffusion):
 
         Uw = 1.0/np.sqrt(self.params['Ri'])
         baru = self.dist.Field(bases=self.bases[-1]); baru['g'] = (z-Lz/2)*Uw
+        self.shear_velocity = baru*ex
 
         ns = {'np': np,
               'Ra': self.Ra_param, 'Pr': self.Pr_param, 'Lambda': self.Lambda_param, 'tau': self.tau_param, 'Ri': self.Ri_param,

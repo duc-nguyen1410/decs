@@ -9,8 +9,10 @@ part of A = DG - I is inverted with the flow included,
     dt*(kappa*lap - (U + u).grad) z_s = [1 - dt*(kappa*lap - U.grad)] v_s - dt*v_u.grad(s),   z = -v otherwise
 
 (U background velocity, u the velocity and s the salinity of the state, v_u the velocity part of v).
-The left-hand side is a sparse matrix on the grid (third-order upwind-biased, second-order diffusion),
-factorised once per Newton step. It only steers GMRES: the linear system stays the spectral one.
+Any other scalar that the flow carries and that diffuses slowly can be treated in the same way: one
+such solve for each entry of model.slow_scalars (physics/base.py).
+The left-hand side is a sparse matrix on the grid (third-order upwind-biased, diffusion from the nearest
+neighbours), factorised once per Newton step. z may be periodic or bounded by walls with s = 0. It only steers GMRES: the linear system stays the spectral one.
 
 Imposed symmetries: the unknowns are the values at one grid point per group orbit, so a group of 8
 leaves 1/8 of them, which makes the factorisation much cheaper in 3-D. On the patterns the symmetries
@@ -29,17 +31,44 @@ from .krylov import is_root
 logger = logging.getLogger(__name__)
 
 
-def orbit_basis(sizes, sigma):
+def difference_matrices(z, walls=None, period=None):
+    """Sparse matrices (D+, D-, D2) on the points z of one direction: first derivative, third order, biased
+    to the left (for a flow in +z) and to the right, and second derivative from the two neighbours.
+    Either periodic, or between two walls (the wall positions) on which the function is zero."""
+    N = z.size
+    nodes = np.concatenate([z - period, z, z + period]) if walls is None else np.array([walls[0], *z, walls[1]])
+    first, out = N if walls is None else 1, []
+    for offsets, m in (((-2, -1, 0, 1), 1), ((-1, 0, 1, 2), 1), ((-1, 0, 1), 2)):
+        A = sp.lil_matrix((N, N))
+        for i in range(N):
+            near = [j for j in (first + i + o for o in offsets) if 0 <= j < nodes.size]     # shorter next to a wall
+            h = nodes[near] - z[i]
+            scale = abs(h).max()
+            target = np.zeros(len(near))
+            target[m] = m/scale**m                      # d^m/dz^m of (z/scale)^m
+            for j, w in zip(near, np.linalg.solve(np.vander(h/scale, increasing=True).T, target)):
+                if walls is None:
+                    A[i, j % N] += w
+                elif 0 < j <= N:
+                    A[i, j - 1] = w
+        out.append(A.tocsr())
+    return out
+
+
+def orbit_basis(sizes, sigma, bounded=False):
     """(E, kept): sparse E with orthonormal columns, one per orbit of the grid points under the group
     sigma, so that E E^T projects a scalar on the symmetric fields, and one grid point of each orbit."""
+    # bounded: walls in z, where z -> -z is the mirror at mid-height and maps point j to N - 1 - j
     dim, n = len(sizes), int(np.prod(sizes))
     axes = [0, 1, 2] if dim == 3 else [0, 2]
     points = np.indices(sizes).reshape(dim, n)
     images, signs = np.arange(n)[None], np.ones((1, n))
-    for g, order in zip(sigma.generators, sigma.group_orders(dim)):
-        L, b = _affine_map(g, dim, False)               # (sigma s)(p) = sz*s(L p + b)
+    for g, order in zip(sigma.generators, sigma.group_orders(dim, bounded)):
+        L, b = _affine_map(g, dim, bounded)               # (sigma s)(p) = sz*s(L p + b)
         L = L[np.ix_(axes, axes)]*np.array(sizes, dtype=object)[:, None]
         shift = b[axes]*np.array(sizes, dtype=object)
+        if bounded and g.sz == -1:
+            shift[-1] = -1
         if any(v % N for row in L for v, N in zip(row, sizes)) or any(v % 1 for v in shift):
             raise ValueError(f"salt_solve: the symmetry {g} does not map grid points to grid points; "
                              "move the state so that its shifts are 0 or 1/2 (tools/symmetry_search.py).")
@@ -94,9 +123,9 @@ class SaltSolve:
     (reuse), z is only used for the part of v its stored vectors do not cover."""
 
     def __init__(self, model, dt, sigma, reuse=None):
-        if model.bounded or not hasattr(model, 'salt_diffusivity'):
-            raise ValueError(f"salt_solve is not available for {type(model).__name__}: it needs periodic "
-                             "directions and the attribute salt_diffusivity.")
+        if not model.slow_scalars:
+            raise ValueError(f"salt_solve is not available for {type(model).__name__}: the model names no "
+                             "slowly diffusing scalars (slow_scalars).")
         self.model, self.dt, self.reuse = model, dt, reuse
         self.sizes, self.lengths = tuple(model.sizes), tuple(model.bounds)
         self.dim, self.n = model.dim, int(np.prod(model.sizes))
@@ -105,27 +134,43 @@ class SaltSolve:
             U = model.shear_velocity.evaluate()
             U.change_scales(1)
             self.U += U.allgather_data('g')
-        self.E, self.points = orbit_basis(self.sizes, sigma)
+        self.fourier = tuple(range(self.dim - 1 if model.bounded else self.dim))    # the periodic directions
+        self.E, self.points = orbit_basis(self.sizes, sigma, model.bounded)
+        names, start = [f.name for f in model.fields], np.cumsum([0] + [self.dim if f.tensorsig else 1 for f in model.fields])
+        self.scalars = [(slice(start[i]*self.n, (start[i] + 1)*self.n), kappa)     # (place in the state, diffusivity)
+                        for i, kappa in ((names.index(name), k) for name, k in model.slow_scalars.items())]
 
-    def _shifts(self, ax, offsets):
-        """Matrices that take the neighbour j points further in direction ax."""
-        n, idx = self.n, np.arange(self.n).reshape(self.sizes)
-        return {j: sp.csr_matrix((np.ones(n), (idx.ravel(), np.roll(idx, -j, ax).ravel())), (n, n)) for j in offsets}
+        # difference matrices of each direction, on the whole grid
+        self.D = []
+        for ax, (N, L) in enumerate(zip(self.sizes, self.lengths)):
+            if model.bounded and ax == self.dim - 1:
+                z = np.ravel(model.bases[-1].global_grid(model.dist, scale=1))
+                one = difference_matrices(z, walls=(0, L))
+                # derivative of the Chebyshev series, for the gradient of the state
+                V = np.polynomial.chebyshev.chebvander(2*z/L - 1, N - 1)
+                dV = np.polynomial.chebyshev.chebval(2*z/L - 1, np.polynomial.chebyshev.chebder(np.eye(N)))*2/L
+                self.dz = np.linalg.solve(V.T, dV).T
+            else:
+                one = difference_matrices(np.arange(N)*L/N, period=L)
+            before, after = sp.identity(int(np.prod(self.sizes[:ax]))), sp.identity(int(np.prod(self.sizes[ax + 1:])))
+            self.D.append([sp.kron(sp.kron(before, A), after, format='csr') for A in one])
 
     def _advection(self, U):
         """Upwind-biased U.grad as a sparse matrix."""
-        out = sp.csr_matrix((self.n, self.n))
-        for ax in range(self.dim):
-            h, V, E = self.lengths[ax]/self.sizes[ax], U[ax].ravel(), self._shifts(ax, (-2, -1, 0, 1, 2))
-            out = out + sp.diags(np.maximum(V, 0)/(6*h)) @ (2*E[1] + 3*E[0] - 6*E[-1] + E[-2])
-            out = out + sp.diags(np.minimum(V, 0)/(6*h)) @ (-E[2] + 6*E[1] - 3*E[0] - 2*E[-1])
-        return out
+        return sum(sp.diags(np.maximum(V.ravel(), 0)) @ left + sp.diags(np.minimum(V.ravel(), 0)) @ right
+                   for V, (left, right, _) in zip(U, self.D))
 
-    def _laplacian(self):
-        out = sp.csr_matrix((self.n, self.n))
-        for ax in range(self.dim):
-            E = self._shifts(ax, (-1, 0, 1))
-            out = out + (E[1] + E[-1] - 2*E[0])/(self.lengths[ax]/self.sizes[ax])**2
+    def _gradient(self, s):
+        """Gradient of a scalar of the state, as accurate as the model."""
+        F, out = np.fft.rfftn(s.reshape(self.sizes), axes=self.fourier), []
+        for ax in self.fourier:
+            N, L = self.sizes[ax], self.lengths[ax]
+            k = np.fft.rfftfreq(N, 1/N) if ax == self.fourier[-1] else np.fft.fftfreq(N, 1/N)
+            k[N//2] = 0                                 # no Nyquist mode
+            ik = (2j*np.pi/L*k).reshape([-1 if a == ax else 1 for a in range(self.dim)])
+            out.append(np.fft.irfftn(ik*F, [self.sizes[a] for a in self.fourier], axes=self.fourier).ravel())
+        if self.model.bounded:
+            out.append((s.reshape(self.sizes) @ self.dz.T).ravel())
         return out
 
     def update(self, x, shifts):
@@ -133,52 +178,46 @@ class SaltSolve:
         if not is_root(self.model.comm):
             return
         t, n, dim = time.time(), self.n, self.dim
-        q = x[:(dim + 2)*n].reshape((dim + 2,) + self.sizes)
         shifts = (shifts[0], shifts[2]) if dim == 2 else shifts
-        u = q[:dim] - np.reshape([a*L for a, L in zip(shifts, self.lengths)], (dim,) + (1,)*dim)
-        kappa_lap, AU = self.model.salt_diffusivity*self._laplacian(), self._advection(self.U)
-        self.rhs = (sp.identity(n) - self.dt*(kappa_lap - AU)).tocsr()
-        # the small shift makes the constant (zero for a salinity perturbation) invertible
-        C = (self.E.T @ (kappa_lap - AU - self._advection(u) - 1e-7*sp.identity(n)) @ self.E).tocsr()
-        self.order = nested_order(C, np.array(np.unravel_index(self.points, self.sizes)))
-        self.lu = splu(C[self.order][:, self.order].tocsc(), permc_spec='NATURAL', diag_pivot_thresh=0.0,
-                       options=dict(SymmetricMode=True))
-        s_hat = np.fft.rfftn(q[dim + 1])
-        self.grad_s = [np.fft.irfftn(1j*k*s_hat, self.sizes, axes=tuple(range(dim))).ravel() for k in self._wavenumbers()]
-        logger.info(f"Salinity solve: {C.shape[0]} unknowns for {n} grid points, factorised in "
-                    f"{time.time() - t:.1f} s ({12*(self.lu.L.nnz + self.lu.U.nnz)/1e9:.2f} GB)")
-
-    def _wavenumbers(self):
-        """Wavenumber arrays of rfftn, one per direction, without the Nyquist modes."""
-        out = []
-        for ax, (N, L) in enumerate(zip(self.sizes, self.lengths)):
-            k = np.fft.rfftfreq(N, 1/N) if ax == self.dim - 1 else np.fft.fftfreq(N, 1/N)
-            k[N//2] = 0
-            out.append((2*np.pi/L*k).reshape([-1 if a == ax else 1 for a in range(self.dim)]))
-        return out
+        u = x[:dim*n].reshape((dim,) + self.sizes) - np.reshape([a*L for a, L in zip(shifts, self.lengths)], (dim,) + (1,)*dim)
+        lap, AU, Au = sum(second for _, _, second in self.D), self._advection(self.U), self._advection(u)
+        self.solves = []                                # (place, right-hand side, order, factors, gradient) of each scalar
+        for place, kappa in self.scalars:
+            rhs = (sp.identity(n) - self.dt*(kappa*lap - AU)).tocsr()
+            # the small shift makes the constant (zero for a perturbation of the scalar) invertible
+            C = (self.E.T @ (kappa*lap - AU - Au - 1e-7*sp.identity(n)) @ self.E).tocsr()
+            order = nested_order(C, np.array(np.unravel_index(self.points, self.sizes)))
+            lu = splu(C[order][:, order].tocsc(), permc_spec='NATURAL', diag_pivot_thresh=0.0,
+                      options=dict(SymmetricMode=True))
+            self.solves.append((place, rhs, order, lu, self._gradient(x[place])))
+        logger.info(f"Salinity solve: {C.shape[0]} unknowns for {n} grid points, {len(self.solves)} scalar(s), factorised in "
+                    f"{time.time() - t:.1f} s ({sum(12*(f[3].L.nnz + f[3].U.nnz) for f in self.solves)/1e9:.2f} GB)")
 
     def _drop_nyquist(self, f):
-        F = np.fft.rfftn(f.reshape(self.sizes))
-        for ax, N in enumerate(self.sizes):
-            F[tuple(N//2 if a == ax else slice(None) for a in range(self.dim))] = 0
-        return np.fft.irfftn(F, self.sizes, axes=tuple(range(self.dim))).ravel()
+        shape = [self.sizes[a] for a in self.fourier]
+        F = np.fft.rfftn(f.reshape(self.sizes), axes=self.fourier)
+        for ax in self.fourier:
+            F[tuple(self.sizes[ax]//2 if a == ax else slice(None) for a in range(self.dim))] = 0
+        return np.fft.irfftn(F, shape, axes=self.fourier).ravel()
 
     def store(self, Z, W):
         if self.reuse is not None:
             self.reuse.store(Z, W)
 
     def preconditioner(self):
-        n, dim, E = self.n, self.dim, self.E
-        salt = slice((dim + 1)*n, (dim + 2)*n)
+        n, E = self.n, self.E
+        # periodic in all directions: the mean of a scalar is fixed, and constants are singular
+        fluctuation = (lambda f: f) if self.model.bounded else (lambda f: f - f.mean())
 
         def apply(v):
             z = -v
-            s = v[salt] - v[salt].mean()
-            carried = sum(v[a*n:(a + 1)*n]*g for a, g in enumerate(self.grad_s))
-            b = E.T @ (self.rhs @ s - self.dt*(carried - carried.mean()))
-            y = np.empty(b.size)
-            y[self.order] = self.lu.solve(b[self.order])/self.dt
-            y = E @ y
-            z[salt] += E @ (E.T @ s) + self._drop_nyquist(y - y.mean())
+            for place, rhs, order, lu, grad in self.solves:
+                s = fluctuation(v[place])
+                carried = sum(v[a*n:(a + 1)*n]*g for a, g in enumerate(grad))
+                b = E.T @ (rhs @ s - self.dt*fluctuation(carried))
+                y = np.empty(b.size)
+                y[order] = lu.solve(b[order])/self.dt
+                y = E @ y
+                z[place] += E @ (E.T @ s) + self._drop_nyquist(fluctuation(y))
             return z
         return apply if self.reuse is None else self.reuse.preconditioner(apply)

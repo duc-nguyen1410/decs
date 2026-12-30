@@ -7,7 +7,7 @@ Five options reduce the number, or the cost, of these flow maps. All are off by 
 | Option | Speeds up | Works for | Section |
 |---|---|---|---|
 | `steady_dt` | Newton | equilibria and traveling waves | [1](#1-one-implicit-step-steady_dt) |
-| `salt_solve` (with `steady_dt`) | Newton | equilibria and traveling waves with slowly diffusing salinity: salt fingers, needed for thermohaline shear | [1](#slowly-diffusing-salinity-salt_solve) |
+| `salt_solve` (with `steady_dt`) | Newton | equilibria and traveling waves with a slowly diffusing scalar: salinity (salt fingers, needed for thermohaline shear), temperature at high $Pr$ | [1](#slowly-diffusing-salinity-salt_solve) |
 | `krylov_reuse` | Newton | every solution type and model | [2](#2-reusing-gmres-vectors-krylov_reuse) |
 | `stability_method='coarse'` | stability | every solution type and model | [3](#3-coarse-grid-stability-stability_methodcoarse) |
 | `stability_method='steady'` | stability | 2-D equilibria; experimental | [4](#4-stability-from-single-implicit-steps-stability_methodsteady-experimental) |
@@ -155,6 +155,21 @@ On the full 3-D grid (thermohaline shear, 128×64×48, 1,966,080 unknowns, Ri 21
 | `steady_dt` 10, `salt_solve`, `krylov_reuse` 400, `steady_krylov_dim` 600 | 8 | 5 | 1.0e-10 | 4.0 h |
 
 The one-step solve was 3 times faster, partly thanks to the symmetries, which it needs. It took 102.5 GB on rank 0. With `krylov_reuse` 100 and `steady_krylov_dim` 300 it did not finish on its own: it fell back to the flow map and took 8.5 h. The one-step solutions agree with a third, independent flow-map solve to 5e-9 of their norm.
+
+**Other slow scalars, and walls.** The same solve works for any scalar that the flow carries and that diffuses slowly, in a periodic box or between walls in $z$ (Chebyshev; DECS takes the matching differences from the model, there is nothing to set). The model names its slow scalars and their diffusivities: salinity in the double-diffusive models, temperature in `BoundedQuasiStaticMagnetoConvection`. For your own model see [New problems](new_problem.md#slowly-diffusing-scalars). The scalar must be zero on the walls.
+
+Test: steady 2-D rolls of Rayleigh–Bénard convection between walls (`BoundedQuasiStaticMagnetoConvection` with $Q = 0$, $L_x = 2\sqrt2$), temperature as the slow scalar. GMRES vectors of a whole Newton solve, each roll started from the one at the next lower $Ra$:
+
+| $Pr$, walls, grid | $Ra$ | `steady_dt` alone | with `salt_solve` |
+|---|---|---|---|
+| 100, stress-free, 64×32 | $10^4$ | 123 | 49 |
+| 100, stress-free, 64×32 | $10^5$ | 467 | 255 |
+| 7, no-slip, 64×48 | $10^4$ | 76 | 35 |
+| 7, no-slip, 64×48 | $5\times10^4$ | 171 | 93 |
+| 1, stress-free, 64×32 | $10^4$ | 140 | 117 |
+| 1, stress-free, 64×32 | $10^5$ | 524 | 751 |
+
+The rolls with and without the solve agree to 1e-10. It pays when the scalar diffuses more slowly than momentum (high $Pr$). At $Pr = 1$ the velocity is as slow as the temperature, its advection is still left to GMRES, and at high $Ra$ the solve makes things worse.
 
 `krylov_reuse` ([section 2](#2-reusing-gmres-vectors-krylov_reuse)) can be added: the stored vectors treat the part of $v$ they cover, the salinity solve the rest. It helps for equilibria, not for the traveling wave. It needs memory on rank 0: the 3-D run above peaked at 17 GB, nearly all of it for the GMRES vectors, so choose a smaller number on finer grids.
 
@@ -323,7 +338,7 @@ solver = ECSSolver(model, {'computeStability': True, 'stability_method': 'steady
 
 | Task | Suggestion |
 |---|---|
-| Equilibrium or traveling wave, models with salinity in a periodic box | `steady_dt` with `salt_solve` and all symmetries; equilibria also `krylov_reuse` |
+| Equilibrium or traveling wave, slowly diffusing salinity or temperature | `steady_dt` with `salt_solve` and all symmetries; equilibria also `krylov_reuse` |
 | Equilibrium or traveling wave, other models | `steady_dt`; if it falls back to the flow map, `krylov_reuse` with `gmres_rel_tol` |
 | Periodic orbit | `krylov_reuse` with `gmres_rel_tol` |
 | Stability, large grid and slow modes | `stability_method='coarse'` |
