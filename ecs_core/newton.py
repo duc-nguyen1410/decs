@@ -11,7 +11,7 @@ ax, ay, az are appended only when searched (Tsearch, Rxsearch, ...).
 Equations
 ---------
     residual(xi) = x - G(x),   G(x) = sigma S(ax, ay, az) F^Tp(x)
-(equilibria and travelling waves with steady_dt: one first-order time step of size steady_dt, for
+(equilibria and travelling waves with stokes_precond_dt: one first-order time step of size stokes_precond_dt, for
 waves in the moving frame, instead of S F^Tp; same solutions, see ECSSolver.__init__)
 (with a SymmetryGroup in solver.sigma: G(x) = P S(ax, ay, az) F^Tp(x), P the projection
 onto the states invariant under all its generators)
@@ -22,9 +22,10 @@ Module layout
 -------------
     newton.py     ECSSolver: unknowns, maps G / DG, Jacobian, Newton loop
     krylov.py     GMRES with hookstep and trust region (pure numpy)
-    salt_solve.py sparse salinity solve, preconditioner for steady_dt
+    advdiff_precond.py   sparse advection-diffusion solve, second preconditioner for stokes_precond_dt
     stability.py  Floquet stability analysis
-    coarse.py     stability with a coarse-grid preconditioner
+    two_grid.py   stability with a coarse-grid preconditioner
+    stokes_stability.py  stability from single implicit steps (experimental, 2-D equilibria)
     output.py     run log, CSV and parameter files
 """
 import logging
@@ -33,7 +34,7 @@ from physics.symmetry import Symmetry, SymmetryGroup, as_symmetry
 from . import krylov
 from . import output
 from . import stability as stability_mod
-from .salt_solve import SaltSolve
+from .advdiff_precond import AdvDiffPreconditioner
 
 logging.getLogger('solvers').setLevel(logging.WARNING)
 logging.getLogger('subsystems').setLevel(logging.WARNING)
@@ -43,10 +44,14 @@ logger = logging.getLogger(__name__)
 # ones by curvature. Smallest measured error for an equilibrium, a traveling wave and an orbit.
 EPS_REL = 1e-7
 
+# Earlier names of options, still accepted
+OLD_NAMES = {'steady_dt': 'stokes_precond_dt', 'steady_krylov_dim': 'stokes_krylov_dim',
+             'salt_solve': 'advdiff_precond', 'krylov_reuse': 'krylov_recycle'}
+
 
 class ECSSolver:
     def __init__(self, model, params=None):
-        p = params or {}
+        p = {OLD_NAMES.get(key, key): value for key, value in (params or {}).items()}
         self.model = model
         # searched unknowns (set again by solve)
         self.Tsearch = p.get('Tsearch', 0)
@@ -82,25 +87,26 @@ class ECSSolver:
         # number, e.g. 0.3, and keeps it fixed (None: the init_dt given to the model)
         self.cfl_number = p.get('cfl_number', None)
         # precondition each linear solve with the vectors of the previous Newton steps of the same
-        # solve() (krylov.KrylovReuse): number of (vector, image) pairs kept on rank 0, 0 = off
-        self.krylov_reuse = p.get('krylov_reuse', 0)
+        # solve() (krylov.KrylovRecycle): number of (vector, image) pairs kept on rank 0, 0 = off
+        self.krylov_recycle = p.get('krylov_recycle', 0)
         self._reuse = None
         # Equilibria and travelling waves (no searched period): Newton on one first-order time step
-        # of size steady_dt (model.step_map) instead of the flow map over Tp; for waves in the frame
+        # of size stokes_precond_dt (model.step_map) instead of the flow map over Tp; for waves in the frame
         # moving with them (_drift, one more step per searched shift). The step is the steady
         # residual preconditioned by the linear operator (Stokes preconditioning), so one Krylov
-        # vector costs one time step; it needs more vectors (steady_krylov_dim) and GMRES stops
+        # vector costs one time step; it needs more vectors (stokes_krylov_dim) and GMRES stops
         # at the relative residual gmres_rel_tol (1e-3 if None). The solution is accepted on the
         # usual residual over Tp (waves: or if the rest of it is the time error of the flow map, see
-        # _flow_check). If GMRES does not reach its tolerance within steady_krylov_dim, or the
+        # _flow_check). If GMRES does not reach its tolerance within stokes_krylov_dim, or the
         # residual over Tp stops decreasing, the solve continues with the flow map.
-        self.steady_dt = p.get('steady_dt', None)
-        self.steady_krylov_dim = p.get('steady_krylov_dim', 200)
-        # with steady_dt: precondition GMRES with a sparse solve of the salinity equation that includes
-        # the flow of the state (salt_solve.py), for models where salinity diffuses slowly
-        self.salt_solve = p.get('salt_solve', False)
-        self._salt = None
-        self._steady = False  # True while solve() uses the one-step map
+        self.stokes_precond_dt = p.get('stokes_precond_dt', None)
+        self.stokes_krylov_dim = p.get('stokes_krylov_dim', 200)
+        # with stokes_precond_dt: precondition GMRES also with a sparse solve of the advection-diffusion
+        # equation of the slowly diffusing scalars (model.slow_scalars), with the flow of the state
+        # (advdiff_precond.py)
+        self.advdiff_precond = p.get('advdiff_precond', False)
+        self._advdiff = None
+        self._stokes = False  # True while solve() uses the one-step map
         # stability
         self.computeStability = p.get('computeStability', False)
         self.projectNeutralDrift = p.get('projectNeutralDrift', False)
@@ -114,13 +120,13 @@ class ECSSolver:
         self.stability_guess = p.get('stability_guess', None)
         self.arnoldi_warm_start = p.get('arnoldi_warm_start', False)
         self.Nsave_modes = p.get('Nsave_modes', 5)  # save only the N most unstable modes (None: all)
-        self.stability_method = p.get('stability_method', 'arnoldi')  # 'arnoldi', 'coarse' or 'evp'
-        # 'coarse' (coarse.py): coarse grid, its time step (None: the model's) and its maximum number
+        self.stability_method = p.get('stability_method', 'arnoldi')  # 'arnoldi', 'two-grid', 'evp' or 'stokes'
+        # 'two-grid' (two_grid.py): coarse grid, its time step (None: the model's) and its maximum number
         # of Arnoldi vectors; Neigen, arnoldi_tol and arnoldi_nconv then refer to the fine grid
         self.coarse_sizes = p.get('coarse_sizes', 1/2)
         self.coarse_dt = p.get('coarse_dt', None)
         self.coarse_krylov = p.get('coarse_krylov', 250)
-        self._coarse = None  # (key, coarse model), see coarse.py
+        self._coarse = None  # (key, coarse model), see two_grid.py
         self._coarse_basis = None  # coarse basis of the last analysis, with arnoldi_warm_start
         self.evp_target = p.get('evp_target', 0.0)  # sparse EVP: eigenvalues nearest this
 
@@ -166,11 +172,11 @@ class ECSSolver:
     # ------------------------------------------------------------------
     def return_map(self, x0, Tp: float, ax: float = 0, ay: float = 0, az: float = 0):
         """sigma S(ax, ay, az) F^Tp(x0) (P S(ax, ay, az) F^Tp(x0) for a SymmetryGroup).
-        During a steady_dt solve: P [step_dt(x0) + ax*drift_x + ay*drift_y + az*drift_z], P the
+        During a stokes_precond_dt solve: P [step_dt(x0) + ax*drift_x + ay*drift_y + az*drift_z], P the
         projection also for a single Symmetry: applying it once leaves round-off in the patterns it
         forbids, which costs GMRES vectors."""
-        if self._steady:
-            x = self.model.step_map(x0, self.steady_dt)
+        if self._stokes:
+            x = self.model.step_map(x0, self.stokes_precond_dt)
             for name, a in (('ax', ax), ('ay', ay), ('az', az)):
                 if a:
                     x = x + a*self._drift(name, x0)
@@ -181,7 +187,7 @@ class ECSSolver:
             if relative_sigma.is_nontrivial():
                 x = self.model.apply_symmetry(x, relative_sigma)
         # imposed symmetry constraint (one symmetry, or the projection for a SymmetryGroup)
-        sigma = self._projection if self._steady else self.sigma
+        sigma = self._projection if self._stokes else self.sigma
         if sigma.is_nontrivial():
             x = sigma.impose(self.model, x)
         return x
@@ -193,7 +199,7 @@ class ECSSolver:
         terms). P^-1 M g is one step from the state eps*g: its nonlinear terms are of order eps^2."""
         g = self._derivative(name, x)
         eps = 1e-12*np.sqrt(g.size)/(np.linalg.norm(g) or 1.0)
-        return self.model.step_map(eps*g, self.steady_dt)*self.steady_dt/(eps*self.Tp)
+        return self.model.step_map(eps*g, self.stokes_precond_dt)*self.stokes_precond_dt/(eps*self.Tp)
 
     def _fd_step(self, x):
         """Size ||eps v|| of the finite-difference perturbation of x: eps_x, or relative to ||x||."""
@@ -238,7 +244,7 @@ class ECSSolver:
         with dG/dp = d_p G(x) for the flow map, _drift for a steady solve. The parameter derivatives are computed once here and reused for every Krylov vector."""
         N = self.model.size()
         x0, Tp, ax, ay, az = self.unpack_xi(xi)
-        tangents = [(self._drift(name, x0) if self._steady else self._derivative(name, phi_base),
+        tangents = [(self._drift(name, x0) if self._stokes else self._derivative(name, phi_base),
                      np.conj(self._derivative(name, x0))) for name in self._searched()]
 
         def matvec(v):
@@ -260,19 +266,19 @@ class ECSSolver:
         logger.info("Starting GMRES ...")
         comm = self.comm
         matvec = self._jacobian(xi, phi_base)
-        if self._steady:
-            kmax, min_error, rel_tol = self.steady_krylov_dim, 0.0, self.gmres_rel_tol or 1e-3
-            if self._salt is not None:
+        if self._stokes:
+            kmax, min_error, rel_tol = self.stokes_krylov_dim, 0.0, self.gmres_rel_tol or 1e-3
+            if self._advdiff is not None:
                 x, Tp, *shifts = self.unpack_xi(xi)
-                self._salt.update(x, [a/Tp for a in shifts])
+                self._advdiff.update(x, [a/Tp for a in shifts])
         else:
             kmax, min_error, rel_tol = self.krylov_dim, self.gmres_min_error, self.gmres_rel_tol
         Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(
             matvec, residual, kmax, self.trust_radius,
             kmin=self.krylov_dim_min, min_error=min_error, comm=comm, rel_tol=rel_tol,
-            reuse=self._salt if self._steady else self._reuse)
+            reuse=self._advdiff if self._stokes else self._reuse)
         # steady solve: did GMRES use all its vectors without reaching the tolerance?
-        self._gmres_stalled = self._steady and krylov.bcast_value(
+        self._gmres_stalled = self._stokes and krylov.bcast_value(
             comm, krylov.linear_residual(H, beta, k) >= rel_tol if krylov.is_root(comm) else None)
 
         def evaluate(dx):
@@ -299,24 +305,24 @@ class ECSSolver:
         self.ax = ax if Rxsearch else 0.0
         self.ay = ay if Rysearch else 0.0
         self.az = az if Rzsearch else 0.0
-        self._reuse = krylov.KrylovReuse(self.krylov_reuse) if self.krylov_reuse else None
-        self._steady = self.steady_dt is not None
+        self._reuse = krylov.KrylovRecycle(self.krylov_recycle) if self.krylov_recycle else None
+        self._stokes = self.stokes_precond_dt is not None
         self._wave_accepted = False
-        if self._steady:
+        if self._stokes:
             self._projection = self.sigma if isinstance(self.sigma, SymmetryGroup) else SymmetryGroup(self.sigma)
         # its own store: the vectors of the one-step map do not fit the flow map after a fallback
-        self._salt = SaltSolve(self.model, self.steady_dt, self._projection,
-                               krylov.KrylovReuse(self.krylov_reuse) if self.krylov_reuse else None
-                               ) if self._steady and self.salt_solve else None
-        if self._steady and self.Tsearch:
-            raise ValueError("steady_dt is for equilibria and travelling waves: it cannot be used "
+        self._advdiff = AdvDiffPreconditioner(self.model, self.stokes_precond_dt, self._projection,
+                               krylov.KrylovRecycle(self.krylov_recycle) if self.krylov_recycle else None
+                               ) if self._stokes and self.advdiff_precond else None
+        if self._stokes and self.Tsearch:
+            raise ValueError("stokes_precond_dt is for equilibria and travelling waves: it cannot be used "
                              "with a searched period.")
         flow_norm_last = np.inf  # steady solve: residual over Tp at the previous check
         N = self.model.size()
         if np.size(x0) != N:
             raise ValueError(f"Initial guess x0 has size {np.size(x0)}, but expected size is {N}.")
-        if self._steady and self._searched() and np.any(self.model.step_map(np.zeros(N), self.steady_dt)):
-            raise ValueError("steady_dt: travelling waves need a model without constant forcing.")
+        if self._stokes and self._searched() and np.any(self.model.step_map(np.zeros(N), self.stokes_precond_dt)):
+            raise ValueError("stokes_precond_dt: travelling waves need a model without constant forcing.")
 
         if self.cfl_number:
             self.model.init_dt = self.model.cfl_timestep(x0, self.Tp, self.cfl_number)
@@ -342,17 +348,17 @@ class ECSSolver:
             if i == 0:
                 logger.info(f"Initialization, Residual norm: {norm_b:.5e}{pstr}")
                 log.write(f"Initialization, Residual norm: {norm_b:.5e}{pstr}")
-            if norm_b < self.tol and self._steady:
+            if norm_b < self.tol and self._stokes:
                 # one-step residual converged: accept on the usual residual over Tp
                 flow_norm, flow_residual, flow_phi = self._flow_check(xi, norm_b, log)
                 if flow_norm < self.tol or flow_norm >= flow_norm_last:
                     if flow_norm >= self.tol:
                         self._warn(log, "Steady solve: the residual over Tp stopped decreasing; "
                                         "continuing with the flow map.")
-                    self._steady = False
+                    self._stokes = False
                     residual, phi, norm_b = flow_residual, flow_phi, flow_norm
                 flow_norm_last = flow_norm
-            if norm_b < self.tol and not self._steady:
+            if norm_b < self.tol and not self._stokes:
                 logger.info("Convergence achieved!")
                 log.write("Convergence achieved!")
                 success = True
@@ -362,10 +368,10 @@ class ECSSolver:
             dxi, error, tr, (residual, phi) = self.newton_step(xi, residual, phi)
             self.trust_radius = tr
             xi += dxi
-            if self._steady and self._gmres_stalled:
+            if self._stokes and self._gmres_stalled:
                 self._warn(log, f"Steady solve: GMRES did not reach its tolerance in "
-                                f"{self.steady_krylov_dim} iterations; continuing with the flow map.")
-                self._steady = False
+                                f"{self.stokes_krylov_dim} iterations; continuing with the flow map.")
+                self._stokes = False
                 residual, phi = self._evaluate(xi)
             x = self._sync_params(xi)
             norm_b = np.linalg.norm(residual)
@@ -379,9 +385,9 @@ class ECSSolver:
         else:
             # the loop tests convergence before each step, so a step that converges on the
             # last allowed iteration must be checked here (otherwise it is reported as failed)
-            if self._steady:  # report (and accept on) the usual residual over Tp
+            if self._stokes:  # report (and accept on) the usual residual over Tp
                 norm_b = self._flow_check(xi, norm_b, log)[0]
-                self._steady = False
+                self._stokes = False
             if norm_b < self.tol:
                 self.model.set_state(self._sync_params(xi))
                 self.model.save_state(self.odir + 'solution')
@@ -403,7 +409,7 @@ class ECSSolver:
         The flow map moves a wave with a time error of order init_dt^2, which the one-step solution
         does not have. If the residual over Tp of a converged wave is this error (it falls to less
         than half with half the time step), norm is the one-step residual."""
-        self._steady = False
+        self._stokes = False
         residual, phi = self._evaluate(xi)
         norm = np.linalg.norm(residual)
         message = f"Steady solve: one-step residual {steady_norm:.5e}, residual over Tp {norm:.5e}"
@@ -417,7 +423,7 @@ class ECSSolver:
                 norm = steady_norm
                 self._wave_accepted = True
                 message += ": time error of the flow map, wave accepted"
-        self._steady = True
+        self._stokes = True
         logger.info(message)
         log.write(message)
         return norm, residual, phi
@@ -447,3 +453,8 @@ class ECSSolver:
 
     def save_flow_properties(self, xi, filename="flow_properties.csv"):
         output.write_flow_properties(self, xi, filename)
+
+
+for _old, _new in OLD_NAMES.items():  # solver.steady_dt = ... still works
+    setattr(ECSSolver, _old, property(lambda self, name=_new: getattr(self, name),
+                                      lambda self, value, name=_new: setattr(self, name, value)))

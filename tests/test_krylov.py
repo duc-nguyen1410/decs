@@ -47,7 +47,7 @@ def test_reuse_needs_fewer_vectors_for_the_next_system():
     b1, b2 = gen.standard_normal(200), gen.standard_normal(200)
     B1, B2 = slow_and_fast_modes(), slow_and_fast_modes(change=1e-3)    # Jacobians of two Newton steps
     solve = lambda B, b, reuse: krylov.gmres_hookstep(lambda v: B @ v, b, kmax=60, radius=1e6, rel_tol=1e-6, reuse=reuse)
-    reuse = krylov.KrylovReuse(60)
+    reuse = krylov.KrylovRecycle(60)
     solve(B1, b1, reuse)
     _, _, k_plain, *_ = solve(B2, b2, None)
     Q, H, k, beta, w, res_sq = solve(B2, b2, reuse)
@@ -63,7 +63,7 @@ def test_reuse_keeps_the_trust_region_model_exact(last, radius):
     # the predicted residual is the true one, also for a step limited by the radius
     gen = np.random.default_rng(3)
     B, b = slow_and_fast_modes(last=last), gen.standard_normal(200)
-    reuse = krylov.KrylovReuse(40)
+    reuse = krylov.KrylovRecycle(40)
     krylov.gmres_hookstep(lambda v: B @ v, gen.standard_normal(200), kmax=25, radius=1e6, reuse=reuse)
     Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(lambda v: B @ v, b, kmax=25, radius=radius, reuse=reuse)
     dx = Q[:, :k] @ w

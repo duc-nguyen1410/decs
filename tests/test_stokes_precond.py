@@ -1,4 +1,4 @@
-"""Equilibria and travelling waves with steady_dt (ecs_core/newton.py, FluidModel.step_map): Newton
+"""Equilibria and travelling waves with stokes_precond_dt (ecs_core/newton.py, FluidModel.step_map): Newton
 on one first-order time step instead of the flow map over Tp (Stokes preconditioning), accepted on
 the usual residual over Tp, with fallback to the flow map. 32^2 SaltFinger, guess = the 128^2
 examples Lx0.6_WF (equilibrium) and Lx0.6_TM1 (wave travelling in z) put on the coarse grid.
@@ -55,7 +55,7 @@ def guess(model):
 
 @pytest.fixture(scope='module')
 def steady(model, guess):
-    solver = make_solver(model, steady_dt=0.1)
+    solver = make_solver(model, stokes_precond_dt=0.1)
     xi, success, res, norm, _ = solver.solve(x0=guess.copy(), Tp=TP)
     return solver, xi, success, res
 
@@ -63,7 +63,7 @@ def steady(model, guess):
 def test_steady_solve_converges_on_the_residual_over_Tp(steady):
     solver, xi, success, res = steady
     assert success and res < TOL
-    assert not solver._steady                                    # later calls use the flow map
+    assert not solver._stokes                                    # later calls use the flow map
     assert np.linalg.norm(solver.residual(xi)) == pytest.approx(res, rel=1e-6)
     log = open(solver.odir + 'output.log').read()
     assert 'residual over Tp' in log and 'continuing with the flow map' not in log
@@ -88,21 +88,21 @@ def test_skipped_stability_gives_a_warning(model, guess, caplog):
     assert not (Path(solver.odir)/'stability').exists()
 
 
-def test_steady_dt_needs_a_fixed_period(model, guess):
-    solver = make_solver(model, steady_dt=0.1)
+def test_stokes_precond_dt_needs_a_fixed_period(model, guess):
+    solver = make_solver(model, stokes_precond_dt=0.1)
     with pytest.raises(ValueError, match='searched period'):
         solver.solve(x0=guess.copy(), Tp=TP, Tsearch=True)
 
 
 def test_fallback_to_flow_map_when_gmres_stalls(model, guess):
     # 2 Krylov vectors cannot reach the GMRES tolerance: the solve goes on with the flow map
-    solver = make_solver(model, steady_dt=0.1, steady_krylov_dim=2, krylov_dim=8, krylov_dim_min=5,
+    solver = make_solver(model, stokes_precond_dt=0.1, stokes_krylov_dim=2, krylov_dim=8, krylov_dim_min=5,
                          max_iter=3)
     r0 = np.linalg.norm(solver.residual(np.asarray(guess)))      # residual over Tp of the guess
     xi, success, res, norm, _ = solver.solve(x0=guess.copy(), Tp=TP)
     log = open(solver.odir + 'output.log').read()
     assert log.count('continuing with the flow map') == 1
-    assert not solver._steady
+    assert not solver._stokes
     assert res == pytest.approx(np.linalg.norm(solver.residual(xi)), rel=1e-6)   # the residual over Tp
     assert res < 0.1*r0
 
@@ -112,11 +112,11 @@ WAVE = {'Ra': 100000.0, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-3, '
 TP_WAVE, AZ = 0.2, -0.2447                                       # examples/Lx0.6_TM1
 
 
-def wave_solver(steady_dt, x0, az, **params):
+def wave_solver(stokes_precond_dt, x0, az, **params):
     from ecs_core import ECSSolver
     from physics import SaltFinger
     model = SaltFinger(WAVE, sizes=(32, 32), bounds=(0.6, 1.0))
-    solver = ECSSolver(model, {'max_iter': 12, 'tol': 1e-8, 'trust_radius': 20.0, 'steady_dt': steady_dt,
+    solver = ECSSolver(model, {'max_iter': 12, 'tol': 1e-8, 'trust_radius': 20.0, 'stokes_precond_dt': stokes_precond_dt,
                                'odir': tempfile.mkdtemp() + '/', **params})
     solver.sigma.load_from_file(str(ROOT/'examples'/'Lx0.6_TM1'/'symmetry_pix.sym'))
     model.save_time_dependent_solution = lambda *args, **kwargs: None    # slow, not tested here
@@ -160,3 +160,11 @@ def test_wave_does_not_depend_on_the_step_or_the_speed_guess(wave):
     assert success
     assert xi2[-1] == pytest.approx(xi[-1], abs=1e-7)
     assert np.linalg.norm(xi2[:-1]) == pytest.approx(np.linalg.norm(xi[:-1]), rel=1e-7)
+
+
+def test_earlier_option_names(model):
+    from ecs_core import ECSSolver
+    solver = ECSSolver(model, {'steady_dt': 0.1, 'steady_krylov_dim': 30, 'salt_solve': True, 'krylov_reuse': 40})
+    assert (solver.stokes_precond_dt, solver.stokes_krylov_dim, solver.advdiff_precond, solver.krylov_recycle) == (0.1, 30, True, 40)
+    solver.steady_dt = None
+    assert solver.stokes_precond_dt is None and solver.krylov_reuse == 40

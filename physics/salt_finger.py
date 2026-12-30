@@ -8,7 +8,7 @@ from .double_diffusion_base import DoubleDiffusion
 
 
 class SaltFinger(DoubleDiffusion):
-    salt_diffusivity = property(lambda self: self.params['tau'])  # ECSSolver, salt_solve
+    salt_diffusivity = property(lambda self: self.params['tau'])  # ECSSolver, advdiff_precond
 
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')

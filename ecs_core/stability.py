@@ -16,7 +16,8 @@ from physics.symmetry import Symmetry
 from physics.base import EVPTooLargeError
 from .krylov import is_root, bcast_value, bcast_array
 from .arnoldi import arnoldi, neutral_basis, ritz, start_vector
-from .coarse import stability_coarse
+from .two_grid import stability_two_grid
+from .stokes_stability import stability_stokes
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +34,9 @@ def modes_to_save(growthrate, nsave=None):
 def stability(solver, xi, residual_tol=1e-6):
     """Linear stability of the converged solution xi, by solver.stability_method:
         'arnoldi' : Arnoldi iteration on the linearised flow map (any solution type);
-        'coarse'  : the same operator, with corrections from a coarser grid (any solution type; coarse.py);
-        'evp'     : the model's eigenvalue problem (equilibria and traveling waves only).
+        'two-grid': the same operator, with corrections from a coarser grid (any solution type; two_grid.py);
+        'evp'     : the model's eigenvalue problem (equilibria and traveling waves only);
+        'stokes'  : experimental, 2-D equilibria: coarse-grid modes refined with single implicit steps (stokes_stability.py).
     Saves stability/{eigenvalues,growthrate}.mtx (Floquet multipliers exp(lambda Tp) and
     growth rates lambda, most unstable first), residual.mtx (Arnoldi Ritz residuals) and the
     unstable modes in solver.odir/stability: unstable_mode_<i> (real part) and, for complex modes,
@@ -48,7 +50,7 @@ def stability(solver, xi, residual_tol=1e-6):
         logger.warning(f'Stability skipped, no growth rates written: the residual over Tp, {norm:.2e}, is not below '
                        f'{residual_tol:.0e}. Converge the solution again, or pass a larger residual_tol to stability().')
         return
-    method = solver.stability_method
+    method = {'coarse': 'two-grid', 'steady': 'stokes'}.get(solver.stability_method, solver.stability_method)  # earlier names
     logger.info(f'Solving linear stability problem around converged solution ({method}) ...')
     out_dir = os.path.join(solver.odir, 'stability')
     if comm.rank == 0:
@@ -61,12 +63,14 @@ def stability(solver, xi, residual_tol=1e-6):
     try:
         if method == 'arnoldi':
             growthrate, eigenvalues, eigenvectors, res = _stability_arnoldi(solver, xi)
-        elif method == 'coarse':
-            growthrate, eigenvalues, eigenvectors, res = stability_coarse(solver, xi)
+        elif method == 'two-grid':
+            growthrate, eigenvalues, eigenvectors, res = stability_two_grid(solver, xi)
         elif method == 'evp':
             growthrate, eigenvalues, eigenvectors, res = _stability_evp(solver, xi)
+        elif method == 'stokes':
+            growthrate, eigenvalues, eigenvectors, res = stability_stokes(solver, xi, _stability_arnoldi)
         else:
-            raise ValueError(f"Unknown stability_method '{method}': use 'arnoldi', 'coarse' or 'evp'.")
+            raise ValueError(f"Unknown stability_method '{method}': use 'arnoldi', 'two-grid', 'evp' or 'stokes'.")
 
         if comm.rank == 0:
             scipy.io.mmwrite(os.path.join(out_dir, 'eigenvalues.mtx'), eigenvalues.reshape(1, -1))

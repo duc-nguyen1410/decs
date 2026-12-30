@@ -1,5 +1,5 @@
 """
-Stability with a coarse-grid preconditioner (stability_method='coarse'): the leading eigenvalues
+Stability with a coarse-grid preconditioner (stability_method='two-grid'): the leading eigenvalues
 of the linearised return map DG by a Davidson iteration whose corrections are computed on a
 coarser grid of the same model.
 
@@ -195,7 +195,17 @@ def _coarse_model(solver):
     return coarse
 
 
-def stability_coarse(solver, xi):
+def _mover(old, new):
+    """The map of a real or complex vector from the grid of the model `old` to that of `new`."""
+    def move(v):
+        if np.iscomplexobj(v):
+            return move(v.real) + 1j*move(v.imag)
+        old.set_state(v)
+        return change_grid(old, new)
+    return move
+
+
+def stability_two_grid(solver, xi):
     """Leading eigenvalues of DG by the coarse-grid preconditioned Davidson iteration. At most Neigen
     fine-grid vectors; stops once the arnoldi_nconv leading modes have relative residual below
     arnoldi_tol (None: 1e-5). Returns (growthrate, eigenvalues, ritz_vectors, res) as _stability_arnoldi."""
@@ -204,14 +214,7 @@ def stability_coarse(solver, xi):
     x0, Tp, *shifts = solver.unpack_xi(xi)
     cmodel = _coarse_model(solver)
 
-    def move(old, new, v):                     # a real or complex vector to the other grid
-        if np.iscomplexobj(v):
-            return move(old, new, v.real) + 1j*move(old, new, v.imag)
-        old.set_state(v)
-        return change_grid(old, new)
-
-    down = lambda v: move(model, cmodel, v)
-    up = lambda v: move(cmodel, model, v)
+    down, up = _mover(model, cmodel), _mover(cmodel, model)
     if not solver.coarse_dt and not model.use_CFL and len(model.fields[0].tensorsig) > 0:
         freq, cfreq = model.cfl_frequency(x0), cmodel.cfl_frequency(down(x0))
         if cfreq > 0:                          # the CFL number of the fine grid

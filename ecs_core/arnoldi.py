@@ -1,5 +1,5 @@
 """Arnoldi iteration, its Ritz values and start vector, and the neutral directions projected out:
-shared by the stability methods (stability.py, coarse.py). Vectors exist on rank 0 only."""
+shared by the stability methods (stability.py, two_grid.py). Vectors exist on rank 0 only."""
 import numpy as np
 import scipy.linalg
 from .krylov import is_root, bcast_value, bcast_array

@@ -1,4 +1,4 @@
-"""Sparse salinity solve (ecs_core/salt_solve.py), preconditioner of the one-step Newton solve:
+"""Advection-diffusion preconditioner (ecs_core/advdiff_precond.py) of the one-step Newton solve:
 reduction to one grid point per symmetry orbit, fewer GMRES vectors, same solution.
 Run: python -m pytest tests"""
 import tempfile
@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from ecs_core import krylov
-from ecs_core.salt_solve import SaltSolve, nested_order, orbit_basis
+from ecs_core.advdiff_precond import AdvDiffPreconditioner, difference_matrices, nested_order, orbit_basis
 from physics.symmetry import Symmetry, SymmetryGroup
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -66,7 +66,7 @@ def test_fewer_vectors_for_thermohaline_shear(shear, group, amplitude):
     step = lambda y: group.impose(shear, shear.step_map(y, dt))
     base, eps = step(x), 1e-7*np.linalg.norm(x)
     matvec = lambda v: (step(x + eps*v) - base)/eps - v         # GMRES passes unit vectors
-    salt = SaltSolve(shear, dt, group)
+    salt = AdvDiffPreconditioner(shear, dt, group)
     salt.update(x, (0, 0, 0))
     vectors = [krylov.gmres_hookstep(matvec, x - base, 150, 1e6, rel_tol=1e-2, reuse=r)[2] for r in (None, salt)]
     assert vectors[1] < 0.6*vectors[0]
@@ -88,9 +88,9 @@ def test_same_equilibrium_with_fewer_vectors(monkeypatch):
         return out
     monkeypatch.setattr(krylov, 'gmres_hookstep', counted)
     states = []
-    for salt_solve, reuse in ((False, 0), (True, 0), (True, 100)):
+    for advdiff_precond, reuse in ((False, 0), (True, 0), (True, 100)):
         count.append(0)
-        solver = ECSSolver(model, {'steady_dt': 1.0, 'salt_solve': salt_solve, 'krylov_reuse': reuse, 'max_iter': 10, 'tol': 1e-9,
+        solver = ECSSolver(model, {'stokes_precond_dt': 1.0, 'advdiff_precond': advdiff_precond, 'krylov_recycle': reuse, 'max_iter': 10, 'tol': 1e-9,
                                    'trust_radius': 20.0, 'odir': tempfile.mkdtemp() + '/'})
         solver.sigma.load_from_file(str(ROOT/'examples'/'symmetry_pixz.sym'))
         xi, success, *_ = solver.solve(x0, Tp=0.02)
@@ -99,11 +99,71 @@ def test_same_equilibrium_with_fewer_vectors(monkeypatch):
     for x in states[1:]:
         assert np.linalg.norm(x - states[0]) < 1e-7*np.linalg.norm(states[0])
     assert count[1] < 0.6*count[0]
-    assert count[2] < count[1]                                  # krylov_reuse on top of the salt solve
+    assert count[2] < count[1]                                  # krylov_recycle on top
 
 
-def test_not_available_without_salinity_or_bounded():
+def test_not_available_without_slow_scalars():
     class Model:
-        bounded = False
-    with pytest.raises(ValueError, match="salt_solve is not available"):
-        SaltSolve(Model(), 1.0, SymmetryGroup())
+        bounded, slow_scalars = False, {}
+    with pytest.raises(ValueError, match="advdiff_precond is not available"):
+        AdvDiffPreconditioner(Model(), 1.0, SymmetryGroup())
+
+
+def test_difference_matrices():
+    """Periodic grid, and Chebyshev points between walls: derivatives of functions that vanish on the walls."""
+    errors = []
+    for N in (32, 64):
+        z = np.arange(N)/N
+        f, df, d2f = np.sin(2*np.pi*z), 2*np.pi*np.cos(2*np.pi*z), -4*np.pi**2*np.sin(2*np.pi*z)
+        periodic = [np.abs(D @ f - g).max() for D, g in zip(difference_matrices(z, period=1.0), (df, df, d2f))]
+        z = 0.5 - 0.5*np.cos(np.pi*(np.arange(N) + 0.5)/N)
+        f, df, d2f = np.sin(np.pi*z), np.pi*np.cos(np.pi*z), -np.pi**2*np.sin(np.pi*z)
+        errors.append(periodic + [np.abs(D @ f - g).max() for D, g in zip(difference_matrices(z, walls=(0, 1)), (df, df, d2f))])
+    assert np.all(np.array(errors[1]) < np.array(errors[0])/1.9) and np.max(errors[1]) < 0.05*np.pi**2
+
+
+@pytest.mark.parametrize('sizes', [(16, 12), (8, 8, 12)])
+def test_orbit_basis_between_walls(sizes):
+    pytest.importorskip("dedalus.public")
+    from physics import BoundedSaltFinger
+    dim, n = len(sizes), int(np.prod(sizes))
+    model = BoundedSaltFinger({**PARAMS, 'Ri': 1.0}, sizes=sizes, bounds=(1.0,)*dim, bounded=True)
+    group = SymmetryGroup(Symmetry(sx=-1), Symmetry(sz=-1, ax=0.5))
+    E, _ = orbit_basis(sizes, group, bounded=True)
+    x = model.step_map(np.random.default_rng(0).standard_normal(model.size()), 1e-3)
+    s = x[(dim + 1)*n:]
+    assert np.linalg.norm(E @ (E.T @ s) - group.impose(model, x)[(dim + 1)*n:]) < 1e-11*np.linalg.norm(s)
+
+
+def test_temperature_of_convection_between_walls():
+    """Rayleigh-Benard rolls (stress-free, high Prandtl number): the temperature is the slow scalar. Same roll, fewer vectors."""
+    pytest.importorskip("dedalus.public")
+    from ecs_core import ECSSolver
+    from physics import BoundedQuasiStaticMagnetoConvection
+    Ra, Pr, Lx, sizes = 4000.0, 100.0, 2*np.sqrt(2), (32, 24)
+    U, n = np.sqrt(Ra*Pr), sizes[0]*sizes[1]                    # velocity unit in thermal diffusion units
+    model = BoundedQuasiStaticMagnetoConvection({'Ra': Ra, 'Pr': Pr, 'Q': 0.0, 'stress-free': True, 'init_dt': 1e-3, 'ext': '.nc'},
+                                                sizes=sizes, bounds=(Lx, 1.0), bounded=True)
+    x, z = np.meshgrid(np.arange(sizes[0])/sizes[0]*Lx, np.ravel(model.bases[-1].global_grid(model.dist, scale=1)), indexing='ij')
+    k = 2*np.pi/Lx
+    roll = [-40*np.pi/k/U*np.sin(k*x)*np.cos(np.pi*z), 40/U*np.cos(k*x)*np.sin(np.pi*z), 0.3*np.cos(k*x)*np.sin(np.pi*z)]
+    x0 = np.concatenate([f.ravel() for f in roll])
+    group = SymmetryGroup(Symmetry(sx=-1), Symmetry(sz=-1, ax=0.5))
+    step = lambda y: group.impose(model, model.step_map(y, 0.1*U))
+    states = []
+    for advdiff_precond in (False, True):
+        solver = ECSSolver(model, {'stokes_precond_dt': 0.1*U, 'advdiff_precond': advdiff_precond, 'max_iter': 12, 'tol': 1e-9, 'trust_radius': 1e3,
+                                   'save_log': False, 'odir': tempfile.mkdtemp() + '/'})
+        solver.sigma = group
+        xi, success, *_ = solver.solve(x0, Tp=0.02)
+        assert success
+        states.append(xi[:x0.size])
+    x = states[1]
+    assert np.linalg.norm(x - states[0]) < 1e-7*np.linalg.norm(x) and np.abs(x[2*n:]).max() > 0.1
+    eps, base = 1e-7*np.linalg.norm(x), step(x)
+    b = model.step_map(np.random.default_rng(1).standard_normal(x.size), 0.1*U)
+    salt = AdvDiffPreconditioner(model, 0.1*U, group)
+    salt.update(x, (0, 0, 0))
+    vectors = [krylov.gmres_hookstep(lambda v: (step(x + eps*v) - base)/eps - v, group.impose(model, b), 200, 1e6, rel_tol=1e-6,
+                                     reuse=r)[2] for r in (None, salt)]
+    assert vectors[1] < 0.8*vectors[0], vectors

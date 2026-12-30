@@ -1,0 +1,67 @@
+# Code layout and tests
+
+## Package layout
+
+```
+physics/                    physical models (Dedalus problems)
+  base.py                   FluidModel: state <-> vector, time integration, derivatives
+  state_io.py               save_state / load_state (.h5, .nc)
+  symmetry.py               Symmetry, SymmetryGroup and reflection / rotation / translation operators
+  rotation.py               rotation by 90 degrees about z on grid data (pure numpy)
+  double_diffusion_base.py  DoubleDiffusion: shared base of double-diffusive models
+  salt_finger.py            SaltFinger
+  salt_finger_fraser.py     SaltFingerFraser: units of Fraser et al. (2025), models full/LPN/IFSC/MIFSC
+  thermohaline_shear.py     ThermohalineShear
+  double_diffusion.py       other double-diffusive models (not yet validated)
+  magneto.py                magnetoconvection models (single-mode model not yet validated)
+ecs_core/                   ECS solver
+  newton.py                 ECSSolver: Newton-Krylov hookstep solver
+  multishoot.py             MultiShootECSSolver: multiple shooting for PO / RPO
+  krylov.py                 GMRES, hookstep and trust region (pure numpy)
+  stability.py              Floquet stability analysis
+  arnoldi.py                Arnoldi iteration, Ritz values, neutral directions
+  advdiff_precond.py        advection-diffusion preconditioner
+  two_grid.py               two-grid preconditioned stability
+  stokes_stability.py       Stokes-preconditioned eigenvalue solver (experimental, 2-D equilibria)
+  continuation.py           Continuation: natural / pseudo-arclength continuation
+  output.py                 logs, CSV and parameter files
+tools/                      tools around the solver (need only a model)
+  poincare.py               PoincareSection, recurrence_search: initial guesses for PO / RPO
+  edge.py                   EdgeTracker: edge tracking by bisection
+  symmetry_search.py        find_symmetries, symmetry_distance, nearest_solution
+  change_grid.py            change_grid: state on another grid / domain size (spectral)
+  snapshots.py              load_snapshot(s): states from Dedalus snapshot files
+  timeseries.py             lag_distances, recurrences, slow_points, reference_distances, exponential_rate
+  branches.py               guesses for new branches from unstable modes, Newton from them
+  helical.py                screw symmetry, helical initial guesses and diagnostics (3-D)
+examples/                   example scripts and example solutions
+tests/                      test suite (pytest), see Tests below
+docs/                       documentation
+```
+
+## Tests
+
+Run the test suite after every code change (a few minutes, needs `pytest`):
+
+```bash
+python -m pytest tests
+```
+
+- `test_krylov.py`: GMRES, hookstep and trust region on small matrices.
+- `test_integration.py`: time integration (solver reuse, step callback, parameter changes, observables), symmetry search and grid changes.
+- `test_newton_convergence.py`, `test_real_fields.py`, `test_singlemode.py`: Newton convergence, real fields and the single-mode model.
+- `test_stokes_precond.py`, `test_advdiff_precond.py`: the preconditioners of the Newton solve; the same solutions as with the flow map, and fewer vectors.
+- `test_arnoldi_stop.py`, `test_two_grid.py`, `test_stokes_stability.py`, `test_neutral_basis.py`, `test_stability_save.py`: the stability methods.
+- `test_poincare.py`: Poincaré crossings and recurrences of a toy limit cycle.
+- `test_multishoot.py`: multiple shooting (one segment equals single shooting exactly; Jacobian against finite differences).
+- `test_edge.py`: edge tracking on a bistable toy model with a known edge state.
+- `test_branches.py`: reading unstable modes (real and complex), branch guesses and the classification of Newton results.
+- `test_tools.py`: snapshot reading, batched distances of a snapshot series (against `shifted_distance`), recurrences, slow points and `symmetry_distance`.
+- `test_salt_finger_fraser.py`: `SaltFingerFraser` against `SaltFinger` after unit conversion (flow map, fluxes, parameter update, EVP); reduced models: LPN and IFSC against the `SaltFinger` options, no mean flow in IFSC, inertia-free fluctuations and the mean-flow equation of MIFSC.
+- `test_flow_properties.py`: flow properties of the double-diffusive models: solver and simulation output, kinetic-energy balance, heat and salt fluxes.
+- `test_bounded_models.py`: wall-bounded models: a time step depends on the state only, and small rolls between stress-free walls against the exact solution.
+- `test_rotation.py`: rotation about $z$ on grid data (pure numpy), and with Dedalus: $R^2$ against the reflections, equivariance of the flow map, screw projection and helical diagnostics.
+- `test_symmetry_group.py`: several symmetries imposed together (`SymmetryGroup`): orders, commutation, multi-line `.sym` files, the projection, the solver map (single `Symmetry` unchanged) and stability without the constraint.
+- `test_regression.py`: two Newton iterations of every solution type (EQ, TW, PO, RPO), with fixed time steps and with CFL, plus Arnoldi stability, on a 32² grid. The results must equal `tests/data/regression_reference.npz` exactly.
+
+If a change is *meant* to alter the numerical results, check the new results, then regenerate the reference with `python tests/make_reference.py` and commit it with the change. On another machine or Dedalus/FFTW build, rounding can differ slightly: run with `DECS_EXACT=0` to accept relative differences below 1e-6.
