@@ -156,6 +156,7 @@ All models are imported from the package, e.g. `from physics import SaltFinger`.
 
 | Page | Content |
 |---|---|
+| [How DECS finds a solution](docs/how_newton_works.md) | start here: the solver explained in plain words, with a complete example |
 | [Guide](docs/guide.md) | which options to use, starting values, memory, what to do when a solve fails |
 | [ECS solver](docs/ecs_solver.md) | equations, all options, time step, multiple shooting, output files |
 | [Preconditioning](docs/preconditioning.md) | the techniques above: equations, measurements, limits |
