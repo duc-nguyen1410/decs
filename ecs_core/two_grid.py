@@ -1,5 +1,5 @@
 """
-Stability with a coarse-grid preconditioner (stability_method='coarse'): the leading eigenvalues
+Stability with a coarse-grid preconditioner (stability_method='two-grid'): the leading eigenvalues
 of the linearised return map DG by a Davidson iteration whose corrections are computed on a
 coarser grid of the same model.
 
@@ -205,7 +205,7 @@ def _mover(old, new):
     return move
 
 
-def stability_coarse(solver, xi):
+def stability_two_grid(solver, xi):
     """Leading eigenvalues of DG by the coarse-grid preconditioned Davidson iteration. At most Neigen
     fine-grid vectors; stops once the arnoldi_nconv leading modes have relative residual below
     arnoldi_tol (None: 1e-5). Returns (growthrate, eigenvalues, ritz_vectors, res) as _stability_arnoldi."""

@@ -16,7 +16,7 @@ from .double_diffusion_base import DoubleDiffusion
 
 
 class BoundedSaltFinger(DoubleDiffusion):
-    salt_diffusivity = property(lambda self: self.params['tau']/np.sqrt(self.params['Pr']*self.params['Ra']))  # ECSSolver, salt_solve
+    salt_diffusivity = property(lambda self: self.params['tau']/np.sqrt(self.params['Pr']*self.params['Ra']))  # ECSSolver, advdiff_precond
 
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')
@@ -204,7 +204,7 @@ class DiffusiveConvection(DoubleDiffusion):
 
 
 class ShearedDiffusiveConvection(DoubleDiffusion):
-    salt_diffusivity = property(lambda self: self.params['tau']/np.sqrt(self.params['Pr']*self.params['Ra']))  # ECSSolver, salt_solve
+    salt_diffusivity = property(lambda self: self.params['tau']/np.sqrt(self.params['Pr']*self.params['Ra']))  # ECSSolver, advdiff_precond
 
     ''' Thermohaline-shear instability in paper Radko (2019) '''
     z_shift_symmetry = False  # background shear A_s sin(2 pi z)
@@ -297,7 +297,7 @@ class ShearedDiffusiveConvection(DoubleDiffusion):
         snapshots.add_task(self.sa, name='sa')
 
 class WallShearedDiffusiveConvection(DoubleDiffusion):
-    salt_diffusivity = property(lambda self: self.params['tau']/np.sqrt(self.params['Pr']*self.params['Ra']))  # ECSSolver, salt_solve
+    salt_diffusivity = property(lambda self: self.params['tau']/np.sqrt(self.params['Pr']*self.params['Ra']))  # ECSSolver, advdiff_precond
 
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')

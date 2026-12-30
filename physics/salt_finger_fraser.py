@@ -48,7 +48,7 @@ MODELS = ('full', 'LPN', 'IFSC', 'MIFSC')
 
 
 class SaltFingerFraser(DoubleDiffusion):
-    salt_diffusivity = 1.0  # unit of this model; ECSSolver, salt_solve
+    salt_diffusivity = 1.0  # unit of this model; ECSSolver, advdiff_precond
 
     def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         params = dict(params)

@@ -1,4 +1,4 @@
-"""stability_method='steady' (ecs_core/steady_stability.py): the growth rates of a 2-D equilibrium from
+"""stability_method='stokes' (ecs_core/stokes_stability.py): the growth rates of a 2-D equilibrium from
 single implicit steps, started from the coarse grid, are those of the flow map, also for an
 oscillating mode. Run: python -m pytest tests"""
 from pathlib import Path
@@ -12,7 +12,7 @@ from ecs_core import ECSSolver
 from ecs_core.stability import _stability_arnoldi, stability
 
 DATA = Path(__file__).resolve().parent/'data'/'salt_finger_32.npy'
-OPTIONS = dict(projectNeutralDrift=True, save_log=False, stability_method='steady', steady_dt=1.0, salt_solve=True,
+OPTIONS = dict(projectNeutralDrift=True, save_log=False, stability_method='stokes', stokes_precond_dt=1.0, advdiff_precond=True,
                coarse_sizes=(24, 24), arnoldi_nconv=3, Neigen=150)
 
 
@@ -50,8 +50,8 @@ def test_same_modes_as_arnoldi(finger, tmp_path):
 
 def test_refuses_what_it_cannot_do(finger, tmp_path):
     model, x = finger
-    solver = solver_at(model, tmp_path, 0.02, steady_dt=None)
-    with pytest.raises(ValueError, match='steady_dt'):
+    solver = solver_at(model, tmp_path, 0.02, stokes_precond_dt=None)
+    with pytest.raises(ValueError, match='stokes_precond_dt'):
         stability(solver, solver.pack_xi(x, 0.02))
     solver = solver_at(model, tmp_path, 0.02)
     solver.Rxsearch = True

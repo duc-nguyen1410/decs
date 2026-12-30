@@ -1,6 +1,6 @@
 """Wall-bounded models (tau terms at the walls): a time step depends on the state only. The tau variables are
 not in the state vector, so they must not appear in the explicit terms: Newton's finite differences would
-compare steps with different leftover values (stalled steady_dt in 3-D magnetoconvection).
+compare steps with different leftover values (stalled stokes_precond_dt in 3-D magnetoconvection).
 Run: python -m pytest tests"""
 import numpy as np
 import pytest

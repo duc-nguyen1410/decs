@@ -126,7 +126,7 @@ class MagnetoConvection(FluidModel):
 class BoundedQuasiStaticMagnetoConvection(MagnetoConvection):
     @property
     def slow_scalars(self):
-        """The temperature, for salt_solve of ECSSolver (see FluidModel)."""
+        """The temperature, for advdiff_precond of ECSSolver (see FluidModel)."""
         Rac = critical_rayleigh(self.params['Q']) if self.params.get('scale_Ra_c', False) else 1.0
         return {'te': 1/np.sqrt(self.params['Pr']*self.params['Ra']*Rac)}
 

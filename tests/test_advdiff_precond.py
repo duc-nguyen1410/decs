@@ -1,4 +1,4 @@
-"""Sparse salinity solve (ecs_core/salt_solve.py), preconditioner of the one-step Newton solve:
+"""Advection-diffusion preconditioner (ecs_core/advdiff_precond.py) of the one-step Newton solve:
 reduction to one grid point per symmetry orbit, fewer GMRES vectors, same solution.
 Run: python -m pytest tests"""
 import tempfile
@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from ecs_core import krylov
-from ecs_core.salt_solve import SaltSolve, difference_matrices, nested_order, orbit_basis
+from ecs_core.advdiff_precond import AdvDiffPreconditioner, difference_matrices, nested_order, orbit_basis
 from physics.symmetry import Symmetry, SymmetryGroup
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -66,7 +66,7 @@ def test_fewer_vectors_for_thermohaline_shear(shear, group, amplitude):
     step = lambda y: group.impose(shear, shear.step_map(y, dt))
     base, eps = step(x), 1e-7*np.linalg.norm(x)
     matvec = lambda v: (step(x + eps*v) - base)/eps - v         # GMRES passes unit vectors
-    salt = SaltSolve(shear, dt, group)
+    salt = AdvDiffPreconditioner(shear, dt, group)
     salt.update(x, (0, 0, 0))
     vectors = [krylov.gmres_hookstep(matvec, x - base, 150, 1e6, rel_tol=1e-2, reuse=r)[2] for r in (None, salt)]
     assert vectors[1] < 0.6*vectors[0]
@@ -88,9 +88,9 @@ def test_same_equilibrium_with_fewer_vectors(monkeypatch):
         return out
     monkeypatch.setattr(krylov, 'gmres_hookstep', counted)
     states = []
-    for salt_solve, reuse in ((False, 0), (True, 0), (True, 100)):
+    for advdiff_precond, reuse in ((False, 0), (True, 0), (True, 100)):
         count.append(0)
-        solver = ECSSolver(model, {'steady_dt': 1.0, 'salt_solve': salt_solve, 'krylov_reuse': reuse, 'max_iter': 10, 'tol': 1e-9,
+        solver = ECSSolver(model, {'stokes_precond_dt': 1.0, 'advdiff_precond': advdiff_precond, 'krylov_recycle': reuse, 'max_iter': 10, 'tol': 1e-9,
                                    'trust_radius': 20.0, 'odir': tempfile.mkdtemp() + '/'})
         solver.sigma.load_from_file(str(ROOT/'examples'/'symmetry_pixz.sym'))
         xi, success, *_ = solver.solve(x0, Tp=0.02)
@@ -99,14 +99,14 @@ def test_same_equilibrium_with_fewer_vectors(monkeypatch):
     for x in states[1:]:
         assert np.linalg.norm(x - states[0]) < 1e-7*np.linalg.norm(states[0])
     assert count[1] < 0.6*count[0]
-    assert count[2] < count[1]                                  # krylov_reuse on top of the salt solve
+    assert count[2] < count[1]                                  # krylov_recycle on top
 
 
 def test_not_available_without_slow_scalars():
     class Model:
         bounded, slow_scalars = False, {}
-    with pytest.raises(ValueError, match="salt_solve is not available"):
-        SaltSolve(Model(), 1.0, SymmetryGroup())
+    with pytest.raises(ValueError, match="advdiff_precond is not available"):
+        AdvDiffPreconditioner(Model(), 1.0, SymmetryGroup())
 
 
 def test_difference_matrices():
@@ -151,8 +151,8 @@ def test_temperature_of_convection_between_walls():
     group = SymmetryGroup(Symmetry(sx=-1), Symmetry(sz=-1, ax=0.5))
     step = lambda y: group.impose(model, model.step_map(y, 0.1*U))
     states = []
-    for salt_solve in (False, True):
-        solver = ECSSolver(model, {'steady_dt': 0.1*U, 'salt_solve': salt_solve, 'max_iter': 12, 'tol': 1e-9, 'trust_radius': 1e3,
+    for advdiff_precond in (False, True):
+        solver = ECSSolver(model, {'stokes_precond_dt': 0.1*U, 'advdiff_precond': advdiff_precond, 'max_iter': 12, 'tol': 1e-9, 'trust_radius': 1e3,
                                    'save_log': False, 'odir': tempfile.mkdtemp() + '/'})
         solver.sigma = group
         xi, success, *_ = solver.solve(x0, Tp=0.02)
@@ -162,7 +162,7 @@ def test_temperature_of_convection_between_walls():
     assert np.linalg.norm(x - states[0]) < 1e-7*np.linalg.norm(x) and np.abs(x[2*n:]).max() > 0.1
     eps, base = 1e-7*np.linalg.norm(x), step(x)
     b = model.step_map(np.random.default_rng(1).standard_normal(x.size), 0.1*U)
-    salt = SaltSolve(model, 0.1*U, group)
+    salt = AdvDiffPreconditioner(model, 0.1*U, group)
     salt.update(x, (0, 0, 0))
     vectors = [krylov.gmres_hookstep(lambda v: (step(x + eps*v) - base)/eps - v, group.impose(model, b), 200, 1e6, rel_tol=1e-6,
                                      reuse=r)[2] for r in (None, salt)]

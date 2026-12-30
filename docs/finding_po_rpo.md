@@ -78,7 +78,7 @@ level = E.mean()
 | `direction` | `+1` | one crossing per oscillation; `0` doubles the number |
 | `check_every` | `1` | crossings between checks can be missed |
 
-Any scalar of the current state can be used, as long as it is evaluated on field copies (it runs between time steps; see [ECS solver](ecs_solver.md#poincaré-sections-and-recurrence-search)). A hyperplane through a known state, `lambda m: np.dot(m.current_state() - x_ref, n)`, gives a classical linear section.
+Any scalar of the current state can be used, as long as it is evaluated on field copies (it runs between time steps; see [ECS solver](tools.md#poincaré-sections-and-recurrence-search)). A hyperplane through a known state, `lambda m: np.dot(m.current_state() - x_ref, n)`, gives a classical linear section.
 
 ---
 
@@ -288,7 +288,7 @@ A chaotic DNS of `SaltFinger` (Ra = 1e5, Pr = 7, τ = 0.01, Rρ = 40, Lx = 0.6, 
 
 **Check the run first.** Ecf grows by a factor 1.3 per snapshot from t ≈ 300.5 and is NaN from t = 303.5: a numerical blow-up. The analysis uses t = 20–298.
 
-The distances, recurrences, slow points and visits below come from the snapshot-series tools `lag_distances`, `recurrences`, `slow_points`, `reference_distances` and `nearest_solution` (see [Snapshot series](ecs_solver.md#snapshot-series-recurrences-slow-points-and-visits)).
+The distances, recurrences, slow points and visits below come from the snapshot-series tools `lag_distances`, `recurrences`, `slow_points`, `reference_distances` and `nearest_solution` (see [Snapshot series](tools.md#snapshot-series-recurrences-slow-points-and-visits)).
 
 **Snapshots alone are too coarse for periodic orbits.** Consecutive snapshots differ by 25–90 % in norm, so a stored-snapshot recurrence cannot get much closer than that, and the long leave-and-return recurrences that the search does find (Tp = 2–5) all start and end in the same region with random shifts: excursions, not orbits. Periodic orbits need the section to be run at every time step (step 3) on re-runs of chosen windows.
 

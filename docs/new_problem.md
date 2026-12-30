@@ -93,7 +93,7 @@ Optional:
 
 ### Slowly diffusing scalars
 
-For the option [`salt_solve`](preconditioning.md#slowly-diffusing-salinity-salt_solve), name the scalars that diffuse slowly, with their diffusivities in the units of the model:
+For the option [`advdiff_precond`](preconditioning.md#2-advectiondiffusion-preconditioning-advdiff_precond), name the scalars that diffuse slowly, with their diffusivities in the units of the model:
 
 ```python
 class MyModel(FluidModel):

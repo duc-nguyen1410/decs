@@ -2,15 +2,17 @@
 
 Almost all the time of a DECS run goes into flow maps. One GMRES vector, or one Arnoldi vector, needs one time integration over $T_p$ on the full grid. A solve that needs 80 vectors therefore costs 80 time integrations, however small the Newton step is.
 
-Five options reduce the number, or the cost, of these flow maps. All are off by default.
+Five options reduce the number, or the cost, of these flow maps. All are off by default. For short advice on which to use, see the [guide](guide.md); this page explains the methods and the measurements.
 
-| Option | Speeds up | Works for | Section |
-|---|---|---|---|
-| `steady_dt` | Newton | equilibria and traveling waves | [1](#1-one-implicit-step-steady_dt) |
-| `salt_solve` (with `steady_dt`) | Newton | equilibria and traveling waves with a slowly diffusing scalar: salinity (salt fingers, needed for thermohaline shear), temperature at high $Pr$ | [1](#slowly-diffusing-salinity-salt_solve) |
-| `krylov_reuse` | Newton | every solution type and model | [2](#2-reusing-gmres-vectors-krylov_reuse) |
-| `stability_method='coarse'` | stability | every solution type and model | [3](#3-coarse-grid-stability-stability_methodcoarse) |
-| `stability_method='steady'` | stability | 2-D equilibria; experimental | [4](#4-stability-from-single-implicit-steps-stability_methodsteady-experimental) |
+| Method | Option | Earlier name | Speeds up | Works for |
+|---|---|---|---|---|
+| [Stokes preconditioning](#1-stokes-preconditioning-stokes_precond_dt) | `stokes_precond_dt` | `steady_dt` | Newton | equilibria and traveling waves |
+| [Advection–diffusion preconditioning](#2-advectiondiffusion-preconditioning-advdiff_precond) | `advdiff_precond` (with `stokes_precond_dt`) | `salt_solve` | Newton | the same, with a slowly diffusing scalar: salinity (salt fingers, needed for thermohaline shear), temperature at high $Pr$ |
+| [Krylov subspace recycling](#3-krylov-subspace-recycling-krylov_recycle) | `krylov_recycle` | `krylov_reuse` | Newton | every solution type and model |
+| [Two-grid preconditioning](#4-two-grid-preconditioning-of-the-stability-stability_methodtwo-grid) | `stability_method='two-grid'` | `'coarse'` | stability | every solution type and model |
+| [Stokes-preconditioned eigenvalue solver](#5-stokes-preconditioned-eigenvalue-solver-stability_methodstokes-experimental) | `stability_method='stokes'` | `'steady'` | stability | 2-D equilibria; experimental |
+
+The earlier names of the options still work (also `steady_krylov_dim`, now `stokes_krylov_dim`).
 
 Notation: $x$ is the state, $G(x)$ the return map (flow over $T_p$, then shift and imposed symmetries), $DG$ its derivative at $x$, $r = x - G(x)$ the residual.
 
@@ -18,7 +20,7 @@ Notation: $x$ is the state, $G(x)$ the return map (flow over $T_p$, then shift a
 
 ## First: impose every symmetry of the solution
 
-This costs nothing and saves GMRES vectors with `steady_dt` (measured below). With the flow map it changes little: in the first two Newton steps of the salt-finger equilibrium, 55 vectors instead of 57. The equations allow slow patterns that the solution does not contain, because its symmetries forbid them. If a symmetry is not imposed, round-off and unconverged steps put a little of these patterns into the state, and GMRES has to remove them, which takes many vectors because they are slow. With the symmetry imposed they cannot appear. (With `steady_dt` a single `Symmetry` is imposed as a projection too, like a `SymmetryGroup`; applied once, as with the flow map, it leaves the round-off in, which cost 452 instead of 333 vectors for the salt-finger equilibrium at 32×32.)
+This costs nothing and saves GMRES vectors with `stokes_precond_dt` (measured below). With the flow map it changes little: in the first two Newton steps of the salt-finger equilibrium, 55 vectors instead of 57. The equations allow slow patterns that the solution does not contain, because its symmetries forbid them. If a symmetry is not imposed, round-off and unconverged steps put a little of these patterns into the state, and GMRES has to remove them, which takes many vectors because they are slow. With the symmetry imposed they cannot appear. (With `stokes_precond_dt` a single `Symmetry` is imposed as a projection too, like a `SymmetryGroup`; applied once, as with the flow map, it leaves the round-off in, which cost 452 instead of 333 vectors for the salt-finger equilibrium at 32×32.)
 
 One symmetry is often not all. Each 2-D solution in the table below has a group of at least four, usually $(x,z)\to(-x,-z)$ and a reflection combined with a half-box shift. `find_symmetries` lists them for a converged solution, and a list in `solver.sigma` imposes them together:
 
@@ -29,9 +31,9 @@ for r in found: print(r['symmetry'], r['distance'], r['center'])
 solver.sigma = [r['symmetry'] for r in found]                            # becomes a SymmetryGroup
 ```
 
-They must commute, otherwise they are rejected. If a reflection has a shift other than 0 or 1/2, first move the state by `center` ([Finding the symmetry of a solution](ecs_solver.md#finding-the-symmetry-of-a-solution)); if some still do not commute, keep the largest set that does.
+They must commute, otherwise they are rejected. If a reflection has a shift other than 0 or 1/2, first move the state by `center` ([Finding the symmetry of a solution](symmetries.md#finding-the-symmetry-of-a-solution)); if some still do not commute, keep the largest set that does.
 
-GMRES vectors of a whole Newton solve with `steady_dt` (continuation step of 5 %, magnetoconvection 2 %; `gmres_rel_tol` 1e-3, tolerance 1e-9):
+GMRES vectors of a whole Newton solve with `stokes_precond_dt` (continuation step of 5 %, magnetoconvection 2 %; `gmres_rel_tol` 1e-3, tolerance 1e-9):
 
 | 2-D solution | No symmetry | One | All that commute |
 |---|---|---|---|
@@ -45,7 +47,7 @@ The bounded salt-finger and the sheared diffusive-convection models have not bee
 
 **Limits.** Newton then finds only solutions with these symmetries, so check them on a converged solution first and drop one to look for a branch that breaks it. The stability analysis is not affected: it never applies the imposed symmetry to perturbations, so symmetry-breaking modes are still found.
 
-## 1. One implicit step (`steady_dt`)
+## 1. Stokes preconditioning (`stokes_precond_dt`)
 
 **Idea.** An equilibrium does not move, so it is a fixed point of *any* time step, also of one that is much too large to be accurate in time. The flow map over $T_p$ (hundreds of steps) can then be replaced by a single first-order step of size $\Delta t$.
 
@@ -59,10 +61,10 @@ The bracket is the steady residual, so $x^{+} = x$ exactly when $x$ is an equili
 
 1. Newton–GMRES on $x^{+} - x = 0$. Each GMRES vector costs one time step instead of $T_p/\Delta t$ steps.
 2. When this residual is below `tol`, the usual residual over $T_p$ is computed. Only that one decides whether the solution is accepted.
-3. If GMRES does not reach its tolerance within `steady_krylov_dim` vectors, or the residual over $T_p$ stops decreasing, the solve continues with the ordinary flow map and a warning is logged.
+3. If GMRES does not reach its tolerance within `stokes_krylov_dim` vectors, or the residual over $T_p$ stops decreasing, the solve continues with the ordinary flow map and a warning is logged.
 
 ```python
-solver = ECSSolver(model, {'steady_dt': 1.0, 'steady_krylov_dim': 200, 'gmres_rel_tol': 1e-3})
+solver = ECSSolver(model, {'stokes_precond_dt': 1.0, 'stokes_krylov_dim': 200, 'gmres_rel_tol': 1e-3})
 ```
 
 **Where it works.** It is efficient when the stiff part of the problem is inside $L$ (diffusion, pressure, buoyancy). It fails when the solution's own flow carries a field much faster than the field diffuses, because $u\cdot\nabla$ is explicit: this is the case for salinity in thermohaline shear, and GMRES then stalls (see below). It cannot be used with a searched period, because orbits are not fixed points of one large step.
@@ -83,7 +85,7 @@ $$\frac{a\,\Delta t}{T_p}\,(M + \Delta t\,L)^{-1} M\,(L_z\,\partial_z x).$$
 
 The equations of the model do not change. The solver obtains $(M + \Delta t\,L)^{-1} M\,g$ by one step from the very small state $\varepsilon g$ (amplitude 1e-12), divided by $\varepsilon$: the nonlinear terms are of order $\varepsilon^2$ and drop out. A GMRES vector therefore costs two steps instead of one. Imposed symmetries act on the result as before.
 
-- **Use:** set `steady_dt` and call `solve` with `Rxsearch`, `Rysearch` or `Rzsearch` as usual. A poor guess of the shift is enough (0 worked in the test below), because the residual is linear in it.
+- **Use:** set `stokes_precond_dt` and call `solve` with `Rxsearch`, `Rysearch` or `Rzsearch` as usual. A poor guess of the shift is enough (0 worked in the test below), because the residual is linear in it.
 - **Acceptance:** the flow map moves a wave with a time error of order `init_dt`², which the one-step solution does not have, so the residual over $T_p$ of a converged wave stops at this error, well above `tol`. The solver repeats the flow map with half the time step. If the residual falls to less than half (second order: a quarter), the wave is accepted, and the residual reported is that of the one-step equation. Otherwise the solve continues as for equilibria. The stability of an accepted wave has the same time error. For the wave of the table below on a 32×32 grid (`init_dt` 0.002), the unstable growth rates (1.29 to 1.52) agree to 0.03 % with those of the wave converged with the flow map, but one of the two neutral modes is −0.021 instead of 0 (−0.004 with half the time step). Reduce `init_dt` before judging a growth rate that is this small.
 - **Limit:** models with a constant forcing term are refused.
 
@@ -95,7 +97,7 @@ The equations of the model do not change. The solver obtains $(M + \Delta t\,L)^
 
 The times include the acceptance check. $\Delta t$ = 0.1, 1 and 10 give the same wave to all digits shown (speed and norm). The shift of the flow map, −0.24470, differs from that of the one-step method, −0.24461, by the time error of the flow map at `init_dt` 2.3e-3.
 
-**Why `steady_dt` alone fails for thermohaline shear.** The background shear is not the cause. It depends on $z$ only, so it does not couple the horizontal wavenumbers; it is part of $L$ and is inverted together with the diffusion. The flow $u(x,z)$ of the solution itself couples all wavenumbers and stays in $N$. For one wave of wavenumber $k$, carried at speed $u$ and diffused with $\kappa$, a large step gives the eigenvalue
+**Why `stokes_precond_dt` alone fails for thermohaline shear.** The background shear is not the cause. It depends on $z$ only, so it does not couple the horizontal wavenumbers; it is part of $L$ and is inverted together with the diffusion. The flow $u(x,z)$ of the solution itself couples all wavenumbers and stays in $N$. For one wave of wavenumber $k$, carried at speed $u$ and diffused with $\kappa$, a large step gives the eigenvalue
 
 $$-1 - i\,\frac{u}{\kappa k},$$
 
@@ -115,22 +117,22 @@ The table shows the linear system of one implicit step ($\Delta t = 1$, at most 
 
 The ratio decides, not the model: salt fingers with a small enough $\tau$ stall as well. The flow map does not have this limit, because it follows the advection with small steps instead of inverting it. The test has not been repeated on production grids or in 3-D.
 
-### Slowly diffusing salinity (`salt_solve`)
+## 2. Advection–diffusion preconditioning (`advdiff_precond`)
 
-**Idea.** The missing part of the preconditioner is known: the advection of salinity by the flow of the solution. With `salt_solve=True`, GMRES vectors pass through a second preconditioner that inverts the salinity equation *with* this flow,
+**Idea.** The missing part of the preconditioner is known: the advection of the slow scalar (here salinity) by the flow of the solution. With `advdiff_precond=True`, GMRES vectors pass through a second preconditioner that inverts that scalar's equation *with* this flow,
 
 $$\Delta t\,\left[\kappa\nabla^2 - (U+u)\cdot\nabla\right] z_s = \left[1 - \Delta t\,(\kappa\nabla^2 - U\cdot\nabla)\right] v_s - \Delta t\; v_u\cdot\nabla s ,$$
 
 and leaves the other fields alone ($z = -v$). Here $v$ is the GMRES vector with velocity part $v_u$ and salinity part $v_s$, $U$ the background flow, $u$ and $s$ the velocity and salinity of the current state. The left-hand side becomes a sparse matrix on the grid (third-order upwind differences), factorised once per Newton step. The differences are less accurate than the spectral model, but they only steer GMRES: the solution does not change.
 
 ```python
-solver = ECSSolver(model, {'steady_dt': 10.0, 'salt_solve': True, 'gmres_rel_tol': 1e-3, 'krylov_reuse': 400})
+solver = ECSSolver(model, {'stokes_precond_dt': 10.0, 'advdiff_precond': True, 'gmres_rel_tol': 1e-3, 'krylov_recycle': 400})
 solver.sigma = [...]        # every symmetry of the solution, see above
 ```
 
 **Result.** GMRES vectors of a whole Newton solve (parameter step of 5 %, all symmetries, tolerance 1e-9, one process):
 
-| Case | `steady_dt` alone | with `salt_solve` | and `krylov_reuse` 400 |
+| Case | `stokes_precond_dt` alone | with `advdiff_precond` | and `krylov_recycle` 400 |
 |---|---|---|---|
 | Thermohaline shear, equilibrium, 96×24 | not finished in 90 s | 338 (25 s) | 173 (18 s) |
 | Thermohaline shear, equilibrium, 384×64 | not converged | 218 (103 s) | 166 (88 s) |
@@ -142,8 +144,8 @@ In 3-D (thermohaline shear, 128×16×48, Ri 20.29 → 20.54, same start; other j
 
 | Method | Processes | Symmetries imposed | Vectors | Residual over $T_p = 0.5$ | Time |
 |---|---|---|---|---|---|
-| Flow map, `krylov_reuse` | 8 | 1 | 215 | 1.1e-10 | 14,632 s |
-| `steady_dt` 10, `salt_solve`, `krylov_reuse` 400, `gmres_rel_tol` 1e-2 | 4 | 8 | 1246 | 3.4e-11 | 1,950 s |
+| Flow map, `krylov_recycle` | 8 | 1 | 215 | 1.1e-10 | 14,632 s |
+| `stokes_precond_dt` 10, `advdiff_precond`, `krylov_recycle` 400, `gmres_rel_tol` 1e-2 | 4 | 8 | 1246 | 3.4e-11 | 1,950 s |
 
 The two solutions differ by 1.0e-9 relative to their norm (both centered in $x$ and projected on the eight symmetries).
 
@@ -151,16 +153,16 @@ On the full 3-D grid (thermohaline shear, 128×64×48, 1,966,080 unknowns, Ri 21
 
 | Method | Symmetries imposed | Newton steps | Residual over $T_p = 0.5$ | Time |
 |---|---|---|---|---|
-| Flow map, `krylov_reuse` 100 | 1 | 5 | 1.2e-10 | 12.2 h |
-| `steady_dt` 10, `salt_solve`, `krylov_reuse` 400, `steady_krylov_dim` 600 | 8 | 5 | 1.0e-10 | 4.0 h |
+| Flow map, `krylov_recycle` 100 | 1 | 5 | 1.2e-10 | 12.2 h |
+| `stokes_precond_dt` 10, `advdiff_precond`, `krylov_recycle` 400, `stokes_krylov_dim` 600 | 8 | 5 | 1.0e-10 | 4.0 h |
 
-The one-step solve was 3 times faster, partly thanks to the symmetries, which it needs. It took 102.5 GB on rank 0. With `krylov_reuse` 100 and `steady_krylov_dim` 300 it did not finish on its own: it fell back to the flow map and took 8.5 h. The one-step solutions agree with a third, independent flow-map solve to 5e-9 of their norm.
+The one-step solve was 3 times faster, partly thanks to the symmetries, which it needs. It took 102.5 GB on rank 0. With `krylov_recycle` 100 and `stokes_krylov_dim` 300 it did not finish on its own: it fell back to the flow map and took 8.5 h. The one-step solutions agree with a third, independent flow-map solve to 5e-9 of their norm.
 
 **Other slow scalars, and walls.** The same solve works for any scalar that the flow carries and that diffuses slowly, in a periodic box or between walls in $z$ (Chebyshev; DECS takes the matching differences from the model, there is nothing to set). The model names its slow scalars and their diffusivities: salinity in the double-diffusive models, temperature in `BoundedQuasiStaticMagnetoConvection`. For your own model see [New problems](new_problem.md#slowly-diffusing-scalars). The scalar must be zero on the walls.
 
 Test: steady 2-D rolls of Rayleigh–Bénard convection between walls (`BoundedQuasiStaticMagnetoConvection` with $Q = 0$, $L_x = 2\sqrt2$), temperature as the slow scalar. GMRES vectors of a whole Newton solve, each roll started from the one at the next lower $Ra$:
 
-| $Pr$, walls, grid | $Ra$ | `steady_dt` alone | with `salt_solve` |
+| $Pr$, walls, grid | $Ra$ | `stokes_precond_dt` alone | with `advdiff_precond` |
 |---|---|---|---|
 | 100, stress-free, 64×32 | $10^4$ | 123 | 49 |
 | 100, stress-free, 64×32 | $10^5$ | 467 | 255 |
@@ -171,7 +173,7 @@ Test: steady 2-D rolls of Rayleigh–Bénard convection between walls (`BoundedQ
 
 The rolls with and without the solve agree to 1e-10. It pays when the scalar diffuses more slowly than momentum (high $Pr$). At $Pr = 1$ the velocity is as slow as the temperature, its advection is still left to GMRES, and at high $Ra$ the solve makes things worse.
 
-`krylov_reuse` ([section 2](#2-reusing-gmres-vectors-krylov_reuse)) can be added: the stored vectors treat the part of $v$ they cover, the salinity solve the rest. It helps for equilibria, not for the traveling wave. It needs memory on rank 0: the 3-D run above peaked at 17 GB, nearly all of it for the GMRES vectors, so choose a smaller number on finer grids.
+`krylov_recycle` ([section 3](#3-krylov-subspace-recycling-krylov_recycle)) can be added: the stored vectors treat the part of $v$ they cover, the advection–diffusion solve the rest. It helps for equilibria, not for the traveling wave. It needs memory on rank 0: the 3-D run above peaked at 17 GB, nearly all of it for the GMRES vectors, so choose a smaller number on finer grids.
 
 **In 3-D, impose all symmetries.** They do two things. Without them the solve stalls: with only the $y$ mirror of the 3-D equilibrium imposed, the residual stopped at 2e-7. And they reduce the factorisation, because the salinity is only needed at one grid point per symmetry orbit. With the eight symmetries of that equilibrium:
 
@@ -182,9 +184,9 @@ The rolls with and without the solve agree to 1e-10. It pays when the scalar dif
 
 The factorisation and its use run on rank 0 only; more processes speed up the time steps, not this part. Without symmetries, 64×32×24 (49,152 unknowns) already takes 67 s and 1.4 GB, and the time grows with about the square of the number of unknowns.
 
-**Limits.** Periodic boxes only, and models that define `salt_diffusivity` (`SaltFinger`, `ThermohalineShear`). The symmetries must map grid points to grid points: center the state so that their shifts are 0 or 1/2. Temperature gets no such solve; it diffuses fast enough in the cases tested.
+**Limits.** The model must name its slow scalars, and they must vanish on the walls. A full Newton solve between walls has been tested in 2-D only. The symmetries must map grid points to grid points: center the state so that their shifts are 0 or 1/2. In the double-diffusive models only salinity gets this solve; temperature diffuses fast enough in the cases tested.
 
-## 2. Reusing GMRES vectors (`krylov_reuse`)
+## 3. Krylov subspace recycling (`krylov_recycle`)
 
 **Idea.** During a Newton step, GMRES tries a set of directions $z_i$ and computes for each, by one flow map, the image $w_i = J z_i$ with $J = DG - I$. Normally these pairs are thrown away. But the next Newton step starts from almost the same state, so its Jacobian is almost the same, and the pairs still tell how the flow responds in those directions. Keeping them costs memory, but no flow map.
 
@@ -203,7 +205,7 @@ The slow directions, which make GMRES need many vectors, are the ones it found i
 
 1. First Newton step: ordinary GMRES. Its vectors and images are stored.
 2. Later steps: each new GMRES vector $q$ is replaced by $M^{-1} q$, orthonormalised against the earlier ones, and one flow map gives its image under the *current* Jacobian (flexible GMRES).
-3. The new pairs are added. At most `krylov_reuse` pairs are kept, the latest ones.
+3. The new pairs are added. At most `krylov_recycle` pairs are kept, the latest ones.
 
 The residual that GMRES reports is that of the current Jacobian, so an outdated pair can cost extra vectors but cannot give a wrong step. The trust region works as before, because the step is still written in an orthonormal basis.
 
@@ -218,13 +220,13 @@ The residual that GMRES reports is that of the current Jacobian, so an outdated 
 A number given for `eps_x` is used as it is, so an old script with `eps_x=1e-7` or `1e-6` keeps a step that is usually too small; remove the option to use the automatic one.
 
 ```python
-solver = ECSSolver(model, {'krylov_reuse': 100, 'gmres_rel_tol': 1e-3, 'krylov_dim': 80, 'krylov_dim_min': 1})
+solver = ECSSolver(model, {'krylov_recycle': 100, 'gmres_rel_tol': 1e-3, 'krylov_dim': 80, 'krylov_dim_min': 1})
 ```
 
 - **Set `gmres_rel_tol`** and a small `krylov_dim_min`. Without a tolerance GMRES uses all `krylov_dim` vectors: the step is then more accurate, not cheaper.
 - **Memory.** Rank 0 holds two GMRES bases instead of one, plus four vectors per pair during a solve. With `krylov_dim` 80 and 100 pairs this is about 560 vectors instead of 81: 8.8 GB instead of 1.3 GB for a 128×64×48 thermohaline-shear state.
 - The first Newton step gains nothing.
-- The pairs are discarded at the start of each `solve`, and are used with `steady_dt` only together with `salt_solve`.
+- The pairs are discarded at the start of each `solve`, and are used with `stokes_precond_dt` only together with `advdiff_precond`.
 
 **Measured** (GMRES vectors in each Newton step, `gmres_rel_tol` 1e-3, 100 pairs; both runs of a case at the same time on the same machine, same solution to all digits printed):
 
@@ -234,7 +236,7 @@ solver = ECSSolver(model, {'krylov_reuse': 100, 'gmres_rel_tol': 1e-3, 'krylov_d
 | Salt finger, periodic orbit, 64×64 | 9, 13, 12 | 9, 7, 6 | 34 → 22 | 302 → 225 s |
 | Salt finger, traveling wave, 64×64 | 11, 20 | 11, 5 | 31 → 16 | 376 → 248 s |
 
-## 3. Coarse-grid stability (`stability_method='coarse'`)
+## 4. Two-grid preconditioning of the stability (`stability_method='two-grid'`)
 
 **The problem.** The growth rates come from the eigenvalues of $DG$: $\mu = e^{\lambda T_p}$. When many modes are slow, their multipliers crowd near 1 and Arnoldi needs many vectors to separate them, each one a flow map on the fine grid.
 
@@ -262,7 +264,7 @@ Only the return map is used, so equilibria, traveling waves and (relative) perio
 
 ```python
 solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True,
-                           'stability_method': 'coarse', 'coarse_sizes': 1/2,
+                           'stability_method': 'two-grid', 'coarse_sizes': 1/2,
                            'Neigen': 40, 'arnoldi_tol': 1e-5, 'arnoldi_nconv': 3})
 ```
 
@@ -298,25 +300,25 @@ Over eight points of a salt-finger equilibrium (1 % steps of $R_\rho$) the coars
 | | Fine flow maps | Time | Leading growth rates |
 |---|---|---|---|
 | `'arnoldi'` | 79 | 2715 s | +0.013813, −0.006975, −0.012094 |
-| `'coarse'` | 16 | 918 s | +0.013814, −0.006974, −0.012094 |
+| `'two-grid'` | 16 | 918 s | +0.013814, −0.006974, −0.012094 |
 
-For the periodic orbit [Lx0.8_PO3](../examples/Lx0.8_PO3) (128×128, coarse grid 64×64) three modes converged to 1e-5 in 9 fine flow maps. On a 48×24 grid, where the leading modes are well separated, `'coarse'` was about twice as slow as `'arnoldi'`.
+For the periodic orbit [Lx0.8_PO3](../examples/Lx0.8_PO3) (128×128, coarse grid 64×64) three modes converged to 1e-5 in 9 fine flow maps. On a 48×24 grid, where the leading modes are well separated, `'two-grid'` was about twice as slow as `'arnoldi'`.
 
-## 4. Stability from single implicit steps (`stability_method='steady'`, experimental)
+## 5. Stokes-preconditioned eigenvalue solver (`stability_method='stokes'`, experimental)
 
-For an equilibrium the growth rates also follow from the steady equations. With the implicit step $S$ of section 1, $J v = DS(x)\,v - v$ and $C v = \Delta t\,(M + \Delta t L)^{-1} M v$, the modes satisfy
+For an equilibrium the growth rates also follow from the steady equations. With the implicit step $S$ of [section 1](#1-stokes-preconditioning-stokes_precond_dt), $J v = DS(x)\,v - v$ and $C v = \Delta t\,(M + \Delta t L)^{-1} M v$, the modes satisfy
 
 $$J u = \lambda\, C u ,$$
 
 and each product costs one time step instead of one flow map.
 
 1. **Coarse grid.** Arnoldi on `coarse_sizes` gives the `arnoldi_nconv` leading modes. This step decides which $\lambda$ to look for: the steady equations alone favour the $\lambda$ nearest zero, and can miss a growing mode that oscillates fast.
-2. **Full grid.** All modes are refined together. Each round adds the residuals $J u - \lambda C u$, preconditioned with the salinity solve if `salt_solve` is on, to one basis that is never discarded, until they are below $2\times10^{-5}$ (at most 500 vectors, two time steps each).
+2. **Full grid.** All modes are refined together. Each round adds the residuals $J u - \lambda C u$, preconditioned with the advection–diffusion solve if `advdiff_precond` is on, to one basis that is never discarded, until they are below $2\times10^{-5}$ (at most 500 vectors, two time steps each).
 3. **Check.** One flow map per real mode, two per complex pair. `residual.mtx` holds these flow-map residuals.
 
 ```python
-solver = ECSSolver(model, {'computeStability': True, 'stability_method': 'steady',
-                           'steady_dt': 1.0, 'salt_solve': True,      # as in the Newton solve
+solver = ECSSolver(model, {'computeStability': True, 'stability_method': 'stokes',
+                           'stokes_precond_dt': 1.0, 'advdiff_precond': True,      # as in the Newton solve
                            'coarse_sizes': 1/2, 'arnoldi_nconv': 3})
 ```
 
@@ -324,24 +326,12 @@ solver = ECSSolver(model, {'computeStability': True, 'stability_method': 'steady
 
 | Equilibrium | Full-grid time steps | Time | Growth rates |
 |---|---|---|---|
-| salt finger 64×64, Rρ = 40, coarse 32×32 | 186 | 21 s (`'coarse'`: 43 s, `'arnoldi'`: 64 s) | +5.3883, +0.8163 ± 9.8663i |
+| salt finger 64×64, Rρ = 40, coarse 32×32 | 186 | 21 s (`'two-grid'`: 43 s, `'arnoldi'`: 64 s) | +5.3883, +0.8163 ± 9.8663i |
 | thermohaline shear 64×32, Ri = 10, coarse 48×24 | 520 | 34 s | +0.026335, −0.006946, −0.007833 |
 
 **Why it is not recommended in general**
 
 - A mode that the coarse grid misses is not found, and nothing warns about it.
 - It has been tested on few cases, all in 2-D with salinity.
-- In 3-D the salinity solve is not a good enough preconditioner: buoyancy couples salinity, temperature and the vertical velocity too strongly. 3-D models are refused; use `'coarse'`.
+- In 3-D the advection–diffusion solve is not a good enough preconditioner: buoyancy couples salinity, temperature and the vertical velocity too strongly. 3-D models are refused; use `'two-grid'`.
 - Traveling waves, periodic orbits, models with constant forcing and runs on several processes are refused too.
-
-## Which one to use
-
-| Task | Suggestion |
-|---|---|
-| Equilibrium or traveling wave, slowly diffusing salinity or temperature | `steady_dt` with `salt_solve` and all symmetries; equilibria also `krylov_reuse` |
-| Equilibrium or traveling wave, other models | `steady_dt`; if it falls back to the flow map, `krylov_reuse` with `gmres_rel_tol` |
-| Periodic orbit | `krylov_reuse` with `gmres_rel_tol` |
-| Stability, large grid and slow modes | `stability_method='coarse'` |
-| Stability, small grid or well-separated modes | `'arnoldi'` with `arnoldi_tol` |
-
-The Newton and stability options are independent and can be combined.

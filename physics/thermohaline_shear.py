@@ -10,7 +10,7 @@ from .double_diffusion_base import DoubleDiffusion
 class ThermohalineShear(DoubleDiffusion):
     ''' Thermohaline-shear instability. Read paper Radko (2019) JFM '''
     z_shift_symmetry = False  # background shear sin(2 pi z)
-    salt_diffusivity = property(lambda self: self.params['tau']/self.params['Pe'])  # ECSSolver, salt_solve
+    salt_diffusivity = property(lambda self: self.params['tau']/self.params['Pe'])  # ECSSolver, advdiff_precond
 
     def build_ivp_problem(self):
         tau_p = self.dist.Field(name='tau_p')

@@ -1,18 +1,18 @@
 """
-Sparse salinity solve, preconditioner of Newton with one implicit step (ECSSolver options steady_dt
-and salt_solve).
+Advection-diffusion preconditioner of Newton with one implicit step (ECSSolver options
+stokes_precond_dt and advdiff_precond).
 
-The step inverts the linear terms only; the flow of the state, u.grad(s), is explicit. Salinity
-diffuses slowly, so this term is large and GMRES stalls (docs/preconditioning.md). Here the salinity
-part of A = DG - I is inverted with the flow included,
+The step inverts the linear terms only; the flow of the state, u.grad(s), is explicit. For a scalar s that
+diffuses slowly (salinity, temperature at high Pr: model.slow_scalars, physics/base.py) this term is large
+and GMRES stalls (docs/preconditioning.md). Here its part of A = DG - I is inverted with the flow included,
 
     dt*(kappa*lap - (U + u).grad) z_s = [1 - dt*(kappa*lap - U.grad)] v_s - dt*v_u.grad(s),   z = -v otherwise
 
-(U background velocity, u the velocity and s the salinity of the state, v_u the velocity part of v).
-Any other scalar that the flow carries and that diffuses slowly can be treated in the same way: one
-such solve for each entry of model.slow_scalars (physics/base.py).
+(U background velocity, u the velocity and s the scalar of the state, v_u the velocity part of v), one
+such solve for each slow scalar.
 The left-hand side is a sparse matrix on the grid (third-order upwind-biased, diffusion from the nearest
-neighbours), factorised once per Newton step. z may be periodic or bounded by walls with s = 0. It only steers GMRES: the linear system stays the spectral one.
+neighbours), factorised once per Newton step. z may be periodic or bounded by walls with s = 0. It only steers
+GMRES: the linear system stays the spectral one.
 
 Imposed symmetries: the unknowns are the values at one grid point per group orbit, so a group of 8
 leaves 1/8 of them, which makes the factorisation much cheaper in 3-D. On the patterns the symmetries
@@ -70,7 +70,7 @@ def orbit_basis(sizes, sigma, bounded=False):
         if bounded and g.sz == -1:
             shift[-1] = -1
         if any(v % N for row in L for v, N in zip(row, sizes)) or any(v % 1 for v in shift):
-            raise ValueError(f"salt_solve: the symmetry {g} does not map grid points to grid points; "
+            raise ValueError(f"advdiff_precond: the symmetry {g} does not map grid points to grid points; "
                              "move the state so that its shifts are 0 or 1/2 (tools/symmetry_search.py).")
         target = (L//np.array(sizes, dtype=object)).astype(int) @ points + shift.astype(int)[:, None]
         p = np.ravel_multi_index(tuple(target % np.array(sizes)[:, None]), sizes)
@@ -118,13 +118,13 @@ def nested_order(A, coordinates, leaf=64):
     return np.concatenate(out)
 
 
-class SaltSolve:
-    """v -> z above, sigma the SymmetryGroup imposed. Same interface as krylov.KrylovReuse; with one
+class AdvDiffPreconditioner:
+    """v -> z above, sigma the SymmetryGroup imposed. Same interface as krylov.KrylovRecycle; with one
     (reuse), z is only used for the part of v its stored vectors do not cover."""
 
     def __init__(self, model, dt, sigma, reuse=None):
         if not model.slow_scalars:
-            raise ValueError(f"salt_solve is not available for {type(model).__name__}: the model names no "
+            raise ValueError(f"advdiff_precond is not available for {type(model).__name__}: the model names no "
                              "slowly diffusing scalars (slow_scalars).")
         self.model, self.dt, self.reuse = model, dt, reuse
         self.sizes, self.lengths = tuple(model.sizes), tuple(model.bounds)
@@ -190,7 +190,7 @@ class SaltSolve:
             lu = splu(C[order][:, order].tocsc(), permc_spec='NATURAL', diag_pivot_thresh=0.0,
                       options=dict(SymmetricMode=True))
             self.solves.append((place, rhs, order, lu, self._gradient(x[place])))
-        logger.info(f"Salinity solve: {C.shape[0]} unknowns for {n} grid points, {len(self.solves)} scalar(s), factorised in "
+        logger.info(f"Advection-diffusion preconditioner: {C.shape[0]} unknowns for {n} grid points, {len(self.solves)} scalar(s), factorised in "
                     f"{time.time() - t:.1f} s ({sum(12*(f[3].L.nnz + f[3].U.nnz) for f in self.solves)/1e9:.2f} GB)")
 
     def _drop_nyquist(self, f):

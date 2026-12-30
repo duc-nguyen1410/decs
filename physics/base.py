@@ -51,7 +51,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
 
     @property
     def slow_scalars(self):
-        """{field name: diffusivity} of the scalars s that diffuse slowly, for salt_solve of ECSSolver:
+        """{field name: diffusivity} of the scalars s that diffuse slowly, for advdiff_precond of ECSSolver:
         ds/dt + (U + u).grad(s) = diffusivity*lap(s) + linear terms, s = 0 on walls. Salinity, if the model has a
         salt_diffusivity; override it for other scalars."""
         return {'sa': self.salt_diffusivity} if hasattr(self, 'salt_diffusivity') else {}
@@ -330,7 +330,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         couples almost all modes, so the factorized matrix is nearly dense (~ n^2 entries)."""
         return self.EVP_BYTES_PER_ENTRY*self.evp_unknowns(coupled)**2
 
-    EVP_BYTES_PER_ENTRY = 16   # calibrated on SaltFinger 32^2 / 48^2 (see docs/ecs_solver.md)
+    EVP_BYTES_PER_ENTRY = 16   # calibrated on SaltFinger 32^2 / 48^2 (see docs/stability.md)
 
     def solve_evp(self, x_eq, N=10, target=0.0, frame_velocity=None, coupled=None, dense_limit=2000,
                   ncc_cutoff=1e-6, max_memory=None, exclude=None, exclude_overlap=0.9):
@@ -651,7 +651,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         points as the flow (the steady states), and
             step_map(x) - x = (M + dt L)^-1 dt (F(x) - L x),
         the steady residual preconditioned by the linear (Stokes) operator (Tuckerman's
-        Stokes preconditioning). Used by ECSSolver with steady_dt."""
+        Stokes preconditioning). Used by ECSSolver with stokes_precond_dt."""
         self.comm.Barrier()
         solver = self._new_ivp_solver(x0, dt, reuse=True, scheme=de.SBDF1)
         solver.step(dt)

@@ -96,7 +96,7 @@ def linear_residual(H, beta, k):
     return np.linalg.norm(np.matmul(H[:k+1, :k], y) + e1)/beta if beta > 0 else 0.0
 
 
-class KrylovReuse:
+class KrylovRecycle:
     """Directions Z and images W = A Z of earlier linear solves, used to precondition the next one.
     The Jacobian A = DG - I changes little between Newton steps, and A ~ -I on what decays over Tp, so
 
@@ -116,7 +116,7 @@ class KrylovReuse:
 
     def preconditioner(self, rest=None):
         """v -> M^-1 v, or None if nothing is stored yet. rest: another preconditioner for the part of
-        v outside span(W), instead of -1 (SaltSolve)."""
+        v outside span(W), instead of -1 (AdvDiffPreconditioner)."""
         if self.Z is None:
             return rest
         norms = np.linalg.norm(self.W, axis=0)
@@ -138,7 +138,7 @@ def gmres_hookstep(matvec, b, kmax, radius, kmin=1, min_error=0.0, comm=None, re
     linear-model error drops below min_error, or (rel_tol given) the relative GMRES
     residual of the linear system (linear_residual) drops below rel_tol.
 
-    reuse (KrylovReuse): flexible GMRES with its preconditioner, A P = Q H, where P[:, k-1] is
+    reuse (KrylovRecycle): flexible GMRES with its preconditioner, A P = Q H, where P[:, k-1] is
     M^-1 Q[:, k-1] orthonormalised against the earlier columns. The step dx = P w then has
     ||dx|| = ||w|| and the trust region applies as usual. P is returned in place of Q.
 

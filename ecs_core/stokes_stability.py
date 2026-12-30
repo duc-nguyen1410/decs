@@ -1,15 +1,15 @@
 """
-Growth rates of a 2-D equilibrium from the steady equations (stability_method='steady', experimental).
+Growth rates of a 2-D equilibrium from the steady equations (stability_method='stokes', experimental).
 
-With one implicit step S of size dt = steady_dt (model.step_map), the products
+With one implicit step S of size dt = stokes_precond_dt (model.step_map), the products
     J v = DS(x) v - v = dt (M + dt L)^-1 A v,      C v = dt (M + dt L)^-1 M v
 turn A u = lambda M u (A: steady Jacobian) into J u = lambda C u: single steps replace flow maps.
 
 1. Arnoldi on the coarse grid (coarse_sizes) gives the arnoldi_nconv leading modes, steady or
    oscillating, and so the lambda to look for: the steady equations alone favour the lambda nearest zero.
 2. All modes are refined together on the full grid by a Davidson iteration: every step adds the
-   preconditioned residuals K (J u - lambda C u) of the modes to a common basis. K is the salinity solve
-   if salt_solve is on (salt_solve.py), else -1.
+   preconditioned residuals K (J u - lambda C u) of the modes to a common basis. K is the advection-diffusion preconditioner
+   if advdiff_precond is on (advdiff_precond.py), else -1.
 3. One or two flow maps per mode check it; the residuals returned are those of the flow map.
 
 A mode that the coarse grid misses is not found.
@@ -19,8 +19,8 @@ import logging
 import numpy as np
 from physics.symmetry import Symmetry, SymmetryGroup
 from .arnoldi import neutral_basis
-from .coarse import _coarse_model, _mover
-from .salt_solve import SaltSolve
+from .two_grid import _coarse_model, _mover
+from .advdiff_precond import AdvDiffPreconditioner
 
 logger = logging.getLogger(__name__)
 
@@ -33,14 +33,14 @@ def _parts(f, v):
     return f(v.real) + 1j*f(v.imag) if np.linalg.norm(v.imag) > 1e-10*np.linalg.norm(v) else f(v.real) + 0j
 
 
-def stability_steady(solver, xi, arnoldi):
+def stability_stokes(solver, xi, arnoldi):
     """Returns (growthrate, eigenvalues, ritz_vectors, res) as _stability_arnoldi, which is passed as `arnoldi`."""
-    model, dt = solver.model, solver.steady_dt
+    model, dt = solver.model, solver.stokes_precond_dt
     if model.dim != 2 or solver._searched() or solver.comm.size > 1 or dt is None:
-        raise ValueError("stability_method='steady' is for 2-D equilibria, on one process, and needs steady_dt; "
-                         "use 'arnoldi' or 'coarse'.")
+        raise ValueError("stability_method='stokes' is for 2-D equilibria, on one process, and needs stokes_precond_dt; "
+                         "use 'arnoldi' or 'two-grid'.")
     if np.any(model.step_map(np.zeros(model.size()), dt)):
-        raise ValueError("stability_method='steady' needs a model without constant forcing.")
+        raise ValueError("stability_method='stokes' needs a model without constant forcing.")
     x, Tp, *shifts = solver.unpack_xi(xi)
     cmodel = _coarse_model(solver)
     down, up = _mover(model, cmodel), _mover(cmodel, model)
@@ -52,8 +52,8 @@ def stability_steady(solver, xi, arnoldi):
     logger.info(f"Coarse grid {tuple(cmodel.sizes)}: " + ', '.join(f'{guess[j]:.5g}' for j in leading))
 
     K, S = (lambda r: -r), model.step_map(x, dt)
-    if solver.salt_solve:
-        salt = SaltSolve(model, dt, SymmetryGroup(Symmetry()))
+    if solver.advdiff_precond:
+        salt = AdvDiffPreconditioner(model, dt, SymmetryGroup(Symmetry()))
         salt.update(x, (0.0, 0.0, 0.0))
         K = salt.preconditioner()
     h = 1e-7*(np.linalg.norm(x) or 1.0)
@@ -133,8 +133,8 @@ def stability_steady(solver, xi, arnoldi):
         found.append((l, u, res))
         if abs(l.imag) > 1e-8*abs(l):
             found.append((np.conj(l), u.conj(), res))
-    logger.warning("stability_method='steady' is experimental: a mode that the coarse grid misses is not found. "
-                   "Confirm the stability with 'arnoldi' or 'coarse'.")
+    logger.warning("stability_method='stokes' is experimental: a mode that the coarse grid misses is not found. "
+                   "Confirm the stability with 'arnoldi' or 'two-grid'.")
     found.sort(key=lambda mode: -mode[0].real)
     growthrate = np.array([mode[0] for mode in found])
     return (growthrate, np.exp(growthrate*Tp), lambda cols: np.array([found[i][1] for i in cols]).T,

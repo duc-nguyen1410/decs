@@ -1,4 +1,4 @@
-"""stability_method='coarse' (ecs_core/coarse.py): the coarse-grid preconditioned iteration finds the
+"""stability_method='two-grid' (ecs_core/two_grid.py): the coarse-grid preconditioned iteration finds the
 leading eigenvalues of the same fine-grid operator as Arnoldi, for the return map of every solution
 type: equilibrium, traveling wave (shift) and relative periodic orbit (shift and d/dt removed).
 Run: python -m pytest tests"""
@@ -11,7 +11,7 @@ pytest.importorskip("dedalus.public")
 from physics import ThermohalineShear
 from ecs_core import ECSSolver
 from ecs_core.stability import _stability_arnoldi, neutral_basis
-from ecs_core.coarse import _Basis, coarse_grid, stability_coarse
+from ecs_core.two_grid import _Basis, coarse_grid, stability_two_grid
 
 SHEAR = {'Pe': 10.0, 'Pr': 10.0, 'tau': 0.01, 'Lambda': 2.0, 'Ri': 10.0, 'init_dt': 1e-2, 'ext': '.nc'}
 TYPES = {'EQ': {}, 'TW': dict(Rxsearch=True, ax=0.05),
@@ -44,7 +44,7 @@ def test_same_leading_modes_as_arnoldi(shear, tmp_path, name):
     solver, xi = solver_at(model, x, tmp_path, 1.0, TYPES[name], Neigen=80, arnoldi_tol=1e-7)
     reference = _stability_arnoldi(solver, xi)[0][:2]
     solver, xi = solver_at(model, x, tmp_path, 1.0, TYPES[name], Neigen=40, arnoldi_tol=1e-5, coarse_sizes=(24, 12), coarse_krylov=60)
-    lam, mu, vectors, res = stability_coarse(solver, xi)
+    lam, mu, vectors, res = stability_two_grid(solver, xi)
     assert np.all(res[:2]/np.abs(mu[:2]) < 1e-5)
     np.testing.assert_allclose(np.sort_complex(lam[:2]), np.sort_complex(reference), atol=1e-4)
     # the returned vector is an eigenvector of the fine-grid return map
@@ -67,15 +67,15 @@ def test_next_point_uses_the_coarse_basis_of_the_previous_one(shear, tmp_path):
     np.random.seed(0)
     options = dict(Neigen=40, arnoldi_tol=1e-5, coarse_sizes=(24, 12), coarse_krylov=60)
     solver, xi = solver_at(model, x, tmp_path, 1.0, {}, arnoldi_warm_start=True, **options)
-    vectors = stability_coarse(solver, xi)[2]
+    vectors = stability_two_grid(solver, xi)[2]
     coarse_maps = maps(tmp_path)[1]
     solver.stability_guess = list(vectors([2, 3]).T)             # as if two other modes had been the leading ones
     xi = solver.pack_xi(1.01*x, 1.0)                             # the next point
-    lam, mu, _, res = stability_coarse(solver, xi)
+    lam, mu, _, res = stability_two_grid(solver, xi)
     assert maps(tmp_path)[1] < 0.6*coarse_maps
     assert np.all(res[:2]/np.abs(mu[:2]) < 1e-5)
     cold, _ = solver_at(model, x, tmp_path, 1.0, {}, **options)
-    reference = stability_coarse(cold, xi)[0][:2]
+    reference = stability_two_grid(cold, xi)[0][:2]
     np.testing.assert_allclose(np.sort_complex(lam[:2]), np.sort_complex(reference), atol=1e-4)
 
 
@@ -84,11 +84,11 @@ def test_kept_basis_does_not_hold_the_memory_of_newton(shear, tmp_path):
     model, x = shear
     solver, xi = solver_at(model, x, tmp_path, 1.0, {}, arnoldi_warm_start=True, arnoldi_nconv=1, Neigen=10,
                            arnoldi_tol=0.5, coarse_sizes=(24, 12), coarse_krylov=20)
-    solver._salt = type('Store', (), {})()
-    store = weakref.ref(solver._salt)
-    stability_coarse(solver, xi)
+    solver._advdiff = type('Store', (), {})()
+    store = weakref.ref(solver._advdiff)
+    stability_two_grid(solver, xi)
     assert solver._coarse_basis is not None
-    solver._salt = None                                          # as at the start of the next solve
+    solver._advdiff = None                                          # as at the start of the next solve
     gc.collect()
     assert store() is None
 
@@ -125,4 +125,4 @@ def test_grid_must_be_coarser(shear, tmp_path):
     for sizes in ((64, 16), (24,)):
         solver, xi = solver_at(model, x, tmp_path, 1.0, {}, coarse_sizes=sizes)
         with pytest.raises(ValueError, match='coarse_sizes'):
-            stability_coarse(solver, xi)
+            stability_two_grid(solver, xi)
