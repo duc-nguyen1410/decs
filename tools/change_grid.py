@@ -1,20 +1,26 @@
 """
-Move a state to another grid and/or domain size by spectral interpolation: the Fourier /
-Chebyshev coefficients of every field are copied mode by mode (truncated or zero-padded).
-Modes keep their wavenumber index, so a new domain size stretches the state (a mode with m
-periods in Lx_old has m periods in Lx_new). A 2-D state can be extended to 3-D: it is put
-on the ky = 0 plane, with spanwise velocity v = 0.
+Move a state to another grid or another box size.
 
     model_old.load_state('solution')
     x_new = change_grid(model_old, model_new)
     model_new.save_state('solution_new', x_new)
+
+How it works: every field is a sum of waves (Fourier modes; Chebyshev polynomials between walls).
+Their coefficients are copied one by one. A finer grid gets zeros for the waves that the old grid did
+not have; a coarser grid drops the waves that it cannot hold.
+
+A new box size stretches the state: a wave that fits m times into the old box fits m times into the
+new one. A 2-D state can be extended to 3-D: it then does not vary in y, and its velocity in y is 0.
+
+The result is a good guess, not a solution: converge it again on the new grid.
 """
 import numpy as np
 
 
 def _mode_keys(basis, L):
-    """One key per coefficient: (wavenumber index m, occurrence) for Fourier (RealFourier
-    stores cos and sin of each m), (polynomial degree, 0) for Chebyshev."""
+    """Name every coefficient of a basis, so that the same one can be found on another grid.
+    Fourier: (wavenumber index m, occurrence), since RealFourier stores a cos and a sin for each m.
+    Chebyshev: (polynomial degree, 0). L is the length of the box in this direction."""
     if not hasattr(basis, 'wavenumbers'):
         return [(i, 0) for i in range(basis.size)]
     keys, seen = [], {}
@@ -25,20 +31,26 @@ def _mode_keys(basis, L):
 
 
 def _index_map(keys_old, keys_new, nyquist=None):
-    """Index pairs (old, new) of the coefficients present on both grids, without |m| = nyquist."""
+    """Where the coefficients present on both grids are stored: (indices in the old array, indices
+    in the new array). The modes with |m| = nyquist are left out."""
     pos = {k: i for i, k in enumerate(keys_old)}
     pairs = [(pos[k], i) for i, k in enumerate(keys_new) if k in pos and abs(k[0]) != nyquist]
     return np.array([p[0] for p in pairs]), np.array([p[1] for p in pairs])
 
 
 def change_grid(model_old, model_new):
-    """State of model_old (its current fields) on the grid / domain of model_new.
-    Both models must be the same physical model with the same field type and the same z basis;
-    model_new may be 3-D when model_old is 2-D. Returns model_new.get_state()."""
+    """Copy the current state of model_old to the grid and box of model_new.
+
+    Both must be the same physical model with the same field type (real or complex) and the same kind
+    of z direction (periodic or between walls). model_new may be 3-D when model_old is 2-D.
+    Returns the new state vector; it is also the current state of model_new."""
     if model_old.dist.dtype != model_new.dist.dtype or model_old.bounded != model_new.bounded:
-        raise ValueError("models must have the same field type (real or complex) and the same z basis (bounded or not)")
+        raise ValueError("models must have the same field type (real or complex) and the same z basis "
+                         "(bounded or not)")
     if model_new.dim < model_old.dim:
         raise ValueError("cannot change a 3-D state to 2-D")
+
+    # which coefficients to copy, direction by direction
     names_old = [b.coord.name for b in model_old.bases]
     maps = []
     for b_new, L_new in zip(model_new.bases, model_new.bounds):
@@ -55,8 +67,9 @@ def change_grid(model_old, model_new):
             maps.append(_index_map([(0, 0)], keys_new))
     idx_old = np.ix_(*[m[0] for m in maps])
     idx_new = np.ix_(*[m[1] for m in maps])
-    # fields are matched by name: a 3-D model can have fields the 2-D one lacks (e.g. the
-    # electric potential Phi of magnetoconvection), which are set to zero
+
+    # copy them, field by field. Fields are matched by name: a 3-D model can have fields that the 2-D
+    # one lacks (e.g. the electric potential Phi of magnetoconvection), which are set to zero
     old_by_name = {f.name: f for f in model_old.fields}
     for f_new in model_new.fields:
         c_new = np.zeros_like(f_new.allgather_data('c'))

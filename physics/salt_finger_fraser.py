@@ -1,8 +1,11 @@
 """
-Salt-finger convection in a fully periodic domain, in the non-dimensionalisation of
-Fraser, van Kan, Knobloch, Julien & Liu (2025, JFM 1020 R1, eqs 2.1-2.5), which follows
-Xie, Julien & Knobloch (2017, section 3.1), with the reduced models of the paper's section 4.
-Builds on the shared DoubleDiffusion base in double_diffusion_base.py.
+Salt-finger convection in a fully periodic box, in units of the finger width, with simpler (reduced)
+models for slow diffusion of salt.
+
+The units and the models are those of Fraser, van Kan, Knobloch, Julien & Liu (2025, JFM 1020 R1,
+eqs 2.1-2.5 and section 4), "the paper" below. The units follow Xie, Julien & Knobloch (2017, section
+3.1). The domain, the fields and the output come from the shared class DoubleDiffusion
+(double_diffusion_base.py).
 
 Units:
     length       d = (kT nu / g aT bT)^(1/4)   finger width (as in SaltFinger with Ra = 1)
@@ -44,13 +47,38 @@ import dedalus.public as de
 import numpy as np
 from .double_diffusion_base import DoubleDiffusion
 
+# the allowed values of params['model']
 MODELS = ('full', 'LPN', 'IFSC', 'MIFSC')
 
 
 class SaltFingerFraser(DoubleDiffusion):
-    salt_diffusivity = 1.0  # unit of this model; ECSSolver, advdiff_precond
+    """Salt fingers in units of the finger width, with the full equations or a reduced model.
+
+    Base state: no flow, and temperature and salinity that increase upwards. The fields are the
+    deviations from it, with w the vertical velocity. Equations for params['model'] = 'full':
+
+        div(u) = 0
+        dt(u)  + u.grad(u)                = -grad(p) + Sc lap(u) + Sc (te - sa) ez
+        dt(te) + u.grad(te) + w/tau       = lap(te)/tau
+        dt(sa) + u.grad(sa) + (1 + eps) w = lap(sa)
+
+    The reduced models 'LPN', 'IFSC' and 'MIFSC' are explained at the top of this file, with the units
+    and the relation to SaltFinger.
+
+    Parameters (params):
+        Sc      Schmidt number: viscosity / diffusivity of salt. Pr may be given instead: Sc = Pr/tau
+        tau     diffusivity of salt / diffusivity of heat
+        eps     supercriticality: 0 at the onset of convection in an unbounded domain
+        model   'full' (default), 'LPN', 'IFSC' or 'MIFSC'
+
+    State vector: u, te, sa.
+    Boundary conditions: periodic in all directions. The box averages of u, te, sa and p are zero.
+    """
+    # diffusivity of the salinity: 1 in the units of this model. For advdiff_precond of ECSSolver
+    salt_diffusivity = 1.0
 
     def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
+        """Check the parameters, then build the model. Same arguments as FluidModel (physics/base.py)."""
         params = dict(params)
         if 'Sc' not in params:
             if 'Pr' not in params:
@@ -83,9 +111,10 @@ class SaltFingerFraser(DoubleDiffusion):
         return de.Integrate(A, ('x', 'y'))/(self.bounds[0]*self.bounds[1])
 
     def _equations(self, evp):
-        """Equation strings of the chosen model. IVP: dt(q), nonlinear terms on the right.
-        EVP (linearised about u_eq, te_eq, sa_eq, in a frame moving with c): dt(q) ->
-        sigma*q - c@grad(q), and u@grad(q) -> u@grad(q_eq) + u_eq@grad(q) on the left."""
+        """The equations of the chosen model, as a list of strings for Dedalus.
+        evp=False: the initial-value problem (IVP), with dt(q) and the nonlinear terms on the right.
+        evp=True: the eigenvalue problem (EVP), linearised about u_eq, te_eq, sa_eq in a frame moving with c:
+        dt(q) -> sigma*q - c@grad(q), and u@grad(q) -> u@grad(q_eq) + u_eq@grad(q) on the left."""
         model = self.model_name
         if evp:
             dt = lambda q: f"sigma*{q} - c@grad({q})"
@@ -95,30 +124,39 @@ class SaltFingerFraser(DoubleDiffusion):
             dt = lambda q: f"dt({q})"
             adv = lambda q: f" = - u@grad({q})"
             adv_mean = " = - hmean(u@grad(u))"
+        # pressure, viscosity and buoyancy: the same in every model
         forcing = "grad(p) - Sc*lap(u) - Sc*(te - sa)*ez + tau_u"
+        # Mass conservation; the average of p is free, so set it to zero
         eqs = ["trace(grad(u)) + tau_p = 0", "integ(p) = 0"]
+        # Momentum
         if model in ('full', 'LPN'):
             eqs.append(f"{dt('u')} + {forcing}" + adv('u'))
         elif model == 'IFSC':                        # (4.2): inertia-free momentum
             eqs.append(f"{forcing} = 0")
         else:                                        # MIFSC (4.14)-(4.15): only the mean flow has inertia
             eqs.append(f"{dt('hmean(u)')} + {forcing}" + adv_mean)
+        # Temperature
         if model == 'full':
             eqs.append(f"{dt('te')} - lap(te)/tau + w/tau + tau_te" + adv('te'))
         else:                                        # (4.1): diagnostic temperature
             eqs.append("- lap(te) + w + tau_te = 0")
+        # Salinity
         eqs.append(f"{dt('sa')} - lap(sa) + (1 + eps)*w + tau_sa" + adv('sa'))
+        # Zero averages: in a periodic box nothing else fixes them
         eqs += [f"integ({v}) = 0" for v in ('u', 'te', 'sa')]
         return eqs
 
     def build_ivp_problem(self):
+        """Set up the equations of the chosen model as the initial-value problem self.ivp_problem."""
+        # Tau terms: extra unknown constants, one for each integral condition at the end (see
+        # DoubleDiffusion). Not to be confused with the parameter tau.
         tau_p = self.dist.Field(name='tau_p')
         tau_u = self.dist.VectorField(self.coords, name='tau_u')
         tau_te = self.dist.Field(name='tau_te')
         tau_sa = self.dist.Field(name='tau_sa')
         ez = self.coords.unit_vector_fields(self.dist)[-1]
 
-        # PARAMETERS (updated in place by set_param through the <name>_param fields)
+        # Parameters, stored as fields <name>_param so that set_param can change them in place
         self.Sc_param = self.dist.Field(name='Sc_param'); self.Sc_param['g'] = self.params['Sc']
         self.tau_param = self.dist.Field(name='tau_param'); self.tau_param['g'] = self.params['tau']
         self.eps_param = self.dist.Field(name='eps_param'); self.eps_param['g'] = self.params['eps']
@@ -132,7 +170,9 @@ class SaltFingerFraser(DoubleDiffusion):
             self.ivp_problem.add_equation(eq)
 
     def build_evp_problem(self, coupled=True):
-        """Linearisation of the IVP about the base state (u_eq, te_eq, sa_eq), in a frame
+        """The eigenvalue problem (EVP) for small perturbations that grow like exp(sigma t).
+
+        It is the linearisation of the initial-value problem (IVP) about the base state (u_eq, te_eq, sa_eq), in a frame
         moving with velocity c (traveling waves), for the same model as the IVP. Eigenvalues
         are growth rates in units of kS/d^2. coupled: base fields on all bases; False: z-only
         base fields. Used by FluidModel.solve_evp; needs build_ivp_problem first."""
@@ -171,18 +211,21 @@ class SaltFingerFraser(DoubleDiffusion):
                 'I_s': de.Average(-Sc*self.sa*w)}                # ... by salinity-induced buoyancy
 
     def set_snapshots(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
-        snapshots = solver.evaluator.add_file_handler(self.odir+'snapshots', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
+        """Save the fields every sim_dt time units, in the folder <odir>/snapshots."""
+        snapshots = solver.evaluator.add_file_handler(
+            self.odir+'snapshots', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
         snapshots.add_task(self.te, name='te')
         snapshots.add_task(self.sa, name='sa')
         snapshots.add_task(self.u, name='u')
 
     def set_meanprofiles(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
+        """Save horizontal averages (profiles in z) every sim_dt time units, in <odir>/meanprofiles."""
         if self.dim == 2:
             h_mean = lambda A: de.Average(A, 'x')
         else:
             h_mean = lambda A: de.Average(A, ('x', 'y'))
-        meanprofiles = solver.evaluator.add_file_handler(self.odir+'meanprofiles', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
+        meanprofiles = solver.evaluator.add_file_handler(
+            self.odir+'meanprofiles', sim_dt=sim_dt, max_writes=max_writes, mode=mode)
         meanprofiles.add_task(h_mean(self.u), name='u')    # horizontally averaged velocity
         meanprofiles.add_task(h_mean(self.te), name='te')  # horizontally averaged temperature
         meanprofiles.add_task(h_mean(self.sa), name='sa')  # horizontally averaged salinity
-

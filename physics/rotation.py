@@ -1,17 +1,19 @@
 """
-Rotation by quarter turns about the z-axis, on global grid data (pure numpy).
+Turns the grid values of a 3-D flow by 90, 180 or 270 degrees about the z-axis.
 
-On a square periodic grid (Nx = Ny, Lx = Ly, points x_i = i*L/N) a rotation by 90 degrees
-about the z-axis through the origin maps grid points to grid points, so it is an exact
-permutation of grid values, with no interpolation:
+The grid must be square in x and y (Nx = Ny, Lx = Ly, points x_i = i*L/N, periodic). Then a turn by
+90 degrees about the z-axis through the origin moves every grid point onto another grid point. The
+values only change places, so the result is exact, with no interpolation. The rotated field R q is
 
     [R q](x, y, z) = Q q(Q^-1 (x, y), z),    Q (x, y) = (-y, x)
 
     scalar / w :  f'[i, j, k] = f[j, (N - i) mod N, k]
     (u, v)     :  (u', v') = (-v, u), each taken at the same mapped point
 
-Used by SymmetryOps.rotation_z (physics/symmetry.py); kept free of Dedalus and MPI so it
-can be tested on plain arrays.
+The horizontal velocity (u, v) is an arrow, so it must turn with the points.
+
+Used by SymmetryOps.rotation_z (physics/symmetry.py). This file needs only numpy, not Dedalus or MPI,
+so it can be tested on plain arrays.
 """
 import numpy as np
 
@@ -21,6 +23,7 @@ def rotate_z_grid(data, quarter_turns, vector=False):
 
     data   : scalar array (Nx, Ny, Nz), or vector array (3, Nx, Ny, Nz) with components (u, v, w)
     vector : True if data is a vector field (its horizontal components are rotated too)
+    Returns a new array of the same shape; data is not changed.
     """
     q = int(quarter_turns) % 4
     data = np.asarray(data)
@@ -33,9 +36,9 @@ def rotate_z_grid(data, quarter_turns, vector=False):
     N = data.shape[ax]
     if data.shape[ax + 1] != N:
         raise ValueError(f"rotation about z needs Nx == Ny, got {data.shape[ax]} and {data.shape[ax + 1]}")
-    perm = (-np.arange(N)) % N
+    perm = (-np.arange(N)) % N              # index of the point -x_i in the periodic box
     out = data
-    for _ in range(q):
+    for _ in range(q):                      # one quarter turn after the other
         # move the points: out'[i, j] = out[j, -i]
         out = np.swapaxes(out, ax, ax + 1)
         out = out[:, perm] if vector else out[perm]

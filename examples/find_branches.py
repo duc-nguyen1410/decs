@@ -1,14 +1,24 @@
-# New solutions / branches from the unstable modes of a converged solution (any model).
-#   1. guesses x + eps |x| Re(v e^{i phi}) along each unstable mode v (both signs; several phases
-#      for a complex pair, whose guesses are periodic orbits with Tp ~ 2 pi / Im(lambda));
-#   2. optionally, guesses further away: the slow points of the trajectories leaving x along
-#      each mode (its unstable manifold);
-#   3. Newton from every guess; each result is classified as 'original', 'new' or 'same as <k>'
-#      (up to shifts and reflections), in branches/branches.csv.
-# Near a bifurcation (small unstable lambda), step 1 is enough; far from it, use step 2.
-# Newton costs ~10-20 min per iteration at 128^2 on one core: test at a coarse grid first
-# (change_grid.py), or run with MPI.
-# to run: python3 find_branches.py   (or mpiexec -n 16 python3 find_branches.py)
+"""
+Find new solutions from the unstable modes of a known solution (any model).
+
+  1. First guesses: small steps from the solution x along each unstable mode v,
+     x + eps |x| Re(v e^{i phi}). A real mode gives both signs; a complex pair gives several phases,
+     whose guesses are periodic orbits with Tp ~ 2 pi / Im(lambda).
+  2. Optional: guesses further away, the slow points of the trajectories that leave x along each mode
+     (its unstable manifold).
+  3. Newton from every guess. Each result is called 'original', 'new' or 'same as <k>' (up to shifts
+     and reflections).
+
+Near a bifurcation (small unstable lambda), step 1 is enough; far from it, use step 2.
+
+You get, in test_branches/: the guesses with guesses.csv, a folder guess_<k>/ for each Newton run, and
+the summary branches.csv.
+
+LONG RUN: Newton costs ~10-20 min per iteration at 128^2 on one core. Test on a coarse grid first
+(change_grid.py), or run with MPI.
+
+Run from the examples folder:  python3 find_branches.py   (or mpiexec -n 16 python3 find_branches.py)
+"""
 import sys
 from pathlib import Path
 root_dir = Path(__file__).resolve().parent.parent # Get decs paths
@@ -20,6 +30,7 @@ from physics import SaltFinger
 from ecs_core import ECSSolver
 from tools import load_unstable_modes, branch_guesses, unstable_manifold_guesses, search_branches
 
+# settings
 solution_dir = 'Lx0.6_WF'            # solution.nc and stability/ (unstable modes) of the solution
 base = 'eq'                          # 'eq' (equilibrium) or 'tw' (travelling wave)
 eps = (1e-2, 1e-1)                   # perturbation sizes, relative to |x|
@@ -29,6 +40,7 @@ T_follow = 1.0
 run_newton = True                    # step 3
 odir = 'test_branches/'
 
+# the known solution and its unstable modes
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4, 'ext': '.nc'}
 model = SaltFinger(params=params, sizes=(128, 128), bounds=(0.6, 1.0))
 model.load_state(solution_dir + '/solution')
@@ -39,6 +51,7 @@ for lam, _ in modes:
     logger.info(f"unstable mode: lambda = {lam:.4f}" +
                 (f"  (Hopf: Tp ~ {6.283185307/abs(lam.imag):.4f})" if lam.imag else "  (steady)"))
 
+# steps 1 and 2: the guesses
 guesses = branch_guesses(model, x, modes, eps=eps, n_phases=n_phases, base=base, odir=odir)
 if follow_manifold:
     guesses += unstable_manifold_guesses(model, x, modes, eps=1e-3, T=T_follow, dt=0.01,
@@ -48,6 +61,7 @@ for k, g in enumerate(guesses):
                 + (f", Tp {g['Tp']:.4f}" if g['Tp'] else '')
                 + f"; keeps {[str(s) for s in g['keeps']]}, breaks {[str(s) for s in g['breaks']]}")
 
+# step 3: Newton from every guess
 if run_newton:
     solver = ECSSolver(model, {'tol': 1e-9, 'max_iter': 20, 'trust_radius': 20.0, 'krylov_dim': 50,
                                'computeStability': True, 'Neigen': 20, 'odir': odir})

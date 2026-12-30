@@ -1,10 +1,20 @@
 """
-Tools around the ECS solver that need only a physical model: initial guesses (Poincare
-sections, recurrences and slow points of snapshot series, edge tracking), symmetry detection,
-reading snapshots, grid changes, guesses for new branches from unstable modes and helical
-(screw-symmetric) states.
+Helpers around the solver: find first guesses, compare states, change the grid.
+
+They need a flow model of physics/, but (except search_branches) no solver.
 
     from tools import PoincareSection, recurrence_search, EdgeTracker, find_symmetries
+
+    edge.py             the edge between laminar and turbulent flow
+    poincare.py         near-repeats of a running simulation: guesses for periodic orbits
+    timeseries.py       the same from saved snapshots, and slow moments: guesses for equilibria
+    snapshots.py        read saved snapshots
+    symmetry_search.py  the symmetries of a state; is a solution new or known?
+    change_grid.py      move a state to another grid or box
+    branches.py         new solutions from the unstable modes of a known one
+    helical.py          helical (screw-symmetric) states in 3-D
+
+docs/tools.md and docs/finding_po_rpo.md show how to use them.
 """
 from .edge import EdgeTracker
 from .poincare import PoincareSection, recurrence_search, shifted_distance

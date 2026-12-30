@@ -1,9 +1,12 @@
 """
-Read states from Dedalus snapshot files, e.g. those written by model.set_snapshots during a
-simulation (a folder of <name>_s1.h5, <name>_s2.h5, ... with tasks named after model.fields).
+Read the states that a simulation saved as snapshots.
 
     t, x = load_snapshot(model, 'run/snapshots', 120.0)      # state vector nearest t = 120
     T, X = load_snapshots(model, 'run/snapshots', (20, 300)) # X[i].ravel() is a state vector
+
+The files are those of Dedalus, e.g. written with model.set_snapshots: a folder with
+<name>_s1.h5, <name>_s2.h5, ... in which each field is stored under its name in model.fields.
+The grid of the model must be the grid of the snapshots.
 """
 from pathlib import Path
 import numpy as np
@@ -11,7 +14,7 @@ import h5py
 
 
 def snapshot_files(folder):
-    """The files <name>_s<k>.h5 in folder, in write order (s2 before s10)."""
+    """List the files <name>_s<k>.h5 in folder in the order of writing (s2 before s10)."""
     files = [f for f in Path(folder).glob('*_s*.h5') if f.stem.rsplit('_s', 1)[-1].isdigit()]
     if not files:
         raise FileNotFoundError(f"no snapshot files *_s<k>.h5 in {folder}")
@@ -19,8 +22,9 @@ def snapshot_files(folder):
 
 
 def _read(model, h, index):
-    """Snapshot(s) `index` (int or slice) of the open file h as (..., C, *grid): the fields of
-    the model in order, vector components first, so that one snapshot .ravel() is a state."""
+    """Read one snapshot (index: a number) or several (index: a slice) from the open file h.
+    Returns an array (..., C, *grid), where C counts the components of all fields, in the order of
+    the model. So .ravel() of one snapshot is a state vector."""
     parts = []
     for field in model.fields:
         data = h['tasks'][field.name][index]
@@ -35,8 +39,8 @@ def _read(model, h, index):
 
 
 def load_snapshot(model, folder, t, tol=None):
-    """(t_found, x): the state vector of the snapshot nearest to time t. With tol, raise if no
-    snapshot lies within tol of t."""
+    """Read the snapshot nearest to the time t. Returns (its time, its state vector).
+    With tol, stop with an error if no snapshot lies within tol of t."""
     best = None
     for f in snapshot_files(folder):
         with h5py.File(f, 'r') as h:
@@ -53,8 +57,9 @@ def load_snapshot(model, folder, t, tol=None):
 
 
 def load_snapshots(model, folder, t_range=(-np.inf, np.inf), dtype=np.float32):
-    """(T, X): times (n,) and states (n, C, *grid) of all snapshots with
-    t_range[0] <= t < t_range[1]. float32 (default) halves the memory of long series."""
+    """Read all snapshots with t_range[0] <= t < t_range[1].
+    Returns (T, X): the n times, and the states as an array (n, C, *grid), where C counts the
+    components of all fields. float32 (default) halves the memory of long series."""
     T, X = [], []
     for f in snapshot_files(folder):
         with h5py.File(f, 'r') as h:

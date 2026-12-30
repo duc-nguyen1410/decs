@@ -1,10 +1,12 @@
 # Guide: which options to use
 
-Practical advice from the problems solved with DECS so far (salt fingers, thermohaline shear, magnetoconvection, Rayleigh–Bénard convection). The numbers behind it are in [Preconditioning](preconditioning.md); all options are listed in [ECS solver](ecs_solver.md#ecssolvermodel-params). Treat the values as starting points, not as rules.
+This page helps you choose options and repair a solve that fails. If you are new to DECS, read [How DECS finds a solution](how_newton_works.md) first: it explains the words used here.
+
+The advice comes from the problems solved with DECS so far (salt fingers, thermohaline shear, magnetoconvection, Rayleigh–Bénard convection). The numbers behind it are in [Preconditioning](preconditioning.md); all options are listed in [ECS solver](ecs_solver.md#ecssolvermodel-params). Treat the values as starting points, not as rules.
 
 ## What costs time
 
-One GMRES vector (Newton) or one Arnoldi vector (stability) costs one **flow map**: a simulation over $T_p$ on the full grid. A solve is slow because it needs many vectors, because each flow map has many time steps, or both.
+DECS learns how the flow reacts to small changes by trying them. Each trial is one *vector* of GMRES (in Newton) or of Arnoldi (for stability), and it costs one **flow map**: a simulation over $T_p$ on the full grid. A solve is slow because it needs many vectors, because each flow map has many time steps, or both.
 
 - **Stokes preconditioning** replaces the flow map by one large implicit time step (two for a traveling wave).
 - **The other techniques** reduce the number of vectors.
@@ -30,10 +32,47 @@ Starting values:
 ```
 
 - **`stokes_precond_dt`** is not a time step for accuracy: choose it large. Salt fingers use 1, thermohaline shear 10; for convection in free-fall units, 0.1 to 1 thermal diffusion time gave similar counts. The solution does not depend on it.
-- **`gmres_rel_tol`** 1e-3 is a good default. In 3-D, 1e-2 was used.
+- **`gmres_rel_tol`** says how accurately each linear problem is solved. 1e-3 is a good value. In 3-D, 1e-2 was used.
 - **`stokes_krylov_dim`** (default 200): raise it for hard 3-D cases (600 for thermohaline shear, 128×64×48).
-- **`trust_radius`** must allow the step that is needed: it is an absolute length in the norm of the state.
+- **`trust_radius`** is the longest correction allowed in one Newton step, measured like the norm of the state. If it is much smaller than the correction you need, Newton takes many small steps.
 - **Time step of the flow map:** use a fixed `init_dt`, or `cfl_number` 0.3. A step that changes with the state (`use_CFL`) disturbs the finite differences of Newton.
+
+### Which scalars get the advection–diffusion solve
+
+`advdiff_precond` works for any scalar that the flow carries, but the model must name it. DECS cannot find slow scalars by itself. The name and the diffusivity are given in the property `slow_scalars` of the model. The built-in models have it already:
+
+| Model | Scalar |
+|---|---|
+| Salt finger, thermohaline shear, sheared diffusive convection | salinity `sa` |
+| Magnetoconvection (and ordinary convection, with `Q` = 0) | temperature `te` |
+
+To choose yourself, make a small subclass in your own script and use it in place of the model. This one treats both scalars of `SaltFinger`:
+
+```python
+from physics import SaltFinger
+
+class SaltFingerBoth(SaltFinger):
+    @property
+    def slow_scalars(self):
+        return {'sa': self.params['tau'],     # name of the field: its diffusivity
+                'te': 1.0}
+```
+
+- **To treat one scalar only,** name only that one.
+- **Give the diffusivity in the units of the model.** Salinity has `tau` in `SaltFinger`, but `tau/Pe` in `ThermohalineShear`.
+- **A wrong value does not change the solution.** It only makes the solve slower.
+- **Each scalar costs one more sparse factorisation in every Newton step,** so name only those that need it.
+
+In salt fingers, only salinity matters. Total GMRES vectors to find the equilibrium of the [quick start](../ReadMe.md#quick-start) on a 64×64 grid, with `krylov_dim_min` 1; the four solutions agree:
+
+| Scalars treated | GMRES vectors | Time |
+|---|---|---|
+| none | 379 | 31 s |
+| temperature | 380 | 36 s |
+| salinity | 94 | 19 s |
+| both | 93 | 19 s |
+
+**In your own model** you must define `slow_scalars`; otherwise `advdiff_precond` stops with an error. Only a salinity field `sa` with a property `salt_diffusivity` is found automatically. The conditions on the scalar are in [New problems](new_problem.md#slowly-diffusing-scalars).
 
 **When the advection–diffusion solve does not help.** At $Pr = 1$ the velocity is as slow as the temperature, and its advection is still left to GMRES. In convection it saved little at $Ra = 10^4$ and needed more GMRES vectors at higher $Ra$ ($10^5$ in 2-D, $2\times10^4$ in 3-D).
 
@@ -68,7 +107,7 @@ Newton then finds only solutions with these symmetries. Drop one to look for a b
 
 ## Memory
 
-Rank 0 holds all Krylov vectors; more processes do not reduce this.
+The first MPI process (rank 0) holds all Krylov vectors. Using more processes does not reduce this.
 
 | Item | Vectors on rank 0 |
 |---|---|

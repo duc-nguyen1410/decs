@@ -216,7 +216,7 @@ class ECSSolver:
             if self._stokes:
                 norm = self._flow_check(xi, norm)[0]
                 self._stokes = False
-            success = norm < self.tol
+            success = bool(norm < self.tol)
             if success:
                 self._save_iterate(xi)
 

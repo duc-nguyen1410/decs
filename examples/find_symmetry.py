@@ -1,5 +1,14 @@
-# Find the symmetries of a state (e.g. a solution converged without an imposed symmetry).
-# to run: python3 find_symmetry.py   (or mpiexec -n 4 python3 find_symmetry.py)
+"""
+Find the symmetries of a state, e.g. of a solution that was found without imposing one.
+
+Tests all reflections, each with its best shift, and lists how well the state fits each of them. A
+distance below tol means that the state has this symmetry.
+
+You get: the list on the screen, and the best symmetry in <state_file>_best.sym. Load it with
+solver.sigma.load_from_file to impose it in Newton, which removes neutral directions.
+
+Run from the examples folder:  python3 find_symmetry.py   (or mpiexec -n 4 python3 find_symmetry.py)
+"""
 import sys
 from pathlib import Path
 root_dir = Path(__file__).resolve().parent.parent # Get decs paths
@@ -11,6 +20,7 @@ import numpy as np
 from physics import SaltFinger, Symmetry
 from tools import find_symmetries
 
+# settings
 state_file = 'Lx0.6_TM1/solution'     # without extension
 sizes = (128, 128)
 bounds = (0.6, 1.0)
@@ -18,17 +28,20 @@ tol = 1e-6                            # distance below which the state counts as
 save_centered = False                 # also save the state shifted so the best symmetry has
                                       # no shift along its reflected directions
 
+# load the state (the parameters do not matter here)
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'ext': '.nc'}
-model = SaltFinger(params=params, sizes=sizes, bounds=bounds, build=False)   # parameters do not matter here
+model = SaltFinger(params=params, sizes=sizes, bounds=bounds, build=False)
 model.load_state(state_file)
 x = model.get_state()
 
+# test all symmetries, best first
 results = find_symmetries(model, x)
 logger.info("s sx sy sz ax ay az : ||sigma(x) - x||/||x||")
 for r in results:
     flag = '  <- symmetric' if r['distance'] < tol else ''
     logger.info(f"{r['symmetry']} : {r['distance']:.3e}{flag}")
 
+# save the best one
 best = results[0]
 logger.info(f"Best symmetry: {best['symmetry']}, distance {best['distance']:.3e}")
 if best['distance'] > tol:

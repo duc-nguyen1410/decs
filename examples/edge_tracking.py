@@ -1,13 +1,17 @@
 """
-Edge tracking in the thermohaline-shear model at a subcritical point: the base state is linearly
-stable at Ri = 30 (Pe = 10, Pr = 10, Lambda = 2, tau = 0.01), while a finite-amplitude branch,
-bifurcating subcritically near Ri ~ 24, coexists with it.
+Follow the edge between laminar and turbulent flow (the idea is explained in tools/edge.py).
 
-    1. turbulent state by hysteresis: grow it at Ri = 20 (base state unstable), then raise Ri to 30
-    2. thresholds of the classification from its cross-flow energy Ecf = 1/2 <w^2>
+The flow is thermohaline shear at a point where both exist: the base state is linearly stable at
+Ri = 30 (Pe = 10, Pr = 10, Lambda = 2, tau = 0.01), and a finite-amplitude branch, which bifurcates
+subcritically near Ri ~ 24, exists next to it.
+
+    1. make a turbulent state: grow it at Ri = 20 (base state unstable), then raise Ri to 30
+    2. choose the thresholds "laminar" and "turbulent" from its cross-flow energy Ecf = 1/2 <w^2>
     3. bisect between the base state (zero fluctuations) and the turbulent state, follow the edge
 
-LONG RUN: every bisection integrates about 20 states for up to T_max; use MPI on a cluster
+You get, in test_edge/: turbulent_Ri30 (the turbulent state), edge_history.csv and edge_state.
+
+LONG RUN: every bisection simulates about 20 states for up to T_max; use MPI on a cluster
 (mpiexec -n 16 python3 edge_tracking.py). Not yet run to completion for these parameters: check
 in step 1 that Ecf stays finite at Ri = 30 before trusting the thresholds.
 
@@ -23,6 +27,7 @@ import numpy as np
 from physics import ThermohalineShear
 from tools import EdgeTracker
 
+# the flow
 sizes = (128, 64)
 bounds = (2*np.pi, 1.0)
 params = {'Pe': 10.0, 'Ri': 20.0, 'Pr': 10.0, 'Lambda': 2.0, 'tau': 0.01,
@@ -31,7 +36,7 @@ params = {'Pe': 10.0, 'Ri': 20.0, 'Pr': 10.0, 'Lambda': 2.0, 'tau': 0.01,
 model = ThermohalineShear(params=params, sizes=sizes, bounds=bounds)
 model.use_CFL = False # fixed time steps: CFL can lose stability in long runs (see physics/base.py)
 
-# 1. turbulent state at Ri = 30 by hysteresis from Ri = 20
+# 1. turbulent state at Ri = 30, reached from Ri = 20 (hysteresis: turbulence survives the change)
 ecf = lambda m: m.cross_flow_energy()
 x = 1e-2*np.random.default_rng(0).standard_normal(model.size())
 x = model.flow_map(x, 100.0)                     # saturate at Ri = 20

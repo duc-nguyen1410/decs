@@ -1,15 +1,21 @@
-# Approach to and escape from an equilibrium: distance of a trajectory to the equilibrium (up to
-# shifts and reflections) on a log scale, against exp(lambda t) with the equilibrium's eigenvalues.
-# Straight stretches whose slope equals an eigenvalue show that the trajectory passes near the
-# equilibrium along that eigen-direction (e.g. near a homoclinic / heteroclinic connection).
-#
-# Here: a DNS state (Lx = 0.6, t = 100.5) that passes within 0.06 of the equilibrium WF.
-#   scale = None : the real pass. The escape follows WF's leading eigenvalue (5.39); the
-#                  approach starts at distance ~1, where the dynamics are nonlinear, so its
-#                  slope is no eigenvalue.
-#   scale = 1e-3 : the same deviation from WF shrunk 1000 times: the dynamics are linear and the
-#                  slopes must equal eigenvalues (a check of the method and of the eigenvalues).
-# to run: python3 approach_escape.py   (a few minutes)
+"""
+How does a flow approach an equilibrium, and how does it leave it again?
+
+Close to an equilibrium, distances change like exp(lambda t), with lambda an eigenvalue of the
+equilibrium. The script lets the flow run past the equilibrium and plots its distance to it (up to
+shifts and reflections) on a log scale. Straight stretches whose slope equals an eigenvalue show that
+the flow passes along that eigen-direction (e.g. near a homoclinic / heteroclinic connection).
+
+Here: a state of a simulation (Lx = 0.6, t = 100.5) that passes within 0.06 of the equilibrium WF.
+  scale = None : the real pass. The escape follows WF's leading eigenvalue (5.39); the approach starts
+                 at distance ~1, where the dynamics are nonlinear, so its slope is no eigenvalue.
+  scale = 1e-3 : the same deviation from WF shrunk 1000 times: the dynamics are linear and the slopes
+                 must equal eigenvalues (a check of the method and of the eigenvalues).
+
+You get, in test_approach_escape/: the figure approach_escape.png and its data approach_escape.npz.
+
+Run from the examples folder:  python3 approach_escape.py   (a few minutes)
+"""
 import sys
 from pathlib import Path
 root_dir = Path(__file__).resolve().parent.parent # Get decs paths
@@ -25,6 +31,7 @@ import matplotlib.pyplot as plt
 from physics import SaltFinger
 from tools import reference_distances, reflections, symmetry_distance, exponential_rate
 
+# settings
 eq_dir = 'Lx0.6_WF'                  # equilibrium: solution.nc and stability/growthrate.mtx
 start_state = 'Lx0.6_WF/dns_t100.5'  # a state that will pass near the equilibrium
 t_start = 100.5                      # its time (for the time axis only)
@@ -35,6 +42,7 @@ windows = None                       # fit windows {'approach': (t0, t1), 'escap
                                      # None: middle third (in log distance) of the fall / rise
 odir = 'test_approach_escape/'
 
+# the equilibrium, its copies, and the two eigenvalues to compare with
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4, 'ext': '.nc'}
 model = SaltFinger(params=params, sizes=(128, 128), bounds=(0.6, 1.0))
 model.use_CFL = True
@@ -46,6 +54,7 @@ lam_u = lam[np.argmax(lam.real)]                                        # leadin
 lam_s = lam[lam.real < 0][np.argmax(lam[lam.real < 0].real)]            # weakest stable
 logger.info(f"eigenvalues: leading {lam_u:.4f}, weakest stable {lam_s:.4f}")
 
+# the starting state
 model.load_state(start_state)
 x0 = model.get_state()
 if scale is not None:            # the copy of the equilibrium nearest x0, plus the shrunk deviation
@@ -54,7 +63,7 @@ if scale is not None:            # the copy of the equilibrium nearest x0, plus 
     x0 = x_near + scale*(x0 - x_near)
     logger.info(f"start {d0:.3f} from {eq_dir} (via {sigma}), deviation scaled by {scale:g}")
 
-# integrate and record the state every dt_sample
+# let the flow run, record the state every dt_sample, and measure its distance to the equilibrium
 T, S = [], []
 def record(solver):
     if not T or solver.sim_time >= T[-1] + dt_sample:
@@ -66,7 +75,8 @@ X = np.array(S).reshape((len(S), -1) + tuple(model.get_grid_shape()))
 D = reference_distances(model, X, copies, shift_axes=('x', 'z'))
 del X, S
 
-# fit windows: by default the middle third (in ln D) of the fall before and the rise after the minimum
+# Where to fit the slopes: by default the middle third (in ln D) of the fall before the closest pass and
+# of the rise after it.
 k = int(np.argmin(D))
 if windows is None:
     def middle_third(idx, top):

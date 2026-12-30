@@ -1,13 +1,13 @@
 """
-Figure of the Poincaré section and recurrence search on the relative periodic orbit RPO2
-(Lx = 0.8), for docs/finding_po_rpo.md:
+Draw the figure of docs/finding_po_rpo.md: Poincaré section and recurrences of the orbit RPO2 (Lx = 0.8).
 
     left : Ecf(t) over three periods, the section level and the refined crossings
     right: recurrence plot d(t_i, t_j) = min_a ||S(a) x(t_j) - x(t_i)|| / ||x(t_i)|| (x-shifts),
            whose dark diagonals at t_j - t_i = Tp, 2 Tp, ... are the returns of the orbit
 
+You get: ../docs/media/poincare_rpo2.png.
+
 Run from the examples folder:  python3 plot_poincare_figure.py   (a few minutes)
-Writes ../docs/media/poincare_rpo2.png.
 """
 import sys
 from pathlib import Path
@@ -20,6 +20,7 @@ import matplotlib.pyplot as plt
 from physics import SaltFinger
 from tools import PoincareSection, recurrence_search, shifted_distance
 
+# the orbit
 Tp = 0.07380265343504276
 model = SaltFinger(params={'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 1e-4, 'ext': '.nc'},
                    sizes=(128, 128), bounds=(0.8, 1.0))
@@ -42,15 +43,17 @@ level = np.mean(E)
 # the section itself (refined crossings) and the recurrence search on its crossings
 crossings = PoincareSection(model, ecf, level=level, direction=+1).run(x0, T)
 t_c = np.array([c['t'] for c in crossings])
-best = recurrence_search(model, [c['x'] for c in crossings], t_c, shift_axes=('x',), T_max=1.5*Tp, n_best=1)[0]
+best = recurrence_search(model, [c['x'] for c in crossings], t_c, shift_axes=('x',),
+                         T_max=1.5*Tp, n_best=1)[0]
 
-# recurrence plot of the sampled states
+# recurrence plot: the distance between every pair of sampled states
 n = len(X)
 D = np.zeros((n, n))
 for i in range(n):
     for j in range(i + 1, n):
         D[i, j] = D[j, i] = shifted_distance(model, X[i], X[j], ('x',))[0]
 
+# the figure: left panel
 fig, axs = plt.subplots(1, 2, figsize=(11.5, 4.4), constrained_layout=True,
                         gridspec_kw={'width_ratios': [1.35, 1]})
 ax = axs[0]
@@ -62,11 +65,13 @@ for k in range(4):
 ax.set_xlabel('t / Tp'); ax.set_ylabel('Ecf')
 ax.set_title(f'RPO2: crossings every {np.mean(np.diff(t_c)):.7f} (Tp = {Tp:.7f})', fontsize=10)
 ax.legend(fontsize=8, loc='upper right')
+# right panel
 ax = axs[1]
-im = ax.imshow(D, origin='lower', extent=[0, t_X[-1]/Tp, 0, t_X[-1]/Tp], cmap='magma', vmin=0, vmax=np.percentile(D, 95))
+im = ax.imshow(D, origin='lower', extent=[0, t_X[-1]/Tp, 0, t_X[-1]/Tp], cmap='magma',
+               vmin=0, vmax=np.percentile(D, 95))
 ax.set_xlabel('$t_j$ / Tp'); ax.set_ylabel('$t_i$ / Tp')
-ax.set_title(f"recurrence plot (x-shifts removed)\nbest return: Tp = {best['Tp']:.6f}, ax = {best['ax']:+.3f}, "
-             f"d = {best['distance']:.0e}", fontsize=10)
+ax.set_title(f"recurrence plot (x-shifts removed)\nbest return: Tp = {best['Tp']:.6f}, "
+             f"ax = {best['ax']:+.3f}, d = {best['distance']:.0e}", fontsize=10)
 fig.colorbar(im, ax=ax, label='$d(t_i, t_j)$')
 out = root_dir/'docs'/'media'/'poincare_rpo2.png'
 fig.savefig(out, dpi=130)

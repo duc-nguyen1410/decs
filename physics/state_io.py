@@ -1,6 +1,18 @@
 """
-Saving / loading the flow state (self.fields) to .h5 or .nc files.
-Mixed into FluidModel; uses self.fields, self.bases, self.dist, self.dim, self.ext.
+Saving and loading the state of a flow, in files of type .nc (NetCDF, the default) or .h5 (HDF5).
+
+A file holds the grid values of every field and the grid itself:
+
+    te, sa, ...    a scalar field, under its own name
+    u_0, u_1, ...  the components of a vector field: (u, w) in 2-D, (u, v, w) in 3-D
+    <name>_imag    the imaginary part of a complex field (only the single-mode model has them)
+    x, y, z        the grid points
+    dim            2 or 3 (called dim_attr in .nc files)
+
+The two types store the axes in opposite order. A .h5 file keeps the order of Dedalus, [x, y, z].
+A .nc file uses [z, y, x], the standard of NetCDF that programs such as ParaView expect.
+
+StateIO is a part of FluidModel (base.py) and uses its fields, bases, dist, dim and ext.
 """
 import os
 import logging
@@ -11,10 +23,14 @@ logger = logging.getLogger(__name__)
 
 
 class StateIO:
+    """The methods save_state and load_state of every flow model."""
+
+    # ---- saving ----
     def save_state(self, filename, state_vector=None, dealias=False):
-        """
-        Save dealias-scaled grid data to a file
-        """
+        """Save the current state, or state_vector if given, to the file `filename` + self.ext.
+
+        filename has no extension; its folder is created if needed. dealias=True writes the finer
+        grid that the fields use for products, instead of the normal grid."""
         if state_vector is not None:
             self.set_state(state_vector)
         filename = filename + self.ext
@@ -25,138 +41,110 @@ class StateIO:
         self.dist.comm.Barrier() # Wait for directory to exist before writing
         logger.info(f"Saving state to {filename}")
 
-        # (dataset name, data, is vector); fields listed in self.complex_fields (complex
-        # amplitudes, e.g. the single-mode model) also store their imaginary part as <name>_imag
+        # All processes take part in collecting the data; process 0 alone writes the file
+        gathered = self._gather_fields(dealias)
+        if self.dist.comm.rank == 0:
+            if self.ext == '.h5':
+                self._write_h5(filename, gathered, dealias)
+            elif self.ext == '.nc':
+                self._write_nc(filename, gathered, dealias)
+            else:
+                raise ValueError(f"Unsupported file extension: {self.ext}")
+        self.dist.comm.Barrier()
+
+    def _gather_fields(self, dealias):
+        """The complete grid values of all fields, as a list of (name in the file, data, is vector).
+        The shape of data is [x, y, z], with the component in front for a vector."""
+        # Fields listed in self.complex_fields (complex amplitudes, e.g. the single-mode model)
+        # also store their imaginary part
         complex_fields = getattr(self, 'complex_fields', ())
         gathered = []
         for field in self.fields:
             if not dealias: field.change_scales(1.0)
-            data = field.allgather_data('g') # shape [dim][nx][ny][nz]
+            data = field.allgather_data('g')
             is_vector = len(field.tensorsig) > 0
             gathered.append((field.name, data.real, is_vector))
             if field.name in complex_fields:
                 gathered.append((field.name + '_imag', data.imag, is_vector))
+        return gathered
 
-        if self.dist.comm.rank == 0:
-            # --- HDF5 Path ---
-            if self.ext == '.h5':
-                with h5py.File(filename, mode='w') as f:
-                    for name, data, is_vector in gathered:
-                        if is_vector:
-                            # Generic component naming: u0, u1, u2 
-                            # Corresponds to (u, w) in 2D or (u, v, w) in 
-                            for i in range(data.shape[0]):
-                                f.create_dataset(f'{name}_{i}', data=data[i])
-                        else:
-                            # Scalar field (e.g., te, sa)
-                            f.create_dataset(name, data=data)
-                    
-                    # Save grid info for easy plotting later
-                    # This handles (xg, zg) or (xg, yg, zg)
-                    coords = [basis.global_grid(self.dist, scale=self.dealias if dealias else 1) 
-                            for basis in self.bases]
-                    coord_names = [basis.coord.name for basis in self.bases]
+    def _grid_axes(self, dealias):
+        """The grid points of each axis, as a list of (axis name, points)."""
+        return [(basis.coord.name, basis.global_grid(self.dist, scale=self.dealias if dealias else 1))
+                for basis in self.bases]
 
-                    for g_name, g_data in zip(coord_names, coords):
-                        f.create_dataset(g_name, data=g_data)
-                    
-                    # Record dimensionality for easier post-processing
-                    f.attrs['dim'] = self.dim
-            
-            # --- NetCDF Path ---
-            elif self.ext == '.nc':
-                try:
-                    import netCDF4 as nc
-                except ImportError:
-                    raise ImportError("netCDF4 library is required for .nc output.")
-                
-                with nc.Dataset(filename, mode='w', format='NETCDF4') as ds:
-                    ds.dim_attr = self.dim
-                    coords = [basis.global_grid(self.dist, scale=self.dealias if dealias else 1) for basis in self.bases]
-                    coord_names = [basis.coord.name for basis in self.bases]
-                    # Reverse for C-order / NetCDF / ParaView standard [z, y, x]
-                    coords = tuple(reversed(coords))
-                    coord_names = tuple(reversed(coord_names))
-                    
-                    for c_name, g_data in zip(coord_names, coords):
-                        # g_data is often 2D/3D from global_grid; we take the 1D slice
-                        # x is 1st axis, y 2nd, z 3rd (standard Dedalus)
-                        dim_size = g_data.size
-                        ds.createDimension(c_name, dim_size)
-                        v = ds.createVariable(c_name, 'f8', (c_name,))
-                        v[:] = g_data.flatten()
+    def _write_h5(self, filename, gathered, dealias):
+        """Write a .h5 file, with the axes in the order [x, y, z]."""
+        with h5py.File(filename, mode='w') as f:
+            for name, data, is_vector in gathered:
+                if is_vector:
+                    for i in range(data.shape[0]):
+                        f.create_dataset(f'{name}_{i}', data=data[i])
+                else:
+                    f.create_dataset(name, data=data)
+            for axis, points in self._grid_axes(dealias):
+                f.create_dataset(axis, data=points)
+            f.attrs['dim'] = self.dim
 
-                    # Add Fields
-                    # Dedalus use shape [dim][nz][ny][nx]
-                    for name, data, is_vector in gathered:
-                        if is_vector: # is vector
-                            for i in range(self.dim):
-                                var = ds.createVariable(f'{name}_{i}', 'f8', tuple(coord_names))
-                                var[:] = data[i].T # Transpose spatial dimensions [nx, ny, nz] -> [nz, ny, nx]
-                        else:
-                            var = ds.createVariable(name, 'f8', tuple(coord_names))
-                            var[:] = data.T # Transpose spatial dimensions [nx, ny, nz] -> [nz, ny, nx]
-            else:
-                raise ValueError(f"Unsupported file extension: {self.ext}")  
-        self.dist.comm.Barrier()
+    def _write_nc(self, filename, gathered, dealias):
+        """Write a .nc file, with the axes in the order [z, y, x]: .T turns the arrays around."""
+        try:
+            import netCDF4 as nc
+        except ImportError:
+            raise ImportError("netCDF4 library is required for .nc output.")
 
+        with nc.Dataset(filename, mode='w', format='NETCDF4') as ds:
+            ds.dim_attr = self.dim
+            axes = self._grid_axes(dealias)[::-1]
+            axis_names = tuple(axis for axis, _ in axes)
+            for axis, points in axes:
+                ds.createDimension(axis, points.size)
+                var = ds.createVariable(axis, 'f8', (axis,))
+                var[:] = points.flatten()   # Dedalus gives the points as a 2-D or 3-D array
+
+            for name, data, is_vector in gathered:
+                if is_vector:
+                    for i in range(self.dim):
+                        var = ds.createVariable(f'{name}_{i}', 'f8', axis_names)
+                        var[:] = data[i].T
+                else:
+                    var = ds.createVariable(name, 'f8', axis_names)
+                    var[:] = data.T
+
+    # ---- loading ----
     def load_state(self, filename):
-        """
-        Load dealias-scaled grid data from a file
-        """
+        """Read the file `filename` + self.ext, written by save_state, into the fields of the model.
+        Files written with dealias=True (the finer grid) are read in the same way."""
         filename = filename + self.ext
         logger.info(f"Loading state from {filename}")
-        
+
         if self.ext == '.h5':
-            # --- HDF5 Loading Logic ---
             with h5py.File(filename, mode='r') as f:
-                for field in self.fields:
-                    # Check if this field is a Vector or Scalar
-                    is_vector = len(field.tensorsig) > 0
-                    if is_vector:
-                        # Reconstruct the multi-component array (e.g., 2, Nx, Nz)
-                        # We check how many components the field expects
-                        num_comp = self.dim 
-                        # Get the shape of one component to initialize the buffer
-                        comp_shape = f[f'{field.name}_0'].shape
-                        data = np.zeros((num_comp,) + comp_shape)
-                        for i in range(num_comp):
-                            data[i] = f[f'{field.name}_{i}'][:]
-                    else:
-                        # Scalar field (e.g., te, sa)
-                        data = f[field.name][:]
-                        if field.name + '_imag' in f:         # complex amplitude
-                            data = data + 1j*f[field.name + '_imag'][:]
-                    # Load the gathered data into the distributed field
-                    # Dedalus handles the distribution to different MPI ranks automatically
-                    field.load_from_global_grid_data(data)
+                self._read_fields(f, lambda name: f[name][:])
         elif self.ext == '.nc':
-            # --- NetCDF Loading Logic ---
             try:
                 import netCDF4 as nc
             except ImportError:
                 raise ImportError("netCDF4 library is required to load .nc files.")
-            
             with nc.Dataset(filename, mode='r') as ds:
-                for field in self.fields:
-                    is_vector = len(field.tensorsig) > 0
-                    if is_vector:
-                        num_comp = self.dim
-                        # Get shape on disk: [nz, ny, nx] (or [nz, nx] in 2D)
-                        comp_shape_nc = ds.variables[f'{field.name}_0'].shape
-                        # Reconstruct components with original Dedalus layout: [num_comp, nx, ny, nz]
-                        # We transpose comp_shape_nc back to [nx, ny, nz]
-                        comp_shape_dedalus = comp_shape_nc[::-1]
-                        data = np.zeros((num_comp,) + comp_shape_dedalus)
-                        for i in range(num_comp):
-                            # Read [nz, ny, nx] and transpose back to [nx, ny, nz]
-                            data[i] = ds.variables[f'{field.name}_{i}'][:].T # saved data' shape is [nz][ny][nx]
-                    else:
-                        # Read scalar field [nz, ny, nx] and transpose back to [nx, ny, nz]
-                        data = ds.variables[field.name][:].T
-                        if field.name + '_imag' in ds.variables:   # complex amplitude
-                            data = data + 1j*ds.variables[field.name + '_imag'][:].T
-                    # Distribute global data back into Dedalus field using (Dim, Nx, [Ny], Nz)
-                    field.load_from_global_grid_data(data)
+                # .T turns [z, y, x] of the file back into [x, y, z]
+                self._read_fields(ds.variables, lambda name: ds.variables[name][:].T)
         else:
             raise ValueError(f"Unsupported file extension: {self.ext}")
+
+    def _read_fields(self, stored, read):
+        """Fill all fields from an open file. stored: the names in the file. read(name): the array
+        of that name, in the order [x, y, z]."""
+        for field in self.fields:
+            if len(field.tensorsig) > 0:
+                first = read(f'{field.name}_0')
+                data = np.zeros((self.dim,) + first.shape)
+                data[0] = first
+                for i in range(1, self.dim):
+                    data[i] = read(f'{field.name}_{i}')
+            else:
+                data = read(field.name)
+                if field.name + '_imag' in stored:         # complex amplitude
+                    data = data + 1j*read(field.name + '_imag')
+            # every process gets the complete array; Dedalus keeps the part that belongs to it
+            field.load_from_global_grid_data(data)

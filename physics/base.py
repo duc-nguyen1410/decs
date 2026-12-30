@@ -1,3 +1,52 @@
+"""
+FluidModel: the class that every flow model of DECS inherits.
+
+The idea
+--------
+The solver in ecs_core/ does not know any physics. It only asks a model to run the flow for some
+time and to hand back the result as one long vector, the state x. FluidModel does all of this once,
+for every flow. A model such as SaltFinger only adds its own grid, fields and equations.
+
+What a model must provide
+-------------------------
+    create_domain()          self.coords, self.dist and self.bases: the axes and the grid
+    build_fields()           self.fields: the fields that form the state, velocity first
+    build_ivp_problem()      self.ivp_problem: the equations in time (IVP: initial value problem)
+    get_flow_properties()    dictionary of numbers for the log, such as the Nusselt number
+
+Its __init__ calls FluidModel.__init__, then create_domain() and build_fields(). A model may add
+build_evp_problem(coupled) (the linearised equations, for solve_evp) and set_snapshots,
+set_flowproperties, set_meanprofiles (what a simulation writes to files).
+docs/new_problem.md shows how to write a model.
+
+What a model gets from this class
+---------------------------------
+    get_state, set_state                  between the fields and the vector x
+    flow_map(x0, T)                       run the flow from x0 for the time T
+    x_derivative, l2norm, ...             derivatives and simple measures of a state
+    solve_evp                             growth rates of small disturbances of a steady state
+    save_state, load_state                files, from state_io.py
+    apply_symmetry, translation_ax, ...   shifts, reflections and rotations, from symmetry.py
+
+How a simulation runs
+---------------------
+    flow_map(x0, T)
+        _new_ivp_solver     take the Dedalus solver, put x0 into the fields, set the time to 0
+        _integrate          take time steps until T: equal steps, or steps chosen from the velocity
+        get_state           collect the fields into the vector that is returned
+
+How to read this file
+---------------------
+    1. Set-up               options, building the equations, changing a parameter
+    2. The state vector     between the fields and x, and first states
+    3. Time integration     flow_map and its steps: the heart of the class
+    4. Derivatives and measures of a state
+    5. Linear stability     from the eigenvalue problem (EVP)
+    6. Plots
+
+Several processes (MPI) may share the work. Each one then holds a part of every field, but the
+vector x is complete on all of them. Nearly all functions must therefore be called by all processes.
+"""
 import numpy as np
 import dedalus.public as de
 from mpi4py import MPI
@@ -31,9 +80,11 @@ def available_memory():
 
 
 class _BuildOnInit(type):
-    """Calls build_problems() once the whole constructor chain has run (subclasses create
-    their domain and fields after FluidModel.__init__). Model(..., build=False) skips it,
-    for models used only to load, regrid or compare states."""
+    """Makes Model(...) build the equations after the last line of the model's own __init__.
+
+    FluidModel.__init__ cannot do it, because it runs first: the grid and the fields do not exist
+    yet. Model(..., build=False) leaves the equations out, for models used only to load, regrid or
+    compare states."""
     def __call__(cls, *args, build=True, **kwargs):
         model = super().__call__(*args, **kwargs)
         if build:
@@ -42,31 +93,45 @@ class _BuildOnInit(type):
 
 
 class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
+    """Base class of all flow models: state vector, time integration, derivatives, linear stability.
+
+        model = SaltFinger(params, sizes=(128, 128), bounds=(0.6, 1.0))
+        x = model.flow_map(model.get_state(), 0.1)      # the state after the time 0.1
+    """
     # Fields are real (float64, RealFourier). solve_evp needs complex fields (complex128,
     # ComplexFourier) and runs on a copy of the model made from _complex_class().
     _complex = False
-    # False in models periodic in z whose equations depend on z (e.g. a background shear
+    # Set it to False in models periodic in z whose equations depend on z (e.g. a background shear
     # baru(z)): a z shift of a solution is then no solution, and d/dz is not a neutral direction.
     z_shift_symmetry = True
 
     @property
     def slow_scalars(self):
-        """{field name: diffusivity} of the scalars s that diffuse slowly, for advdiff_precond of ECSSolver:
-        ds/dt + (U + u).grad(s) = diffusivity*lap(s) + linear terms, s = 0 on walls. Salinity, if the model has a
-        salt_diffusivity; override it for other scalars."""
+        """{field name: diffusivity} of the scalars that diffuse slowly, for the option advdiff_precond of
+        ECSSolver. Here: salinity, if the model has a salt_diffusivity. Override it for other scalars.
+
+        Each scalar s must obey ds/dt + (U + u).grad(s) = diffusivity*lap(s) + linear terms, with
+        s = 0 on walls."""
         return {'sa': self.salt_diffusivity} if hasattr(self, 'salt_diffusivity') else {}
 
+    # ==================================================================
+    # 1. Set-up
+    # ==================================================================
     def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         """
-        The problems are built on construction (build_problems); pass build=False to skip that
-        when the model only loads, regrids or compares states.
+        params  : dictionary of physical parameters (Ra, Pr, ...) and options; the options are in
+                  _set_run_options
+        sizes   : number of grid points, (Nx, Nz) or (Nx, Ny, Nz)
+        bounds  : size of the box, (Lx, Lz) or (Lx, Ly, Lz)
+        bounded : True: walls below and above (Chebyshev polynomials in z). False: periodic in z
+                  (Fourier modes)
+        dealias : products of fields are computed on a grid finer by this factor, so that they do
+                  not create false large-scale motion (aliasing)
+        comm    : the MPI processes that share the model (default MPI.COMM_WORLD)
 
-        :param float sizes: Grid mesh of domain (Nx, Nz) or (Nx, Ny, Nz)
-        :param float bounds: Domain size (Lx, Lz) or (Lx, Ly, Lz)
-        :param bool bounded: Is this a domain bounded in vertical (z) direction? If yes, model will use Chebyshev grid instead of Fourier mode
-        Fields are real (dtype=float64, de.RealFourier), for simulations and for the ECS solver. solve_evp needs complex fields and builds a complex copy of the model itself. 
-        :param float dealias: Grid will be scaled for enhancing convective term
-        :param comm: MPI communicator of the model (default MPI.COMM_WORLD)
+        The equations are built right after construction; Model(..., build=False) skips that.
+        Fields are real (dtype=float64, de.RealFourier), for simulations and for the ECS solver.
+        solve_evp needs complex fields and builds a complex copy of the model itself.
         """
         self.comm = MPI.COMM_WORLD if comm is None else comm
         self.params = params
@@ -75,19 +140,18 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         self.dim = len(sizes)
         self.bounded = bounded
         self.dealias = dealias
+        self._set_run_options((params or {}).get)
+
+        # Set by create_domain(), build_fields() and build_ivp_problem() of the model
         self.coords = None
         self.dist = None
         self.bases = None
-
-        self.init_dt = (params or {}).get('init_dt', 2e-4)
-        self.odir = (params or {}).get('odir', "sim_output/")
-        self.ext = (params or {}).get('ext', '.nc')
-
-        # Registry: Newton solver will see [u, ...]
-        self.fields = []
+        self.fields = []             # the fields that form the state vector: [u, ...]
         self.ivp_problem = None
-        self._ivp_cache = None       # (ivp_problem, IVP solver) reused by flow_map / t_derivative
-        # For EVP
+        self.shear_velocity = None   # background flow on top of fields[0], set by the models that have one
+        self._ivp_cache = None       # (ivp_problem, IVP solver, scheme) reused by flow_map / t_derivative
+
+        # For the eigenvalue problem (EVP) of part 5
         self.eq_fields = []          # base state of the EVP (same layout as self.fields)
         self.eq_fields_z = None      # z-only copies, for base states that do not vary horizontally
         self.evp_problem = None
@@ -96,76 +160,65 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         self._evp_serial = None      # (key, single-process copy) for coupled EVPs under MPI
         self._evp_complex = None     # (key, complex copy) for solve_evp on a model with real fields
 
-        self.shear_velocity = None   # background flow on top of fields[0], set by the models that have one
-
-        # CFL function
-        self.use_CFL = (params or {}).get('use_CFL', False)
-        self.CFL = None
-        self.CFL_cadence = (params or {}).get('cadence', 10)
-        self.CFL_safety = (params or {}).get('safety', 0.5)
-        self.CFL_threshold = (params or {}).get('threshold', 0.05)
-        self.CFL_min_change = (params or {}).get('min_change', 0.5)
-        self.CFL_max_change = (params or {}).get('max_change', 1.5)
-        self.CFL_max_dt = (params or {}).get('max_dt', 0.1)
-
-        # Output options
-        self.save_snapshots = (params or {}).get('save_snapshots', False)
-        self.save_flowproperties = (params or {}).get('save_flowproperties', False)
-        self.save_meanprofiles = (params or {}).get('save_meanprofiles', False)
-
-        # Preview current state
+        # The window of preview()
         self.preview_fig = None
         self.preview_ax = None
         self.preview_im = None
 
+    def _set_run_options(self, option):
+        """The options in params that are not physics. option(name, default) reads one of them."""
+        self.init_dt = option('init_dt', 2e-4)     # time step (with use_CFL: the first one)
+        self.odir = option('odir', "sim_output/")  # output folder
+        self.ext = option('ext', '.nc')            # type of the state files: '.nc' or '.h5'
+
+        # Time step chosen during the run from the velocity (CFL condition: the flow should not
+        # cross more than a part of a grid cell in one step)
+        self.use_CFL = option('use_CFL', False)
+        self.CFL = None
+        self.CFL_cadence = option('cadence', 10)       # choose a new step every so many steps
+        self.CFL_safety = option('safety', 0.5)        # part of a grid cell crossed in one step
+        self.CFL_threshold = option('threshold', 0.05)  # smaller relative changes are ignored
+        self.CFL_min_change = option('min_change', 0.5)  # new step / old step, at least
+        self.CFL_max_change = option('max_change', 1.5)  # new step / old step, at most
+        self.CFL_max_dt = option('max_dt', 0.1)        # largest step
+
+        # What save_time_dependent_solution writes
+        self.save_snapshots = option('save_snapshots', False)
+        self.save_flowproperties = option('save_flowproperties', False)
+        self.save_meanprofiles = option('save_meanprofiles', False)
+
     def build_problems(self):
-        """Build the IVP (build_ivp_problem, required). The EVP is optional: solve_evp builds it
-        on first use when the model defines build_evp_problem(coupled)."""
+        """Build the equations in time (build_ivp_problem, required). The EVP is optional: solve_evp
+        builds it on first use when the model defines build_evp_problem(coupled)."""
         self.build_ivp_problem()
 
     def set_param(self, name, value):
-        """ Update a parameter and rebuild grid if needed. """
-        logger.info(f"Setting parameter {name} = {value}")
+        """Change a parameter of the model, e.g. set_param('Ra', 2e5).
 
-        # Define geometry parameters that control domain bounds
+        Box sizes ('Lx', 'Ly', 'Lz', or 'Aspect' = Lx/Lz): the grid, the fields and the equations are
+        built again, so the state is lost. Physical parameters: params[name], the attribute <name>
+        and, inside the equations, the field <name>_param get the new value. Quantities computed from the
+        parameter when the model was built keep their old value. Other names: the attribute of that name is set."""
+        logger.info(f"Setting parameter {name} = {value}")
         GEOMETRY_PARAMS = {'Lx', 'Ly', 'Lz', 'Aspect'}
 
-        # Geometry / Domain Parameters (Requires Rebuilding Domain & Problem)
         if name in GEOMETRY_PARAMS:
-            bounds_list = list(self.bounds)
-
-            if name == 'Lx':
-                bounds_list[0] = value
-            elif name == 'Ly' and self.dim == 3:
-                bounds_list[1] = value
-            elif name == 'Lz':
-                bounds_list[-1] = value
-            elif name == 'Aspect':
-                lz = bounds_list[-1]
-                bounds_list[0] = value * lz
-                if self.dim == 3:
-                    bounds_list[1] = value * lz
-
-            # Apply new bounds tuple
-            self.bounds = tuple(bounds_list)
-
-            # Re-initialize Dedalus spatial grid and bases
+            self._set_box_size(name, value)
             self.create_domain()
             self.build_fields()
 
-            # Clear references and force full rebuild for domain changes only
+            # Let go of the old equations before the new ones are built. The last time stepper is still
+            # kept (self._ivp_cache) until a new one replaces it
             self.ivp_problem = None
             gc.collect()
             self.comm.Barrier()
-            
+
             self.build_problems()
             logger.info(f"Geometry parameter '{name}' updated to {value}. Full domain & problem rebuilt.")
 
-        # Dynamic Physical Parameters (Updated IN-PLACE without rebuilding!)
         elif name in self.params:
             self.params[name] = value
-            setattr(self, name, value)  # Update attribute so Dedalus equations see it
-            # update parameter inside IVP problem directly
+            setattr(self, name, value)
             attr_name = f"{name}_param"
             if hasattr(self, attr_name):
                 param_field = getattr(self, attr_name)
@@ -175,97 +228,107 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
             else:
                 logger.info(f"Parameter '{name}' doesn't exist inside model!")
 
-        # Fallback for other existing instance attributes
         elif hasattr(self, name):
             setattr(self, name, value)
         else:
             raise KeyError(f"Parameter '{name}' is unknown (not in self.params or model attributes).")
-    
+
+    def _set_box_size(self, name, value):
+        """Put a new 'Lx', 'Ly', 'Lz' or 'Aspect' into self.bounds. 'Aspect' = Lx/Lz (= Ly/Lz in 3-D)
+        keeps Lz."""
+        bounds_list = list(self.bounds)
+        if name == 'Lx':
+            bounds_list[0] = value
+        elif name == 'Ly' and self.dim == 3:
+            bounds_list[1] = value
+        elif name == 'Lz':
+            bounds_list[-1] = value
+        elif name == 'Aspect':
+            lz = bounds_list[-1]
+            bounds_list[0] = value * lz
+            if self.dim == 3:
+                bounds_list[1] = value * lz
+        self.bounds = tuple(bounds_list)
+
+    # ==================================================================
+    # 2. The state vector
+    # ==================================================================
+    # The state x is one real vector: the grid values of all fields, one field after the other in the
+    # order of self.fields, a vector field one component after the other. Within a component the
+    # index of z runs fastest.
+
     def get_grid_shape(self, dealias=False):
-        """
-        Returns (Nx, Nz) or (Nx, Ny, Nz) scaled by dealias of current domain
-        """
-        return tuple(basis.global_grid(self.dist, scale=self.dealias if dealias else 1).shape[i] 
-                 for i, basis in enumerate(self.bases))
-    
+        """Number of grid points, (Nx, Nz) or (Nx, Ny, Nz); with dealias=True those of the finer grid."""
+        return tuple(basis.global_grid(self.dist, scale=self.dealias if dealias else 1).shape[i]
+                     for i, basis in enumerate(self.bases))
+
     def size(self, dealias=False):
-        """
-        Return total freedom elements on dealias-scaled grid data of all fields 
-        """
+        """Length of the state vector: grid points times components, summed over all fields."""
         grid_shape = self.get_grid_shape(dealias=dealias)
-        points_per_field = np.prod(grid_shape) # np.prod(grid_shape) gives Nx*Nz or Nx*Ny*Nz
+        points_per_field = np.prod(grid_shape)
         total_size = 0
         for field in self.fields:
-            # Vector fields have 'dim' components (len > 0), Scalars do not
+            # a vector field has one component per direction; tensorsig is empty for a scalar
             num_components = self.dim if len(field.tensorsig) > 0 else 1
-            # In 2D, num_components is 2; in 3D, it is 3
             total_size += num_components * points_per_field
         return total_size
-    
+
     def get_state(self, dealias=False):
-        """
-        Return a vector of current state collected from all fields
-        """
+        """The state vector x of the current fields, complete on every process.
+        dealias=True leaves the fields on the grid they are on now, which may be the finer one."""
         data_slices = []
         for field in self.fields:
-            # Gather from MPI processes and flatten
             if not dealias: field.change_scales(1.0)
             gdata = field.allgather_data('g').real
             data_slices.append(gdata.ravel())
         return np.concatenate(data_slices)
-    
+
     def current_state(self):
         """The current state vector like get_state(), but read from copies of the fields, so
         it is safe inside a flow_map callback (get_state changes the solver's field layout)."""
         return np.concatenate([self._grid_data(field.copy()).real.ravel() for field in self.fields])
 
     def set_state(self, state_vector):
-        """
-        Load a state vector to global grid data of each field
-        """
-        grid_shape = self.get_grid_shape()
-        points_per_field = int(np.prod(grid_shape))
-        cursor = 0
-        for field in self.fields:
-            # Determine if we are dealing with a Vector (dim components) or Scalar (1)
-            num_components = self.dim if len(field.tensorsig) > 0 else 1
-            size = num_components * points_per_field
-            # Reshape logic: (components, Nx, Nz) or (components, Nx, Ny, Nz)
-            if num_components > 1:
-                reshape_to = (num_components,) + grid_shape
-            else:
-                reshape_to = grid_shape
-            data = state_vector[cursor:cursor+size].reshape(reshape_to)
-            field.load_from_global_grid_data(data)
-            cursor += size
+        """Put the state vector x into the fields (the inverse of get_state)."""
+        self._fill_fields(self.fields, state_vector)
 
     def set_eq_state(self, state_vector):
-        """
-        Load a state vector to global grid data of each sub-field as a base state in eigenvalue problem
-        """
+        """Put a state vector into eq_fields, as the base state of the eigenvalue problem."""
+        self._fill_fields(self.eq_fields, state_vector)
+
+    def _fill_fields(self, fields, state_vector):
+        """Cut the state vector into pieces, one per field, and load them as grid values. Every
+        process gets the complete vector and keeps its own part."""
         grid_shape = self.get_grid_shape()
         points_per_field = int(np.prod(grid_shape))
         cursor = 0
-        
-        for field in self.eq_fields:
+        for field in fields:
             num_components = self.dim if len(field.tensorsig) > 0 else 1
             size = num_components * points_per_field
-            
             if num_components > 1:
                 reshape_to = (num_components,) + grid_shape
             else:
                 reshape_to = grid_shape
-                
             data = state_vector[cursor:cursor+size].reshape(reshape_to)
             field.load_from_global_grid_data(data)
             cursor += size
 
+    @staticmethod
+    def _grid_data(field):
+        """All grid values of a field on the normal (not the finer) grid, on every process. They are
+        complex if the model has complex fields."""
+        field.change_scales(1)
+        return field.allgather_data('g')
 
-    def set_initial_conditions(self,mode = 'random', scale=1e-3):
-        """ Set initial condition for each field """
+    def set_initial_conditions(self, mode='random', scale=1e-3):
+        """Fill the fields with a first state for a simulation.
+
+        mode 'random'       : noise of size `scale` in every field
+             'vertical_sin' : noise of size 1e-2 in the velocity, -scale*sin(2 pi z) in the scalars
+        The noise is the same in every run (fixed seed)."""
         if mode == 'random':
             for field in self.fields:
-                field.fill_random('g', seed=42, distribution='normal', scale=scale) # Random noise
+                field.fill_random('g', seed=42, distribution='normal', scale=scale)
         elif mode == 'vertical_sin':
             z = self.bases[-1].local_grid(self.dist, scale=self.dealias)
             for i, field in enumerate(self.fields):
@@ -275,20 +338,390 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
                     field['g'] = -scale*np.sin(2.0*np.pi*1*z)
         else:
             raise ValueError("Invalid mode for initial conditions")
-    def add_perturbation(self,scale=1e-3):
-        """ Add a perturbation to each field """
+
+    def add_perturbation(self, scale=1e-3):
+        """Add random noise of size `scale` to every field (different noise in every run)."""
         for field in self.fields:
             field['g'] += scale * np.random.standard_normal(field['g'].shape)
 
-    def set_cfl(self, solver):
-        """ Set up the CFL condition for adaptive time-stepping. """
-        self.CFL = de.CFL(solver, initial_dt=self.init_dt, cadence=self.CFL_cadence, safety=self.CFL_safety, threshold=self.CFL_threshold, 
-                          max_change=self.CFL_max_change, min_change=self.CFL_min_change, max_dt=self.CFL_max_dt)
-        self.CFL.add_velocity(self.fields[0]) # Assuming the first field is velocity; adjust if needed
+    # ==================================================================
+    # 3. Time integration
+    # ==================================================================
+    def flow_map(self, x0, Tp, callback=None):
+        """Run the flow from the state x0 for the time Tp and return the final state.
 
-    # ------------------------------------------------------------------
-    # Linear stability from the eigenvalue problem (EVP)
-    # ------------------------------------------------------------------
+        callback(solver), if given, is called after every time step. If it returns True, the run
+        stops early: the state at that time is returned, and solver.sim_time gives the time reached.
+        A callback must not change the layout of self.fields (work on copies of the fields, as
+        cross_flow_energy does), or the next time step reads corrupted data. The layout is the form
+        in which Dedalus holds a field at the moment: grid values or spectral coefficients."""
+        gc.collect() # free unreachable objects in system
+        self.comm.Barrier()
+        solver = self._new_ivp_solver(x0, Tp, reuse=True)
+        self._integrate(solver, Tp, callback)
+        return self.get_state()
+
+    def _new_ivp_solver(self, x0, stop_time, reuse=False, scheme=de.RK222):
+        """A Dedalus solver that starts from the state x0 at t = 0 and stops at stop_time.
+
+        reuse=True takes the solver of the last call, because building one is slow (it factorises
+        large matrices). The result is the same as with a new solver: the scheme RK222 (Runge-Kutta,
+        second order) remembers nothing from earlier steps. set_param drops the stored solver.
+        Use reuse=False when adding output files, which would otherwise stay on the stored solver.
+
+        scheme is the time-stepping scheme: RK222, or SBDF1 for step_map.
+
+        Do not build solvers from model.ivp_problem yourself between flow_map calls: a new solver
+        spoils the earlier ones of the same problem (their steps no longer match those of a fresh
+        solver). For the same reason, a new solver built here also drops the stored one."""
+        if not reuse:
+            self._ivp_cache = None
+            solver = self.ivp_problem.build_solver(scheme)
+        else:
+            # Only one solver is stored: a change of scheme (flow_map <-> step_map) rebuilds it
+            if (self._ivp_cache is None or self._ivp_cache[0] is not self.ivp_problem
+                    or self._ivp_cache[2] is not scheme):
+                self._ivp_cache = (self.ivp_problem, self.ivp_problem.build_solver(scheme), scheme)
+            solver = self._ivp_cache[1]
+            # Dedalus evaluates the nonlinear terms F and the CFL condition through "handlers", which
+            # act only when their own counter increases. Reset the counters. Otherwise the first
+            # step after iteration = 0 would use the F of the previous run.
+            for handler in solver.evaluator.handlers:
+                handler.last_wall_div = handler.last_sim_div = handler.last_iter_div = -1
+        self.set_state(x0)
+        solver.stop_sim_time = stop_time
+        solver.sim_time = 0
+        solver.iteration = 0
+        solver.stop_wall_time = np.inf
+        solver.stop_iteration = np.inf
+        return solver
+
+    def _integrate(self, solver, T, callback=None):
+        """Take time steps until the time T: steps that follow the velocity if use_CFL is set, else
+        equal steps of about init_dt that end exactly at T.
+        callback(solver), if given, is called after every step; returning True stops the run early
+        (at solver.sim_time < T)."""
+        if self.use_CFL:
+            if self.CFL is None or self.CFL.solver is not solver:
+                self.set_cfl(solver)
+            else:  # reused solver: restart the CFL from init_dt, as a fresh one would
+                self.CFL.stored_dt = self.init_dt
+            while solver.proceed:
+                dt = self.CFL.compute_timestep()
+                if solver.sim_time + dt > T:
+                    dt = T - solver.sim_time
+                solver.step(dt)
+                if callback is not None and callback(solver):
+                    break
+        else:
+            num_steps = max(1, int(T/self.init_dt))
+            dt = T/num_steps
+            for i in range(num_steps):
+                solver.step(dt)
+                if callback is not None and callback(solver):
+                    break
+
+    def set_cfl(self, solver):
+        """Prepare self.CFL, which chooses the time step of `solver` from the velocity (the first
+        field) and the CFL_... options."""
+        self.CFL = de.CFL(solver, initial_dt=self.init_dt, cadence=self.CFL_cadence, safety=self.CFL_safety,
+                          threshold=self.CFL_threshold, max_change=self.CFL_max_change,
+                          min_change=self.CFL_min_change, max_dt=self.CFL_max_dt)
+        self.CFL.add_velocity(self.fields[0])
+
+    def cfl_frequency(self, x):
+        """How many grid cells the flow of state x crosses per unit time, at the fastest point:
+        max(sum_i |u_i|/dx_i). It includes the background flow (shear_velocity) of the models that
+        have one. A stable time step is a fraction of 1/cfl_frequency."""
+        self.set_state(x)
+        u = self.fields[0].copy()
+        if self.shear_velocity is not None:
+            u = (u + self.shear_velocity).evaluate().copy()
+        freq = de.AdvectiveCFL(u, u.tensorsig[0]).evaluate()
+        return self.comm.allreduce(np.max(np.abs(freq['g']), initial=0.0), op=MPI.MAX)
+
+    def cfl_timestep(self, x0, Tp, safety=0.3, samples=20):
+        """A fixed time step that is safe for flow maps of length Tp from x0.
+
+        It runs the flow once, looks at the velocity at `samples` times, and returns
+        safety / (largest cfl_frequency), at most CFL_max_dt. This costs about one flow map.
+        Measured limit of safety: 0.4 (2-D) and between 0.3 and 0.4 (3-D) for thermohaline shear."""
+        saved, x, freq = self.init_dt, x0, self.cfl_frequency(x0)
+        limit = lambda: min(safety/freq if freq > 0 else np.inf, self.CFL_max_dt)
+        try:
+            for _ in range(samples):
+                self.init_dt = limit()
+                x = self.flow_map(x, Tp/samples)
+                freq = max(freq, self.cfl_frequency(x))
+        finally:
+            self.init_dt = saved
+        return limit()
+
+    def step_map(self, x0, dt):
+        """The state after one single, usually very large, time step dt from x0. ECSSolver uses it
+        with stokes_precond_dt (Stokes preconditioning, Tuckerman).
+
+        The scheme is SBDF1: first order, linear terms implicit, nonlinear terms explicit. A large
+        step is not accurate in time, but a steady state does not change in it either. The change
+            step_map(x) - x = (M + dt L)^-1 dt (F(x) - L x)
+        is the steady residual F(x) - L x, preconditioned by the linear (Stokes) operator."""
+        self.comm.Barrier()
+        solver = self._new_ivp_solver(x0, dt, reuse=True, scheme=de.SBDF1)
+        solver.step(dt)
+        return self.get_state()
+
+    def save_time_dependent_solution(self, x0, Tp:float, ax=0, ay=0, az=0):
+        """Run a converged orbit or wave once more and write its history to files: snapshots, flow
+        properties and mean profiles, as switched on in the options.
+
+        Without a shift (ax, ay, az all below 0.05) the run takes 2 periods Tp. With a shift it lasts
+        until the pattern has moved through the whole box in the direction of the largest shift."""
+        self.comm.Barrier()
+        logger.info("Saving time-dependent solutions.")
+        sim_time = Tp
+        n_full_solution_steps = 100   # number of times written during the run
+        a_max = max(abs(ax),abs(ay),abs(az))
+        if a_max<0.05:                # periodic orbit
+            sim_time = 2 * Tp
+        else:                         # traveling wave or relative periodic orbit
+            sim_time = 1/a_max * Tp
+            n_full_solution_steps = 2*100
+
+        solver = self._new_ivp_solver(x0, sim_time)
+        if self.save_snapshots:
+            self.set_snapshots(solver=solver, sim_dt=sim_time/n_full_solution_steps)
+        if self.save_flowproperties:
+            self.set_flowproperties(solver=solver, sim_dt=sim_time/n_full_solution_steps)
+        if self.save_meanprofiles:
+            self.set_meanprofiles(solver=solver, sim_dt=sim_time/n_full_solution_steps)
+        self._integrate(solver, sim_time)
+
+    # ==================================================================
+    # 4. Derivatives and measures of a state
+    # ==================================================================
+    # These functions put x into the fields of the model.
+
+    def t_derivative(self, x, delta_T):
+        """dx/dt at the state x, from one time step of size delta_T. The fields hold x afterwards."""
+        self.comm.Barrier()
+        solver = self._new_ivp_solver(x, delta_T, reuse=True)
+        solver.step(delta_T)
+        x_out = self.get_state()
+        self.set_state(x)  # restore state so caller's view is unchanged
+        return (x_out - x) / delta_T
+
+    def x_derivative(self, x):
+        """The derivative d/dx of all fields of the state x, as a state vector."""
+        return self._space_derivative(x, 'x')
+
+    def y_derivative(self, x):
+        """The derivative d/dy of all fields of the state x, as a state vector (3-D only)."""
+        return self._space_derivative(x, 'y')
+
+    def z_derivative(self, x):
+        """The derivative d/dz of all fields of the state x, as a state vector."""
+        return self._space_derivative(x, 'z')
+
+    def _space_derivative(self, x, direction):
+        """The derivative of all fields of the state x along 'x', 'y' or 'z', as a state vector."""
+        self.set_state(x)
+        data_slices = []
+        for field in self.fields:
+            derivative = de.Differentiate(field, self.coords[direction]).evaluate()
+            derivative.change_scales(1.0)
+            gdata = derivative.allgather_data('g').real
+            data_slices.append(gdata.ravel())
+        return np.concatenate(data_slices)
+
+    @staticmethod
+    def _volume_average(operand):
+        """Volume average of a scalar expression, as a float on all ranks."""
+        avg = de.Average(operand).evaluate()
+        avg.change_scales(1)
+        return float(avg.allgather_data('g').real.ravel()[0])
+
+    def l2norm(self, x):
+        """L2 norm of the flow field: sqrt(<sum over fields |q|^2>), <.> the volume average."""
+        self.set_state(x)
+        return np.sqrt(self._volume_average(sum(f @ f if len(f.tensorsig) > 0 else f*f
+                                                for f in self.fields)))
+
+    def kinetic_energy(self, x):
+        """Kinetic energy 1/2 <|u|^2> of the velocity (the first field)."""
+        self.set_state(x)
+        u = self.fields[0]
+        return 0.5*self._volume_average(u @ u)
+
+    def cross_flow_energy(self, x=None):
+        """Cross-flow energy Ecf = 1/2 <w^2>, w the velocity along the last coordinate (z).
+        x=None uses the current fields of the model (e.g. inside a flow_map callback). It works on a
+        copy of u: changing the layout of the solver's own fields between time steps corrupts the
+        integration."""
+        if x is not None:
+            self.set_state(x)
+        w = self.fields[0].copy() @ self.coords.unit_vector_fields(self.dist)[-1]
+        return 0.5*self._volume_average(w*w)
+
+    def varies_horizontally(self, x, rtol=1e-10):
+        """True if the state x depends on x (or y in 3-D)."""
+        scale = max(np.linalg.norm(x), 1e-300)
+        derivs = [self.x_derivative(x)] + ([self.y_derivative(x)] if self.dim == 3 else [])
+        return any(np.linalg.norm(d) > rtol*scale for d in derivs)
+
+    # ==================================================================
+    # 5. Linear stability from the eigenvalue problem (EVP)
+    # ==================================================================
+    # A small disturbance q of a steady state grows or decays like exp(sigma t). The linearised
+    # equations then become an eigenvalue problem for the growth rate sigma and the mode q.
+    # It comes in two forms:
+    #   coupled = False   The steady state depends on z only. Each horizontal wavenumber (the number of
+    #                     waves that fit into the box) then has its own small problem.
+    #   coupled = True    The steady state varies horizontally and links all wavenumbers. There is one
+    #                     big problem, which needs much memory.
+
+    def solve_evp(self, x_eq, N=10, target=0.0, frame_velocity=None, coupled=None, dense_limit=2000,
+                  ncc_cutoff=1e-6, max_memory=None, exclude=None, exclude_overlap=0.9):
+        """
+        Growth rates and shapes of the small disturbances of a steady state x_eq, from
+            sigma M q + L(x_eq) q = 0,      disturbances q ~ exp(sigma t).
+        The model must define build_evp_problem. For a traveling wave, give the velocity of the wave:
+        the problem is then solved in the frame that moves with it.
+
+        N               : number of modes wanted
+        target          : large problems are searched for the eigenvalues nearest to this number
+        frame_velocity  : (cx, [cy,] cz), with c = a*L/Tp for a wave shifted by a*L per Tp
+        coupled         : see above. None: True exactly when x_eq varies horizontally. Dedalus cannot
+                          couple directions that are distributed over processes, so under MPI a
+                          coupled EVP is solved by rank 0 alone, on a single-process copy of the
+                          model (the others wait). Uncoupled problems are spread over the processes.
+        dense_limit     : problems up to this number of unknowns are solved densely (all
+                          eigenvalues), larger ones by a sparse shift-invert search for the N
+                          eigenvalues nearest `target`
+        ncc_cutoff      : relative size below which coefficients of the base state are dropped when
+                          building the matrices (Dedalus default)
+        max_memory      : memory (GB) the EVP may use; default 80% of the memory available now. A
+                          coupled EVP needs ~ n^2 storage (n ~ 5 Nx Nz in 2-D): if the estimate
+                          exceeds this, EVPTooLargeError is raised before anything is built (128^2
+                          needs ~100 GB)
+        exclude         : state vectors, e.g. the neutral shifts d/dx x_eq and d/dz x_eq, whose modes
+                          are not wanted. Extra modes are searched so that still N are returned
+        exclude_overlap : a mode is dropped if more than this part of its norm lies in their span
+
+        Returns (eigenvalues, modes): the N eigenvalues with the largest real part found, sorted by
+        decreasing real part, and the modes as the columns of a matrix, each a state vector (real
+        part on the grid, as get_state()). The model's state fields are overwritten.
+        """
+        comm = self.dist.comm
+        if self.dist.dtype != np.complex128:      # real fields: the EVP is solved on a complex copy
+            return self._complex_copy().solve_evp(
+                x_eq, N=N, target=target, frame_velocity=frame_velocity, coupled=coupled,
+                dense_limit=dense_limit, ncc_cutoff=ncc_cutoff, max_memory=max_memory,
+                exclude=exclude, exclude_overlap=exclude_overlap)
+        if coupled is None:
+            coupled = self.varies_horizontally(x_eq)
+        limit = self._check_evp_memory(coupled, max_memory)
+        if coupled and comm.size > 1:
+            return self._solve_evp_on_root(x_eq, N=N, target=target, frame_velocity=frame_velocity,
+                                           dense_limit=dense_limit, ncc_cutoff=ncc_cutoff,
+                                           max_memory=limit/1e9, exclude=exclude,
+                                           exclude_overlap=exclude_overlap)
+        if coupled not in self._evp_problems:
+            self._evp_problems[coupled] = self.build_evp_problem(coupled=coupled)
+        self.evp_problem = self._evp_problems[coupled]
+        self._set_evp_base_state(x_eq, coupled, frame_velocity)
+
+        # orthonormal basis U of the directions to exclude; search a few extra modes for them
+        U = None
+        if exclude is not None and len(exclude) > 0:
+            U, _ = np.linalg.qr(np.array(exclude, dtype=float).T)
+        n_search = N + (2*U.shape[1] if U is not None else 0)
+
+        self.comm.Barrier()
+        if coupled:
+            solver = self.evp_problem.build_solver(matrix_coupling=[True]*self.dim, ncc_cutoff=ncc_cutoff)
+        else:
+            solver = self.evp_problem.build_solver(ncc_cutoff=ncc_cutoff)
+        found = self._solve_evp_subproblems(solver, n_search, target, dense_limit)
+        return self._collect_evp_modes(solver, found, N, U, exclude_overlap)
+
+    def _check_evp_memory(self, coupled, max_memory):
+        """Raise EVPTooLargeError if the EVP would need too much memory. Returns the limit in bytes."""
+        n, need = self.evp_unknowns(coupled), self.evp_memory_estimate(coupled)
+        if max_memory is not None:
+            limit = max_memory*1e9
+        else:   # all processes must take the same decision, so they use the value of rank 0
+            limit = 0.8*self.dist.comm.bcast(available_memory(), root=0)
+        logger.info(f"EVP ({'coupled' if coupled else 'per wavenumber'}): {n} unknowns per subproblem, "
+                    f"estimated memory {need/1e9:.1f} GB (limit {limit/1e9:.1f} GB)")
+        if need > limit:
+            raise EVPTooLargeError(
+                f"The {'coupled ' if coupled else ''}EVP has {n} unknowns and needs about {need/1e9:.0f} GB "
+                f"(limit {limit/1e9:.0f} GB). Use Arnoldi (stability_method='arnoldi'), or solve the EVP "
+                f"on the base state interpolated to a lower resolution.")
+        return limit
+
+    def _set_evp_base_state(self, x_eq, coupled, frame_velocity):
+        """Put the steady state and the velocity of the moving frame into the fields of the EVP."""
+        self.set_eq_state(x_eq)
+        if not coupled:
+            # The steady state is the same at every x (and y): keep the values at the first point
+            first = (Ellipsis,) + (slice(0, 1),)*(self.dim - 1) + (slice(None),)
+            for full, zonly in zip(self.eq_fields, self.eq_fields_z):
+                full.change_scales(1)
+                zonly.load_from_global_grid_data(full.allgather_data('g')[first])
+        c = self.evp_frame_velocity()
+        c['g'] = 0
+        if frame_velocity is not None:
+            for i, ci in enumerate(frame_velocity):
+                c['g'][i] = ci
+
+    def _solve_evp_subproblems(self, solver, n_search, target, dense_limit):
+        """Solve the subproblems of this process, one after the other.
+        Returns its n_search most unstable modes as (eigenvalue, subproblem, eigenvector)."""
+        found = []
+        for sp in solver.subproblems:
+            solver.build_matrices([sp], ['M', 'L'])   # EVP matrices are built lazily
+            n = sp.L_min.shape[0]
+            if n <= dense_limit:
+                solver.solve_dense(sp)
+            else:
+                solver.solve_sparse(sp, N=min(n_search, n - 2), target=target)
+            lams = solver.eigenvalues
+            # Equations without a time derivative (e.g. div u = 0) give infinite eigenvalues: drop them
+            ok = np.where(np.isfinite(lams) & (np.abs(lams) < 1e12))[0]
+            for j in ok[np.argsort(-lams[ok].real)][:n_search]:           # keep the most unstable
+                found.append((lams[j], sp, solver.eigenvectors[:, j].copy()))
+        found.sort(key=lambda t: -t[0].real)
+        return found[:n_search]
+
+    def _collect_evp_modes(self, solver, found, N, U, exclude_overlap):
+        """From the modes found by all processes, take the N with the largest real part, without
+        those that lie (almost) in the span of U. Returns what solve_evp returns."""
+        comm = self.dist.comm
+        everything = [(lam, rank, i) for rank, lams in enumerate(comm.allgather([t[0] for t in found]))
+                      for i, lam in enumerate(lams)]
+        everything.sort(key=lambda t: -t[0].real)
+        eigenvalues, modes = [], []
+        for lam, rank, i in everything:
+            if len(modes) == N:
+                break
+            # Only the process that found the mode puts it into the fields; the others put zeros
+            for var in solver.state:
+                var['c'] = 0
+            if rank == comm.rank:
+                _, sp, vec = found[i]
+                sp.subsystems[0].scatter(vec, solver.state)
+            if U is not None:
+                q = np.concatenate([self._grid_data(f).ravel() for f in self.fields])
+                overlap = np.linalg.norm(U.T @ q)/max(np.linalg.norm(q), 1e-300)
+                if overlap > exclude_overlap:
+                    logger.info(f"EVP: dropped neutral mode lambda = {lam:.6g} (overlap {overlap:.3f})")
+                    continue
+            eigenvalues.append(lam)
+            modes.append(self.get_state())
+        return np.array(eigenvalues), np.array(modes).reshape(len(modes), -1).T
+
+    # ---- used by build_evp_problem of the models ----
     def evp_base_fields(self, coupled):
         """Base-state fields for build_evp_problem: the full eq_fields (coupled EVP), or
         z-only copies (one small EVP per horizontal wavenumber)."""
@@ -307,11 +740,8 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
             self.frame_velocity = self.dist.VectorField(self.coords, name='c_frame')
         return self.frame_velocity
 
-    def varies_horizontally(self, x, rtol=1e-10):
-        """True if the state x depends on x (or y in 3-D)."""
-        scale = max(np.linalg.norm(x), 1e-300)
-        derivs = [self.x_derivative(x)] + ([self.y_derivative(x)] if self.dim == 3 else [])
-        return any(np.linalg.norm(d) > rtol*scale for d in derivs)
+    # ---- size and memory ----
+    EVP_BYTES_PER_ENTRY = 16   # calibrated on SaltFinger 32^2 / 48^2 (see docs/stability.md)
 
     def evp_unknowns(self, coupled):
         """Number of unknowns of the EVP matrix: all modes (coupled) or one horizontal wavenumber."""
@@ -330,128 +760,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         couples almost all modes, so the factorized matrix is nearly dense (~ n^2 entries)."""
         return self.EVP_BYTES_PER_ENTRY*self.evp_unknowns(coupled)**2
 
-    EVP_BYTES_PER_ENTRY = 16   # calibrated on SaltFinger 32^2 / 48^2 (see docs/stability.md)
-
-    def solve_evp(self, x_eq, N=10, target=0.0, frame_velocity=None, coupled=None, dense_limit=2000,
-                  ncc_cutoff=1e-6, max_memory=None, exclude=None, exclude_overlap=0.9):
-        """
-        Linear stability of a steady base state x_eq from the model's eigenvalue problem
-            sigma M q + L(x_eq) q = 0,      perturbations q ~ exp(sigma t).
-        Works for equilibria, and for traveling waves in their co-moving frame
-        (frame_velocity = (cx, [cy,] cz), with c = a*L/Tp for a wave shifted by a*L per Tp).
-
-        coupled : couple all directions (needed when x_eq varies horizontally). Dedalus cannot
-                  couple distributed directions, so under MPI a coupled EVP is solved by rank 0
-                  alone, on a single-process copy of the model (the others wait).
-                  None: coupled exactly when x_eq varies horizontally. Otherwise one small EVP
-                  per horizontal wavenumber, spread over the MPI processes.
-        Subproblems up to dense_limit unknowns are solved densely (all eigenvalues), larger
-        ones with a sparse shift-invert search for the N eigenvalues nearest `target`.
-        ncc_cutoff: relative size below which coefficients of the base state are dropped
-        when building the matrices (Dedalus default).
-        max_memory: memory (GB) the EVP may use; default 80% of the memory available now.
-        A coupled EVP needs ~ n^2 storage (n ~ 5 Nx Nz in 2-D): if the estimate exceeds this,
-        EVPTooLargeError is raised before anything is built (128^2 needs ~100 GB).
-        exclude: state vectors (e.g. the neutral shifts d/dx x_eq, d/dz x_eq) whose modes are
-        dropped: a mode is dropped if more than `exclude_overlap` of its norm lies in their span.
-        Extra modes are searched so that still N modes are returned.
-
-        Returns (eigenvalues, modes): the N eigenvalues with the largest real part found,
-        sorted by decreasing real part, and the modes as state vectors (real part on the grid,
-        as get_state()). The model's state fields are overwritten.
-        """
-        comm = self.dist.comm
-        if self.dist.dtype != np.complex128:      # real fields: the EVP is solved on a complex copy
-            return self._complex_copy().solve_evp(
-                x_eq, N=N, target=target, frame_velocity=frame_velocity, coupled=coupled,
-                dense_limit=dense_limit, ncc_cutoff=ncc_cutoff, max_memory=max_memory,
-                exclude=exclude, exclude_overlap=exclude_overlap)
-        if coupled is None:
-            coupled = self.varies_horizontally(x_eq)
-        n, need = self.evp_unknowns(coupled), self.evp_memory_estimate(coupled)
-        limit = max_memory*1e9 if max_memory is not None else 0.8*comm.bcast(available_memory(), root=0)
-        logger.info(f"EVP ({'coupled' if coupled else 'per wavenumber'}): {n} unknowns per subproblem, "
-                    f"estimated memory {need/1e9:.1f} GB (limit {limit/1e9:.1f} GB)")
-        if need > limit:
-            raise EVPTooLargeError(
-                f"The {'coupled ' if coupled else ''}EVP has {n} unknowns and needs about {need/1e9:.0f} GB "
-                f"(limit {limit/1e9:.0f} GB). Use Arnoldi (stability_method='arnoldi'), or solve the EVP "
-                f"on the base state interpolated to a lower resolution.")
-        if coupled and comm.size > 1:
-            return self._solve_evp_on_root(x_eq, N=N, target=target, frame_velocity=frame_velocity,
-                                           dense_limit=dense_limit, ncc_cutoff=ncc_cutoff,
-                                           max_memory=limit/1e9, exclude=exclude,
-                                           exclude_overlap=exclude_overlap)
-        if coupled not in self._evp_problems:
-            self._evp_problems[coupled] = self.build_evp_problem(coupled=coupled)
-        self.evp_problem = self._evp_problems[coupled]
-
-        # base state and frame velocity
-        self.set_eq_state(x_eq)
-        if not coupled:  # z-only copies of the (horizontally uniform) base state
-            first = (Ellipsis,) + (slice(0, 1),)*(self.dim - 1) + (slice(None),)
-            for full, zonly in zip(self.eq_fields, self.eq_fields_z):
-                full.change_scales(1)
-                zonly.load_from_global_grid_data(full.allgather_data('g')[first])
-        c = self.evp_frame_velocity()
-        c['g'] = 0
-        if frame_velocity is not None:
-            for i, ci in enumerate(frame_velocity):
-                c['g'][i] = ci
-
-        # directions to exclude (neutral shifts): orthonormal real basis U, search a few extra modes
-        U = None
-        if exclude is not None and len(exclude) > 0:
-            U, _ = np.linalg.qr(np.array(exclude, dtype=float).T)
-        n_search = N + (2*U.shape[1] if U is not None else 0)
-
-        self.comm.Barrier()
-        solver = self.evp_problem.build_solver(matrix_coupling=[True]*self.dim, ncc_cutoff=ncc_cutoff) if coupled \
-            else self.evp_problem.build_solver(ncc_cutoff=ncc_cutoff)
-        found = []      # (eigenvalue, owner rank, local subproblem, eigenvector)
-        for sp in solver.subproblems:
-            solver.build_matrices([sp], ['M', 'L'])   # EVP matrices are built lazily
-            n = sp.L_min.shape[0]
-            if n <= dense_limit:
-                solver.solve_dense(sp)
-            else:
-                solver.solve_sparse(sp, N=min(n_search, n - 2), target=target)
-            lams = solver.eigenvalues
-            ok = np.where(np.isfinite(lams) & (np.abs(lams) < 1e12))[0]   # drop infinite (algebraic) modes
-            for j in ok[np.argsort(-lams[ok].real)][:n_search]:           # keep the most unstable
-                found.append((lams[j], sp, solver.eigenvectors[:, j].copy()))
-        found.sort(key=lambda t: -t[0].real)
-        found = found[:n_search]
-
-        # global selection: the N largest real parts over all processes
-        everything = [(lam, rank, i) for rank, lams in enumerate(comm.allgather([t[0] for t in found]))
-                      for i, lam in enumerate(lams)]
-        everything.sort(key=lambda t: -t[0].real)
-        eigenvalues, modes = [], []
-        for lam, rank, i in everything:
-            if len(modes) == N:
-                break
-            for var in solver.state:
-                var['c'] = 0
-            if rank == comm.rank:
-                _, sp, vec = found[i]
-                sp.subsystems[0].scatter(vec, solver.state)
-            if U is not None:   # drop modes lying (almost) in the span of the excluded directions
-                q = np.concatenate([self._grid_data(f).ravel() for f in self.fields])
-                overlap = np.linalg.norm(U.T @ q)/max(np.linalg.norm(q), 1e-300)
-                if overlap > exclude_overlap:
-                    logger.info(f"EVP: dropped neutral mode lambda = {lam:.6g} (overlap {overlap:.3f})")
-                    continue
-            eigenvalues.append(lam)
-            modes.append(self.get_state())
-        return np.array(eigenvalues), np.array(modes).reshape(len(modes), -1).T
-
-    @staticmethod
-    def _grid_data(field):
-        """Global complex grid data of a field at scale 1 (all ranks)."""
-        field.change_scales(1)
-        return field.allgather_data('g')
-
+    # ---- copies of the model on which the EVP is solved ----
     @classmethod
     def _complex_class(cls):
         """This model class with complex fields (for solve_evp)."""
@@ -503,8 +812,12 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
             self.set_state(modes[:, -1])   # same side effect as the serial path: state fields overwritten
         return eigenvalues, modes
 
+    # ==================================================================
+    # 6. Plots
+    # ==================================================================
     def preview(self, field_idx=-1):
-        """ Preview the current state using last field of the system. """
+        """Show a scalar field of the current state (default: the last field) in a window that is updated
+        at every call. In 3-D it shows the slice at the first y. A running simulation is not disturbed."""
         field = self.fields[field_idx].copy()  # the solver's own field keeps its layout
         field.change_scales(self.dealias)      # same grid as the axes below
         data_g = field.allgather_data('g').real
@@ -512,243 +825,38 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
             xaxis = self.bases[0].global_grid(self.dist, scale=self.dealias)
             zaxis = self.bases[-1].global_grid(self.dist, scale=self.dealias)
             if self.dim == 3:
-                data_g = data_g[:,0,:] # get a 2D slice
-            # Initialize the figure only once
-            if self.preview_fig is None:
-                plt.ion()  # Turn on interactive mode
+                data_g = data_g[:,0,:]
+            if self.preview_fig is None:   # first call: open the window
+                plt.ion()                  # interactive mode: the program does not wait for the window
                 self.preview_fig, self.preview_ax = plt.subplots(figsize=(4,3))
-                self.preview_im = self.preview_ax.pcolormesh(xaxis.ravel(), zaxis.ravel(), data_g.T, 
-                                             cmap='RdBu_r', shading='auto')
+                self.preview_im = self.preview_ax.pcolormesh(xaxis.ravel(), zaxis.ravel(), data_g.T,
+                                                             cmap='RdBu_r', shading='auto')
                 self.preview_ax.set_xlabel('x')
                 self.preview_ax.set_ylabel('z')
                 self.preview_fig.colorbar(self.preview_im)
                 self.preview_fig.canvas.draw()
-                self.preview_fig.canvas.flush_events()  
+                self.preview_fig.canvas.flush_events()
             else:
                 self.preview_im.set_array(data_g.T.ravel())
                 v_min, v_max = np.min(data_g), np.max(data_g)
                 self.preview_im.set_clim(vmin=v_min, vmax=v_max)
                 self.preview_fig.canvas.draw()
-                self.preview_fig.canvas.flush_events()  
+                self.preview_fig.canvas.flush_events()
 
     def show_state(self):
-        """
-        Show the current state of the system.
-        """
-        # get state of last field, eg salinity in DDC or temperature in RBC
+        """Plot the last field (e.g. salinity in double-diffusive convection, temperature in
+        Rayleigh-Benard convection) and wait until the window is closed. In 3-D it shows the slice at
+        the first y."""
         data_g = self.fields[-1].allgather_data('g').real
         if self.dist.comm.rank == 0:
             if self.dim == 3:
-                data_g = data_g[:,0,:] # get a 2D slice
+                data_g = data_g[:,0,:]
             xaxis = self.bases[0].global_grid(self.dist, scale=self.dealias)
             zaxis = self.bases[-1].global_grid(self.dist, scale=self.dealias)
             fig, ax = plt.subplots(figsize=(4,3))
-            im = ax.pcolormesh(xaxis.ravel(), zaxis.ravel(), data_g.T, 
-                                            cmap='RdBu_r', shading='auto')
+            im = ax.pcolormesh(xaxis.ravel(), zaxis.ravel(), data_g.T,
+                               cmap='RdBu_r', shading='auto')
             ax.set_xlabel('x')
             ax.set_ylabel('z')
             fig.colorbar(im)
             plt.show(block=True)
-            
-    # ------------------------------------------------------------------
-    # Time integration
-    # ------------------------------------------------------------------
-    def _new_ivp_solver(self, x0, stop_time, reuse=False, scheme=de.RK222):
-        """IVP solver (RK222; SBDF1 for step_map) starting from state x0 at t = 0.
-        reuse: return the cached solver (built once per IVP problem; set_param drops it),
-        which avoids rebuilding the matrices on every call. RK222 keeps no history between
-        steps, so a reused solver gives the same result as a fresh one. Use reuse=False
-        when attaching file handlers, which would otherwise stay on the cached solver.
-        Building another solver from the same IVP problem invalidates the earlier one (its
-        steps no longer match a fresh solver), so a fresh build also drops the cache. Do not
-        build solvers from model.ivp_problem directly between flow_map calls."""
-        if not reuse:
-            self._ivp_cache = None
-            solver = self.ivp_problem.build_solver(scheme)
-        else:
-            # one cached solver: a change of scheme (flow_map <-> step_map) rebuilds it
-            if (self._ivp_cache is None or self._ivp_cache[0] is not self.ivp_problem
-                    or self._ivp_cache[2] is not scheme):
-                self._ivp_cache = (self.ivp_problem, self.ivp_problem.build_solver(scheme), scheme)
-            solver = self._ivp_cache[1]
-            # Handlers (incl. the nonlinear terms F and the CFL) fire only when their schedule
-            # counter increases; reset them, or the first step after iteration = 0 would reuse
-            # the F of the previous run.
-            for handler in solver.evaluator.handlers:
-                handler.last_wall_div = handler.last_sim_div = handler.last_iter_div = -1
-        self.set_state(x0)
-        solver.stop_sim_time = stop_time
-        solver.sim_time = 0
-        solver.iteration = 0
-        solver.stop_wall_time = np.inf
-        solver.stop_iteration = np.inf
-        return solver
-
-    def _integrate(self, solver, T, callback=None):
-        """Advance solver to time T: CFL-adaptive steps (use_CFL), else equal steps of ~init_dt.
-        callback(solver), if given, is called after every step; returning True stops the
-        integration early (at solver.sim_time < T)."""
-        if self.use_CFL:
-            if self.CFL is None or self.CFL.solver is not solver:
-                self.set_cfl(solver)
-            else:  # reused solver: restart the CFL from init_dt, as a fresh one would
-                self.CFL.stored_dt = self.init_dt
-            while solver.proceed:
-                dt = self.CFL.compute_timestep()
-                if solver.sim_time + dt > T:
-                    dt = T - solver.sim_time
-                solver.step(dt)
-                if callback is not None and callback(solver):
-                    break
-        else:
-            num_steps = max(1, int(T/self.init_dt))
-            dt = T/num_steps
-            for i in range(num_steps):
-                solver.step(dt)
-                if callback is not None and callback(solver):
-                    break
-
-    def flow_map(self, x0, Tp, callback=None):
-        """Flow map: integrate x0 forward by Tp and return the final state.
-        callback(solver) is called after every step; returning True stops early
-        (the state at that time is returned, solver.sim_time gives the time reached).
-        A callback must not change the layout of self.fields (evaluate on field copies,
-        as cross_flow_energy does), or the next time step reads corrupted data."""
-        gc.collect() # free unreachable objects in system
-        self.comm.Barrier()
-        solver = self._new_ivp_solver(x0, Tp, reuse=True)
-        self._integrate(solver, Tp, callback)
-        return self.get_state()
-
-    def cfl_frequency(self, x):
-        """Largest grid-crossing frequency max(sum_i |u_i|/dx_i) of the velocity of state x, with
-        the background flow (shear_velocity) of the models that have one."""
-        self.set_state(x)
-        u = self.fields[0].copy()
-        if self.shear_velocity is not None:
-            u = (u + self.shear_velocity).evaluate().copy()
-        freq = de.AdvectiveCFL(u, u.tensorsig[0]).evaluate()
-        return self.comm.allreduce(np.max(np.abs(freq['g']), initial=0.0), op=MPI.MAX)
-
-    def cfl_timestep(self, x0, Tp, safety=0.3, samples=20):
-        """Fixed time step for flow maps of length Tp from x0: safety / (largest CFL frequency at
-        `samples` times along the flow), at most CFL_max_dt. Costs about one flow map.
-        Measured limit of safety: 0.4 (2-D) and between 0.3 and 0.4 (3-D) for thermohaline shear."""
-        saved, x, freq = self.init_dt, x0, self.cfl_frequency(x0)
-        limit = lambda: min(safety/freq if freq > 0 else np.inf, self.CFL_max_dt)
-        try:
-            for _ in range(samples):
-                self.init_dt = limit()
-                x = self.flow_map(x, Tp/samples)
-                freq = max(freq, self.cfl_frequency(x))
-        finally:
-            self.init_dt = saved
-        return limit()
-
-    def step_map(self, x0, dt):
-        """One first-order IMEX step (SBDF1: implicit linear terms, explicit nonlinear terms)
-        of size dt from x0. It is not time accurate for large dt, but has the same fixed
-        points as the flow (the steady states), and
-            step_map(x) - x = (M + dt L)^-1 dt (F(x) - L x),
-        the steady residual preconditioned by the linear (Stokes) operator (Tuckerman's
-        Stokes preconditioning). Used by ECSSolver with stokes_precond_dt."""
-        self.comm.Barrier()
-        solver = self._new_ivp_solver(x0, dt, reuse=True, scheme=de.SBDF1)
-        solver.step(dt)
-        return self.get_state()
-
-    def save_time_dependent_solution(self, x0, Tp:float, ax=0, ay=0, az=0):
-        """Integrate a converged orbit/wave and write snapshots / flow properties /
-        mean profiles (as enabled) over 2 periods, or one full domain shift for waves."""
-        self.comm.Barrier()
-        logger.info("Saving time-dependent solutions.")
-        sim_time = Tp # for periodic orbit
-        n_full_solution_steps = 100
-        # for traveling wave and relative periodic orbit
-        a_max = max(abs(ax),abs(ay),abs(az))
-        if a_max<0.05:
-            sim_time = 2 * Tp
-        else:
-            sim_time = 1/a_max * Tp
-            n_full_solution_steps = 2*100
-
-        solver = self._new_ivp_solver(x0, sim_time)
-        if self.save_snapshots:
-            self.set_snapshots(solver=solver, sim_dt=sim_time/n_full_solution_steps)
-        if self.save_flowproperties:
-            self.set_flowproperties(solver=solver, sim_dt=sim_time/n_full_solution_steps)
-        if self.save_meanprofiles:
-            self.set_meanprofiles(solver=solver, sim_dt=sim_time/n_full_solution_steps)
-        self._integrate(solver, sim_time)
-
-    
-    def t_derivative(self, x, delta_T):
-        self.comm.Barrier()
-        # Return dF/dt (restores model state to x afterwards)
-        solver = self._new_ivp_solver(x, delta_T, reuse=True)
-        solver.step(delta_T)
-        x_out = self.get_state()
-        self.set_state(x)  # restore state so caller's view is unchanged
-        return (x_out - x) / delta_T
-    def x_derivative(self, x):
-        # Return dF/dx
-        self.set_state(x)
-        data_slices = []
-        for field in self.fields:
-            x_der = de.Differentiate(field, self.coords['x']).evaluate()
-            x_der.change_scales(1.0)
-            gdata = x_der.allgather_data('g').real
-            data_slices.append(gdata.ravel())
-        return np.concatenate(data_slices)
-    def y_derivative(self, x):
-        # Return dF/dx
-        self.set_state(x)
-        data_slices = []
-        for field in self.fields:
-            y_der = de.Differentiate(field, self.coords['y']).evaluate()
-            y_der.change_scales(1.0)
-            gdata = y_der.allgather_data('g').real
-            data_slices.append(gdata.ravel())
-        return np.concatenate(data_slices)
-    def z_derivative(self, x):
-        # Return dF/dz
-        self.set_state(x)
-        data_slices = []
-        for field in self.fields:
-            z_der = de.Differentiate(field, self.coords['z']).evaluate()
-            z_der.change_scales(1.0)
-            gdata = z_der.allgather_data('g').real
-            data_slices.append(gdata.ravel())
-        return np.concatenate(data_slices)
-
-    # ------------------------------------------------------------------
-    # Observables of a state vector (set the model state to x)
-    # ------------------------------------------------------------------
-    @staticmethod
-    def _volume_average(operand):
-        """Volume average of a scalar expression, as a float on all ranks."""
-        avg = de.Average(operand).evaluate()
-        avg.change_scales(1)
-        return float(avg.allgather_data('g').real.ravel()[0])
-
-    def l2norm(self, x):
-        """L2 norm of the flow field: sqrt(<sum over fields |q|^2>), <.> the volume average."""
-        self.set_state(x)
-        return np.sqrt(self._volume_average(sum(f @ f if len(f.tensorsig) > 0 else f*f
-                                                for f in self.fields)))
-
-    def kinetic_energy(self, x):
-        """Kinetic energy 1/2 <|u|^2> of the velocity (the first field)."""
-        self.set_state(x)
-        u = self.fields[0]
-        return 0.5*self._volume_average(u @ u)
-
-    def cross_flow_energy(self, x=None):
-        """Cross-flow energy Ecf = 1/2 <w^2>, w the velocity along the last coordinate (z).
-        x=None uses the current model state (e.g. inside a flow_map callback). It evaluates
-        on a copy of u: changing the layout of the solver's own fields between time steps
-        corrupts the integration."""
-        if x is not None:
-            self.set_state(x)
-        w = self.fields[0].copy() @ self.coords.unit_vector_fields(self.dist)[-1]
-        return 0.5*self._volume_average(w*w)

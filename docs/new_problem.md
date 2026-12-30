@@ -1,43 +1,66 @@
 # Adding a new problem
 
-A model is a Python class that owns a Dedalus domain, its fields and an initial-value problem (IVP). Once it follows the conventions below, the [ECS solver](ecs_solver.md), stability analysis, continuation and saving/loading work with it unchanged.
+This page shows, step by step, how to add your own flow to DECS. You need basic Python and the equations of your flow. You do not need to know how the solvers work.
+
+A model is a Python class with three things: a box with its grid, the fields, and the equations as text for [Dedalus](https://dedalus-project.org). If the class follows the rules below, the [ECS solver](ecs_solver.md), stability analysis, continuation, and saving and loading work with it unchanged.
 
 There are two ways to start:
-- **Same fields as an existing family** (e.g. velocity, temperature and salinity): subclass the family's base class, such as `DoubleDiffusion`, and only write the equations.
-- **New set of fields**: subclass `FluidModel` and also create the domain and fields.
 
-## Option 1: subclass an existing base class
+| Your flow has | Start from | You write |
+|---|---|---|
+| velocity, temperature and salinity | `DoubleDiffusion` ([Option 1](#option-1-velocity-temperature-and-salinity)) | equations and flow properties |
+| other fields | `FluidModel` ([Option 2](#option-2-other-fields)) | also the box and the fields |
 
-`DoubleDiffusion` (`physics/double_diffusion_base.py`) already creates the domain and the fields `p`, `u`, `te`, `sa` (plus `u_eq`, `te_eq`, `sa_eq` for an eigenvalue problem). A new double-diffusive model only needs its equations and diagnostics. Use [`physics/salt_finger.py`](../physics/salt_finger.py) as a complete template.
+## Before you start: two ideas
+
+**Implicit and explicit terms.** Dedalus advances the left side of an equation implicitly and the right side explicitly. Put all linear terms on the left, and the nonlinear terms such as `u@grad(u)` on the right.
+
+**Tau terms.** Dedalus needs as many unknowns as equations. Each condition that you add, on a wall or on an average, therefore needs one extra unknown. In a periodic box these are constants (`tau_u`, `tau_te`, ... below), and each stands in the equation of its field. Between walls each second-order equation needs two of them, which enter through `lift(...)`. Copy that part from `BoundedSaltFinger` in [`physics/double_diffusion.py`](../physics/double_diffusion.py).
+
+## Option 1: velocity, temperature and salinity
+
+The class `DoubleDiffusion` ([`physics/double_diffusion_base.py`](../physics/double_diffusion_base.py)) already creates the box and the fields `p`, `u`, `te`, `sa`, and `u_eq`, `te_eq`, `sa_eq` for an eigenvalue problem. [`physics/salt_finger.py`](../physics/salt_finger.py) is a complete example.
+
+1. **Create the file** `physics/my_model.py` with a class that builds on `DoubleDiffusion`.
+2. **Write `build_ivp_problem`**, the equations, in four parts: tau terms, parameters, names used in the equations, equations.
+3. **Write `_diagnostics`**, the flow properties such as the Nusselt number.
 
 ```python
 # physics/my_model.py
-import numpy as np
 import dedalus.public as de
 from .double_diffusion_base import DoubleDiffusion
 
 
 class MyModel(DoubleDiffusion):
+    """Say here which flow this is, its equations, parameters, state vector and boundary conditions."""
+
     def build_ivp_problem(self):
+        # Tau terms: one for each condition on an average
         tau_p = self.dist.Field(name='tau_p')
         tau_u = self.dist.VectorField(self.coords, name='tau_u')
         tau_te = self.dist.Field(name='tau_te')
         tau_sa = self.dist.Field(name='tau_sa')
         ez = self.coords.unit_vector_fields(self.dist)[-1]
 
-        # Parameters as Dedalus fields named <name>_param, so that
-        # model.set_param('Ra', value) (used by continuation) updates them in place.
+        # Parameters, as fields named <name>_param: then model.set_param('Ra', value), which
+        # continuation uses, can change them in place
         self.Ra_param = self.dist.Field(name='Ra_param'); self.Ra_param['g'] = self.params['Ra']
         self.Pr_param = self.dist.Field(name='Pr_param'); self.Pr_param['g'] = self.params['Pr']
 
+        # Names used in the equations. Dedalus knows the fields in `variables` by their own names
         ns = {'Ra': self.Ra_param, 'Pr': self.Pr_param, 'ez': ez, 'w': self.u @ ez}
         variables = [self.p, self.u, self.te, self.sa, tau_p, tau_u, tau_te, tau_sa]
         self.ivp_problem = de.IVP(variables, namespace=ns)
+
+        # Mass conservation; the average of p is free, so set it to zero
         self.ivp_problem.add_equation("trace(grad(u)) + tau_p = 0")
         self.ivp_problem.add_equation("integ(p) = 0")
+        # Momentum
         self.ivp_problem.add_equation("dt(u) + grad(p) - Pr*lap(u) - Pr*Ra*(te - sa)*ez + tau_u = - u@grad(u)")
+        # Temperature and salinity
         self.ivp_problem.add_equation("dt(te) - lap(te) + w + tau_te = - u@grad(te)")
         self.ivp_problem.add_equation("dt(sa) - lap(sa) + w + tau_sa = - u@grad(sa)")
+        # Zero averages
         for v in ['u', 'te', 'sa']:
             self.ivp_problem.add_equation(f"integ({v}) = 0")
 
@@ -47,53 +70,128 @@ class MyModel(DoubleDiffusion):
         return {'Nu': 1 - de.Average((self.u @ ez)*self.te)}
 ```
 
-## Option 2: subclass `FluidModel`
+4. **Register the class** and **test it**: see [Register and test](#register-and-test).
 
-For a new set of fields, also write `__init__`, `create_domain` and `build_fields`. Copy them from [`physics/double_diffusion_base.py`](../physics/double_diffusion_base.py) and change the fields:
+## Option 2: other fields
+
+Build on `FluidModel` ([`physics/base.py`](../physics/base.py)) and write everything yourself. The example is a flow with velocity `u` and one scalar `b`, heated from below, in a periodic box.
+
+1. **`__init__`** takes the arguments shown and calls `create_domain` and `build_fields`. Keep `comm`: `solve_evp` passes it when it copies the model. Do not call `build_ivp_problem`; it runs by itself afterwards.
+2. **`create_domain`** sets `self.coords`, `self.dist` and `self.bases`. Create `self.dist` only once.
+3. **`build_fields`** creates the fields and lists those of the state vector in `self.fields`, the velocity first.
+4. **`build_ivp_problem`** sets `self.ivp_problem`, as in Option 1.
+5. **`get_flow_properties`** returns a dictionary of numbers.
 
 ```python
+# physics/my_family.py
+import numpy as np
+import dedalus.public as de
 from .base import FluidModel
 
 
 class MyFamily(FluidModel):
-    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2):
-        super().__init__(params, sizes, bounds, bounded, mode, dealias)
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
+        super().__init__(params, sizes, bounds, bounded, dealias, comm)
         self.create_domain()
         self.build_fields()
 
     def create_domain(self):
-        ...  # set self.coords, self.dist (create once) and self.bases
+        names = ('x', 'z') if self.dim == 2 else ('x', 'y', 'z')
+        if self.dist is None:      # only once: every new distributor leaks MPI communicators
+            self.coords = de.CartesianCoordinates(*names)
+            dtype = np.complex128 if self._complex else np.float64
+            self.dist = de.Distributor(self.coords, dtype=dtype, comm=self.comm)
+        # solve_evp needs complex fields: it sets self._complex in its copy of the model
+        Fourier = de.ComplexFourier if self._complex else de.RealFourier
+        kinds = [Fourier]*(self.dim - 1) + [de.ChebyshevT if self.bounded else Fourier]
+        self.bases = tuple(kind(self.coords[name], size=N, bounds=(0, L), dealias=self.dealias)
+                           for kind, name, N, L in zip(kinds, names, self.sizes, self.bounds))
 
     def build_fields(self):
         self.p = self.dist.Field(name='p', bases=self.bases)
         self.u = self.dist.VectorField(self.coords, name='u', bases=self.bases)
         self.b = self.dist.Field(name='b', bases=self.bases)
-        self.fields = [self.u, self.b]          # state seen by the ECS solver; velocity first
-        self.eq_fields = []                     # base-state fields of an EVP, if any
+        self.fields = [self.u, self.b]          # the state vector; velocity first
+        self.eq_fields = []                     # base-state fields of an eigenvalue problem, if any
+
+    def build_ivp_problem(self):
+        tau_p = self.dist.Field(name='tau_p')
+        tau_u = self.dist.VectorField(self.coords, name='tau_u')
+        tau_b = self.dist.Field(name='tau_b')
+        ez = self.coords.unit_vector_fields(self.dist)[-1]
+        self.Ra_param = self.dist.Field(name='Ra_param'); self.Ra_param['g'] = self.params['Ra']
+
+        ns = {'Ra': self.Ra_param, 'ez': ez, 'w': self.u @ ez}
+        self.ivp_problem = de.IVP([self.p, self.u, self.b, tau_p, tau_u, tau_b], namespace=ns)
+        self.ivp_problem.add_equation("trace(grad(u)) + tau_p = 0")
+        self.ivp_problem.add_equation("integ(p) = 0")
+        self.ivp_problem.add_equation("dt(u) + grad(p) - lap(u) - Ra*b*ez + tau_u = - u@grad(u)")
+        self.ivp_problem.add_equation("dt(b) - lap(b) - w + tau_b = - u@grad(b)")
+        self.ivp_problem.add_equation("integ(u) = 0")
+        self.ivp_problem.add_equation("integ(b) = 0")
+
+    def get_flow_properties(self):
+        ez = self.coords.unit_vector_fields(self.dist)[-1]
+        Nu = (1 + de.Average((self.u @ ez)*self.b)).evaluate()['g'].real
+        return {'Nu': float(Nu.item())} if self.dist.comm.rank == 0 else {}
 ```
 
-Then add `build_ivp_problem` and `get_flow_properties` in the family class or in subclasses, as in Option 1.
+## Register and test
+
+1. Export the class in [`physics/__init__.py`](../physics/__init__.py), and add `'MyModel'` to `__all__` there:
+
+   ```python
+   from .my_model import MyModel
+   ```
+
+2. Run a short simulation before you search for solutions:
+
+   ```python
+   from physics import MyModel
+
+   model = MyModel({'Ra': 1e3, 'Pr': 1.0, 'init_dt': 1e-4}, sizes=(32, 32), bounds=(1.0, 1.0))
+   model.set_initial_conditions('random', scale=1e-3)
+   x = model.flow_map(model.get_state(), 0.01)      # the state after the time 0.01
+   print(model.get_flow_properties())
+   ```
+
+   For a longer run with output see [`examples/simulate.py`](../examples/simulate.py).
+3. Compare with a known result, such as the critical Rayleigh number or a published Nusselt number.
 
 ## What the solver relies on
 
 | Member | Used for |
 |---|---|
-| `self.fields` | the state vector: `get_state` / `set_state` flatten these fields in order |
-| `self.fields[0]` must be the velocity | CFL time stepping and the sign changes of reflections |
-| `build_ivp_problem()` setting `self.ivp_problem` (called when the model is created) | time integration `flow_map` |
-| `self.bases` with a Fourier first ($x$) basis | shifts and reflections in $x$; $z$ may be Fourier (`bounded=False`) or Chebyshev (`bounded=True`) |
-| `get_flow_properties()` returning a dict of floats | logs and `flow_properties.csv` |
-| parameters as `<name>_param` fields | continuation in that parameter via `set_param` |
-| `self.dist` created only once in `create_domain` | geometry continuation rebuilds the domain; re-creating the distributor leaks MPI communicators |
+| `self.fields` | the state vector: `get_state` and `set_state` go through these fields in order |
+| `self.fields[0]` must be the velocity | choice of the time step (CFL), and the sign changes of reflections |
+| `build_ivp_problem()` setting `self.ivp_problem` (called when the model is created) | running the flow, `flow_map` |
+| `self.bases` with a Fourier basis first ($x$) | shifts and reflections in $x$. The last one ($z$) may be Fourier (`bounded=False`) or Chebyshev (`bounded=True`) |
+| `get_flow_properties()` returning a dictionary of numbers | logs and `flow_properties.csv` |
+| parameters as `<name>_param` fields | continuation in that parameter, through `set_param` |
+| `self.dist` created only once in `create_domain` | continuation in the size of the box creates the domain again; a new distributor each time leaks MPI communicators |
 
-Optional:
-- `set_snapshots`, `set_flowproperties`, `set_meanprofiles(solver, sim_dt, max_writes, mode)`: add Dedalus file handlers; used by simulations and, when `save_snapshots` etc. are on, to save the time history of a converged TW / PO / RPO. See [`physics/salt_finger.py`](../physics/salt_finger.py).
-- `build_evp_problem(self, coupled=True)`: the IVP linearised about a base state, **returning** a `de.EVP`, for `model.solve_evp(...)` and `stability_method='evp'`. Replace `dt(q)` by `sigma*q - c@grad(q)` and each nonlinear term by its linearisation, e.g. `u@grad(u)` by `u@grad(u_eq) + u_eq@grad(u)`. Take the base fields from `self.evp_base_fields(coupled)` (full fields, or z-only copies for horizontally uniform base states) and the frame velocity `c` from `self.evp_frame_velocity()`. See [`physics/salt_finger.py`](../physics/salt_finger.py) and [`physics/thermohaline_shear.py`](../physics/thermohaline_shear.py).
-- `preview()`: quick plot of the current state.
+`set_param` changes only the field `<name>_param`. If your model computes something else from a parameter, such as a background flow, write it into the equations with the `<name>_param` field, so that it follows.
+
+## Optional parts
+
+**Output of simulations.** `set_snapshots`, `set_flowproperties` and `set_meanprofiles(solver, sim_dt, max_writes, mode)` add Dedalus file handlers. Simulations use them. With `save_snapshots` etc. they also save the time history of a converged traveling wave or periodic orbit. See [`physics/salt_finger.py`](../physics/salt_finger.py).
+
+**Eigenvalue problem.** `build_evp_problem(self, coupled=True)` gives the equations linearised about a base state. It is needed for `model.solve_evp(...)` and `stability_method='evp'`, and must **return** a `de.EVP`. To get it from the equations of `build_ivp_problem`:
+
+1. Replace `dt(q)` by `sigma*q - c@grad(q)`.
+2. Replace each nonlinear term by its linearisation, e.g. `u@grad(u)` by `u@grad(u_eq) + u_eq@grad(u)`, and move it to the left side.
+3. Take the base fields from `self.evp_base_fields(coupled)`: full fields, or copies that depend on $z$ only, for base states that do not vary horizontally.
+4. Take the frame velocity `c` from `self.evp_frame_velocity()`.
+
+See [`physics/salt_finger.py`](../physics/salt_finger.py) and [`physics/thermohaline_shear.py`](../physics/thermohaline_shear.py).
+
+**Preview.** `preview()` makes a quick plot of the current state. `FluidModel` has one that shows the last field of `self.fields`.
+
+**Background flow that depends on $z$.** If the box is periodic in $z$ and the equations contain a function of $z$, set `z_shift_symmetry = False` in the class: a solution shifted in $z$ is then no longer a solution.
 
 ### Slowly diffusing scalars
 
-For the option [`advdiff_precond`](preconditioning.md#2-advectiondiffusion-preconditioning-advdiff_precond), name the scalars that diffuse slowly, with their diffusivities in the units of the model:
+The option [`advdiff_precond`](preconditioning.md#2-advectiondiffusion-preconditioning-advdiff_precond) helps when something diffuses slowly. Name these scalars, with their diffusivities in the units of the model:
 
 ```python
 class MyModel(FluidModel):
@@ -102,14 +200,8 @@ class MyModel(FluidModel):
         return {'te': 1/np.sqrt(self.params['Pr']*self.params['Ra'])}      # field name: diffusivity
 ```
 
-Each must obey $\partial_t s + (U + u)\cdot\nabla s = \kappa\nabla^2 s$ + linear terms, with $s = 0$ on walls. A background flow $U$ belongs in `self.shear_velocity` (set it in `build_ivp_problem`). Models with a `salt_diffusivity` name `sa` automatically.
+Each must obey
 
-## Register the model
+$$\partial_t s + (U + u)\cdot\nabla s = \kappa\nabla^2 s + \text{linear terms},$$
 
-Export the class in [`physics/__init__.py`](../physics/__init__.py) so it can be imported as `from physics import MyModel`:
-
-```python
-from .my_model import MyModel
-```
-
-and add `'MyModel'` to `__all__`. Then check it with a short simulation (as in [`examples/simulate.py`](../examples/simulate.py)) before searching for ECS.
+with $s = 0$ on walls. A background flow $U$ belongs in `self.shear_velocity` (set it in `build_ivp_problem`). Models with a `salt_diffusivity` name `sa` automatically.

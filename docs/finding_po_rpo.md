@@ -1,13 +1,25 @@
 # Finding periodic orbits from turbulence
 
-This guide goes from a turbulent simulation to converged periodic orbits (PO) and relative periodic orbits (RPO): run the flow through a Poincaré section, find near-recurrences, build the best initial guess, and converge it with Newton, by single or multiple shooting. The API of each tool is in [ECS solver](ecs_solver.md); this page is about how to use them together and which choices matter.
+This guide goes from a turbulent simulation to converged periodic orbits (PO) and relative periodic orbits (RPO, which come back shifted sideways). It is for you if you have a running flow and no first guess. It shows how to use the tools together and which choices matter; [Tools](tools.md) and [ECS solver](ecs_solver.md) list their arguments.
 
 ```
 turbulent run ──► Poincaré section ──► recurrence search ──► guess (Tp, shift, segments) ──► Newton ──► check
  (attractor)       crossings x_n        best (i, j, Tp, a)     single / multiple shooting
 ```
 
-**Status.** Steps 1–5 and 7–8 work with the current code (single and multiple shooting from one crossing state). The improved multi-snapshot guesses of step 6 (spreading the closing defect, averaging several passes) need `solve` to accept user-supplied segments, which it does not yet: their recipes are given so you know what they do, marked *not yet supported*. Multiple shooting has been verified on converged orbits (PO3, RPO2) but not yet from a rough guess.
+| Step | What you do | What you get |
+|---|---|---|
+| [0](#step-0-set-up-the-model) | set up the model | |
+| [1](#step-1-get-onto-the-turbulent-attractor) | run until the flow is fully turbulent | a starting state |
+| [2](#step-2-choose-the-section) | choose a quantity to watch, and its level | the section |
+| [3](#step-3-run-the-section) | run the flow, record the crossings | a few hundred states |
+| [4](#step-4-search-for-near-recurrences) | compare them in pairs | the best near-repeats: state, period, shift |
+| [5](#step-5-choose-the-number-of-segments) | estimate how unstable the flow is | the number of segments |
+| [6](#step-6-build-the-initial-guess) | build the initial guess | |
+| [7](#step-7-converge-with-newton) | run Newton | an orbit |
+| [8](#step-8-check-and-catalogue) | check it, compare it with known ones | |
+
+**Status.** Steps 1–5 and 7–8 work with the current code (single and multiple shooting from one crossing state). The improved guesses of step 6, which use several snapshots (spreading the closing defect, averaging several passes), need `solve` to accept user-supplied segments, which it does not yet. Their recipes are given so you know what they do, marked *not yet supported*. Multiple shooting has been verified on converged orbits (PO3, RPO2) but not yet from a rough guess.
 
 **Examples** (run from `examples/`):
 
@@ -23,7 +35,9 @@ A worked example on a real turbulent run is at the [end of this page](#worked-ex
 
 ## Why this works
 
-Turbulence wanders among unstable solutions and passes close to unstable periodic orbits again and again. A near-recurrence, a state that comes back close to itself (up to a shift) after a time $T$, marks such a pass: the orbit nearby has period about $T$. A Poincaré section reduces the continuous trajectory to the discrete crossings $x_1, x_2, \dots$, so near-recurrences are searched among a few hundred states instead of every time step, and all compared states sit at the same phase of the oscillation.
+Turbulence wanders among unstable solutions. Again and again it passes close to an unstable periodic orbit and follows it for a while. During such a pass the flow almost comes back to an earlier state (up to a shift) after a time $T$. This is a **near-recurrence**. It tells us that an orbit with a period of about $T$ is nearby.
+
+Comparing the states of all time steps would be far too much work. A **Poincaré section** picks out a few of them: the states $x_1, x_2, \dots$ at which a chosen quantity passes a fixed value. Then we compare a few hundred states only, and all of them sit at the same phase of the oscillation.
 
 ---
 
@@ -39,14 +53,14 @@ params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 1e-4, 'ext
 model = SaltFinger(params=params, sizes=(128, 128), bounds=(0.8, 1.0))
 ```
 
-- **Resolution.** Use the resolution you will converge at. Recurrences found at a coarser resolution are fine as rough guesses, but then interpolate and reconverge.
-- **Time stepping.** CFL time stepping (`model.use_CFL = True`) is fastest for the long turbulent run. For Newton on PO / RPO the examples use fixed time steps (`use_CFL = False`).
+- **Resolution.** Use the resolution at which you will converge. Recurrences found at a coarser resolution are fine as rough guesses, but then interpolate and reconverge.
+- **Time stepping.** Time steps that adapt to the flow (CFL, `model.use_CFL = True`) are fastest for the long turbulent run. For Newton on PO / RPO the examples use fixed time steps (`use_CFL = False`).
 
 ---
 
 ## Step 1. Get onto the turbulent attractor
 
-Start from a perturbation (or an earlier turbulent state) and discard the transient:
+Start from a perturbation (or an earlier turbulent state). The first part of the run, the *transient*, still remembers the start: discard it.
 
 ```python
 model.set_initial_conditions(mode='random', scale=1e-2)
@@ -55,13 +69,13 @@ x = model.flow_map(x, T_transient)        # e.g. a few hundred eddy turnover tim
 model.save_state('turb/start', x)
 ```
 
-Watch an observable (Ecf, Nu) during the transient and continue until its statistics stop drifting.
+Watch a quantity such as Ecf or Nu. Continue until its statistics stop drifting.
 
 ---
 
 ## Step 2. Choose the section
 
-The section is $g(x) = c$, crossed in one direction. The default observable is the cross-flow energy $E_{cf} = \tfrac12\langle w^2\rangle$, the volume average of the squared vertical velocity (`model.cross_flow_energy()`). Measure $g$ along the trajectory first:
+The section is $g(x) = c$, crossed in one direction. You choose the quantity $g$ (the *observable*) and the level $c$. The usual choice for $g$ is the cross-flow energy $E_{cf} = \tfrac12\langle w^2\rangle$, the volume average of the squared vertical velocity (`model.cross_flow_energy()`). Measure $g$ in a short run first, and take its mean as the level:
 
 ```python
 ecf = lambda m: m.cross_flow_energy()
@@ -73,18 +87,18 @@ level = E.mean()
 
 | Choice | Recommendation | Why |
 |---|---|---|
-| Observable $g$ | `cross_flow_energy()` (default), or another volume average | invariant under shifts, so drifting RPOs cross at a well-defined phase |
-| `level` | near the mean of $g$ | crossed often and transversally; near the minimum or maximum crossings are grazing and badly conditioned |
+| Observable $g$ | `cross_flow_energy()`, or another volume average | shifts do not change it, so drifting RPOs cross at a well-defined phase |
+| `level` | near the mean of $g$ | the flow crosses it often and steeply; near the minimum or maximum it only grazes the section, and the crossings are badly conditioned |
 | `direction` | `+1` | one crossing per oscillation; `0` doubles the number |
 | `check_every` | `1` | crossings between checks can be missed |
 
-Any scalar of the current state can be used, as long as it is evaluated on field copies (it runs between time steps; see [ECS solver](tools.md#poincaré-sections-and-recurrence-search)). A hyperplane through a known state, `lambda m: np.dot(m.current_state() - x_ref, n)`, gives a classical linear section.
+You can use any number computed from the current state, as long as it is evaluated on field copies, because it runs between time steps (see [Tools](tools.md#poincaré-sections-and-recurrence-search)). A hyperplane through a known state, `lambda m: np.dot(m.current_state() - x_ref, n)`, gives a classical linear section.
 
 ---
 
 ## Step 3. Run the section
 
-Long runs are best done in chunks: each chunk saves its crossings, and the next chunk starts from where the last one ended.
+Do long runs in chunks. Each chunk saves its crossings, and the next chunk starts where the last one ended.
 
 ```python
 section = PoincareSection(model, ecf, level=level, direction=+1)
@@ -98,10 +112,11 @@ for chunk in range(n_chunks):
     t0 += T_chunk
 ```
 
-- `run` returns the crossings refined to $|g - c| \le 10^{-10}$ (relative). It keeps every crossing state in memory: about 0.5 MB each for SaltFinger at 128², so a few hundred crossings per chunk are fine.
-- With `odir` each chunk writes `crossings.csv` and the states `crossing_<i>`, so the search of step 4 can be redone later without rerunning (see below).
-- How long to run: long enough to see each orbit you care about several times. A useful estimate is a few hundred crossings.
-- Times are measured from the start of each `run` call: add the chunk's start time `t0`, as in the loop above.
+- **How long?** Long enough to see each orbit you care about several times. A useful estimate is a few hundred crossings.
+- **Times** are measured from the start of each `run` call. Add the start time `t0` of the chunk, as in the loop above.
+- **Precision.** `run` returns the crossings refined to $|g - c| \le 10^{-10}$ (relative).
+- **Memory.** `run` keeps every crossing state in memory: about 0.5 MB each for SaltFinger at 128², so a few hundred crossings per chunk are fine.
+- **Files.** With `odir` each chunk writes `crossings.csv` and the states `crossing_<i>`, so you can repeat the search of step 4 later without running the flow again.
 
 ### Output files
 
@@ -122,11 +137,13 @@ i, t, g
 2, 2.187024737543101e-01, 4.043179933487810e+01
 ```
 
-- `g` is the section level, the mean Ecf $= 40.4317993\ldots$ of the probe run, in every row to $5 \times 10^{-10}$ ($10^{-11}$ relative): the refinement places each crossing on the section instead of at the nearest time step.
-- The intervals $0.1448998 - 0.0710972 = 0.0738027$ and $0.2187025 - 0.1448998 = 0.0738027$ are the period of RPO2 ($T_p = 0.0738026534$) to $10^{-9}$: one upward crossing per period.
-- The first crossing is at $t = 0.071$, not 0: the run starts from the stored state, which is not on the section, and Ecf first rises through the level at about $0.96\,T_p$.
+How to read it:
 
-On a turbulent run the file has hundreds of rows with irregular intervals; the near-recurrences among the saved states are what step 4 finds. To redo that search later, load the states back:
+- **Column `g`** is the section level in every row, the mean Ecf $= 40.4317993\ldots$ of the probe run, to $5 \times 10^{-10}$ ($10^{-11}$ relative). The refinement places each crossing on the section instead of at the nearest time step.
+- **The time between crossings** is the period. $0.1448998 - 0.0710972 = 0.0738027$ and $0.2187025 - 0.1448998 = 0.0738027$ agree with the period of RPO2 ($T_p = 0.0738026534$) to $10^{-9}$: one upward crossing per period.
+- **The first crossing** is at $t = 0.071$, not 0. The run starts from the stored state, which is not on the section, and Ecf first rises through the level at about $0.96\,T_p$.
+
+On a turbulent run the file has hundreds of rows with irregular intervals. Step 4 finds the near-recurrences among the saved states. To redo that search later, load the states back:
 
 ```python
 import numpy as np
@@ -144,6 +161,8 @@ times = t0 + rows[:, 1]
 
 ## Step 4. Search for near-recurrences
 
+Compare all pairs of crossings and keep the closest ones. If the orbit may drift, each pair is compared after the best shift.
+
 ```python
 best = recurrence_search(model, states, times, shift_axes=('x',), T_min=0.0, T_max=T_max, n_best=20)
 for r in best:
@@ -157,36 +176,54 @@ for r in best:
 | RPO drifting in z (periodic z) | `('z',)` | returns `az` |
 | drift in both | `('x', 'z')` | returns both |
 
-The distance is $d_{ij} = \min_a \lVert S(a)x_j - x_i\rVert / \lVert x_i\rVert$ with $S(a)f(x) = f(x + aL)$, the shift convention of `ECSSolver`: `Tp` and `ax`, `az` are its starting values directly. Reading the results:
+The distance is $d_{ij} = \min_a \lVert S(a)x_j - x_i\rVert / \lVert x_i\rVert$ with $S(a)f(x) = f(x + aL)$. `ECSSolver` shifts in the same way, so `Tp`, `ax` and `az` are its starting values directly.
 
-- **`T_max` is essential.** Every multiple of a period is a recurrence too. Set it to about 1.5 times the longest period of interest; search several windows (`T_min`, `T_max`) for orbits of different lengths.
-- **What distance is good enough.** Rules of thumb, not guarantees: $d \lesssim 0.05$ is an excellent guess, $0.05$–$0.2$ is worth trying (multiple shooting helps most here), $d \gtrsim 0.3$ rarely converges. Converged orbits give $d \sim 10^{-8}$.
-- **The same orbit appears many times.** Pairs with nearly equal `Tp` and small mutual distance $d(x_i, x_{i'})$ are passes near one orbit. Keep the smallest distance of each group; the other passes are useful for averaging (step 6c).
-- **Symmetric orbits.** An orbit symmetric over half a period crosses the section twice per period (PO3 does). The search still finds the full period, because the two half-period states differ by the symmetry. To find the half-period relation itself, compare with the symmetry applied:
+**Always set `T_max`.** Every multiple of a period is a recurrence too. Set it to about 1.5 times the longest period of interest. For orbits of different lengths, search several windows (`T_min`, `T_max`).
 
-  ```python
-  from physics import Symmetry
-  sigma = Symmetry(sx=-1, sz=-1)                        # the suspected symmetry
-  d, a = shifted_distance(model, states[i], model.apply_symmetry(states[j], sigma), ('x',))
-  ```
+**What distance is good enough?** Rules of thumb, not guarantees:
 
-  If a symmetry is confirmed, impose it in Newton (`solver.sigma`, step 7): it removes neutral directions and usually speeds up convergence.
+| Distance $d$ | Meaning |
+|---|---|
+| $\sim 10^{-8}$ | a converged orbit |
+| $\lesssim 0.05$ | an excellent guess |
+| $0.05$–$0.2$ | worth trying (multiple shooting helps most here) |
+| $\gtrsim 0.3$ | rarely converges |
+
+**The same orbit appears many times.** Pairs with nearly equal `Tp` and small mutual distance $d(x_i, x_{i'})$ are passes near one orbit. Keep the smallest distance of each group. The other passes are useful for averaging (step 6c).
+
+**Symmetric orbits.** An orbit symmetric over half a period crosses the section twice per period (PO3 does). The search still finds the full period, because the two half-period states differ by the symmetry. To find the half-period relation itself, apply the symmetry before comparing:
+
+```python
+from physics import Symmetry
+sigma = Symmetry(sx=-1, sz=-1)                        # the suspected symmetry
+d, a = shifted_distance(model, states[i], model.apply_symmetry(states[j], sigma), ('x',))
+```
+
+If a symmetry is confirmed, impose it in Newton (`solver.sigma`, step 7). It removes neutral directions and usually speeds up convergence.
 
 ### Example: RPO2
 
 ![Poincaré section and recurrence plot of RPO2](media/poincare_rpo2.png)
 
-On the converged relative periodic orbit RPO2 (Lx = 0.8, [poincare_recurrence.py](../examples/poincare_recurrence.py)), the section at the mean of Ecf is crossed upwards once per period (left; crossings 0.0738027 apart). The recurrence plot (right) shows the distance between every pair of states along the orbit with the x-shift removed: besides the trivial main diagonal, the dark diagonals at $t_j - t_i = T_p, 2T_p$ are the returns, and on a turbulent run they would be the short dark streaks to look for. The recurrence search on the crossings returns $T_p = 0.073803$ and $a_x = +0.5000$ at distance $10^{-8}$–$10^{-12}$ (round-off, as the orbit is converged); Newton from that crossing converges to $T_p = 0.0738026534$ in two iterations (residual $1.2 \times 10^{-5} \to 3.4 \times 10^{-9} \to 1.7 \times 10^{-10}$).
+This is the converged relative periodic orbit RPO2 (Lx = 0.8, [poincare_recurrence.py](../examples/poincare_recurrence.py)).
+
+- **Left:** the section at the mean of Ecf is crossed upwards once per period (crossings 0.0738027 apart).
+- **Right:** the recurrence plot shows the distance between every pair of states along the orbit, with the x-shift removed. The main diagonal is trivial. The dark diagonals at $t_j - t_i = T_p, 2T_p$ are the returns. On a turbulent run, look for short dark streaks instead.
+- **The search** on the crossings returns $T_p = 0.073803$ and $a_x = +0.5000$ at distance $10^{-8}$–$10^{-12}$ (round-off, as the orbit is converged).
+- **Newton** from that crossing converges to $T_p = 0.0738026534$ in two iterations (residual $1.2 \times 10^{-5} \to 3.4 \times 10^{-9} \to 1.7 \times 10^{-10}$).
 
 ---
 
 ## Step 5. Choose the number of segments
 
-A correction to the initial state is amplified by about $e^{\lambda T_p}$ over one period, where $\lambda$ is the largest Lyapunov or Floquet exponent. Single shooting works well while $\lambda T_p \lesssim 2$–$3$. Otherwise split the period into $m$ segments with
+Newton changes the initial state and looks at what happens one period later. On an unstable orbit a small change grows by about $e^{\lambda T_p}$ in that time, where $\lambda$ is the largest Lyapunov or Floquet exponent (the growth rate of small disturbances). If this factor is large, the problem becomes hard to solve.
+
+- **$\lambda T_p \lesssim 2$–$3$:** *single shooting* works well. The orbit is computed in one piece.
+- **Otherwise:** use *multiple shooting*. Split the period into $m$ segments with
 
 $$m \approx \lceil \lambda T_p / 1.5 \rceil,$$
 
-so each segment amplifies perturbations by a factor of a few at most. Estimate $\lambda$ from two nearby turbulent trajectories:
+so that each segment amplifies perturbations by a factor of a few at most. Estimate $\lambda$ from two turbulent trajectories that start close together:
 
 ```python
 xa = states[i]
@@ -199,23 +236,27 @@ lam = np.log(np.linalg.norm(xb - xa)/d0)/t
 m = max(1, int(np.ceil(lam*Tp/1.5)))
 ```
 
-More segments cost no extra integration per Jacobian-vector product (the segments cover one period in total), but the unknowns and the Krylov basis grow $m$-fold: `krylov_dim` vectors of $m N$ numbers, about 0.4 GB for $m = 4$ and `krylov_dim = 50` at 128².
+**What more segments cost.** No extra integration per Jacobian-vector product, since the segments cover one period in total. But the unknowns and the Krylov basis grow $m$-fold: `krylov_dim` vectors of $m N$ numbers, about 0.4 GB for $m = 4$ and `krylov_dim = 50` at 128².
 
 ---
 
 ## Step 6. Build the initial guess
 
+With the current code there is nothing to do here: go on to step 7 with the crossing state (6a). Sections 6b and 6c describe better guesses for the future.
+
 ### 6a. Segments from the crossing state (supported)
 
-Pass the crossing state $x_i$, `Tp` and the shift; the solver integrates it to build the segments,
+Pass the crossing state $x_i$, `Tp` and the shift. The solver integrates it to build the segments,
 
 $$x_{k+1} = F^{\tau}(x_k),\qquad \tau = T_p/m,\qquad k = 1, \dots, m-1.$$
 
-These follow the turbulent run itself from $t_i$ to $t_i + (m-1)\tau$ (up to time-stepping differences, as the crossing state is refined). The inner joins start at zero and the whole mismatch, about the recurrence distance, is in the closing join $x_1 - \sigma S(a)F^{\tau}(x_m)$. Even with the same guess as single shooting, multiple shooting gives Newton a better-conditioned problem: the segments can move independently and corrections are amplified over $\tau$, not $T_p$.
+These follow the turbulent run itself from $t_i$ to $t_i + (m-1)\tau$ (up to time-stepping differences, as the crossing state is refined). The joins between the segments start at zero. The whole mismatch, about the recurrence distance, is in the closing join $x_1 - \sigma S(a)F^{\tau}(x_m)$.
+
+Multiple shooting helps even with the same guess as single shooting. The segments can move independently, and corrections are amplified over $\tau$, not $T_p$, so Newton gets a better-conditioned problem.
 
 ### 6b. Spread the closing defect (*not yet supported*)
 
-With a rough recurrence the closing join carries all the error, $D = x_1 - S(a)\,x(t_j)$. Distributing it over the segments starts every join with an error of about $|D|/m$ instead of $|D|$:
+With a rough recurrence the closing join carries all the error, $D = x_1 - S(a)\,x(t_j)$. Distribute it over the segments, and every join starts with an error of about $|D|/m$ instead of $|D|$:
 
 $$x_k \leftarrow x(t_i + (k-1)\tau) + \frac{k-1}{m}\, S\!\left(-\tfrac{k-1}{m}a\right) D,\qquad k = 1, \dots, m.$$
 
@@ -223,12 +264,15 @@ The shift $S(-(k-1)a/m)$ moves the correction into the frame of segment $k$, whi
 
 ### 6c. Average several passes (*not yet supported*)
 
-When the search finds several passes near the same orbit (step 4), align them at the section, remove the drift with `shifted_distance`, and average the snapshots at each phase $t_i + k\tau$. The random deviations of the individual passes partly cancel, so the average is closer to the orbit than any single pass.
+The search may find several passes near the same orbit (step 4). Align them at the section, remove the drift with `shifted_distance`, and average the snapshots at each phase $t_i + k\tau$. The random deviations of the individual passes partly cancel, so the average is closer to the orbit than any single pass.
 
 ### 6d. Other sources of segments
 
-- Converged segments of a neighbouring parameter value (continuation), a coarser grid (interpolated), or a related orbit (period doubling: perturb along the critical Floquet vector and use $2m$ segments over two periods).
-- `Continuation` currently re-splits each predicted point by integrating $x_1$.
+- Converged segments of a neighbouring parameter value (continuation).
+- Converged segments of a coarser grid (interpolated).
+- A related orbit. For period doubling: perturb along the critical Floquet vector and use $2m$ segments over two periods.
+
+`Continuation` currently re-splits each predicted point by integrating $x_1$.
 
 ---
 
@@ -246,7 +290,7 @@ xi, success, residual, norm, props = solver.solve(x0=states[r['i']], Tsearch=Tru
                                                   Rxsearch=True, Tp=r['Tp'], ax=r['ax'])
 ```
 
-For a PO drop `Rxsearch` and `ax`; with `m = 1` (or `ECSSolver`) this is single shooting.
+For a PO drop `Rxsearch` and `ax`. With `m = 1` (or `ECSSolver`) this is single shooting.
 
 | Option | Recommendation |
 |---|---|
@@ -254,19 +298,25 @@ For a PO drop `Rxsearch` and `ax`; with `m = 1` (or `ECSSolver`) this is single 
 | `trust_radius` | the trust region bounds the whole step over all $m$ segments: scale the single-shooting value by about $\sqrt{m}$ |
 | `tol` | `1e-9` as in the examples; the residual adds the mismatches of all segments |
 | `krylov_dim` | 50; raise it if the GMRES error stays large |
-| `max_iter` | 20–30; hookstep iterations from rough guesses are slow at first, then fast |
+| `max_iter` | 20–30; from a rough guess the first steps are slow, the last ones fast |
 
-Signs of trouble: the trust radius shrinks to `trust_radius_min` without progress (guess too far: try the next recurrence, more segments, or 6b once available), `Tp` drifts to a multiple or a fraction of the guess (another orbit, or the half-period symmetry), or the residual stalls around $10^{-4}$–$10^{-6}$ (resolution or time step too coarse: check the spectra, reduce `init_dt`).
+**Signs of trouble:**
+
+| What you see | Likely reason | What to try |
+|---|---|---|
+| the trust radius shrinks to `trust_radius_min` without progress | the guess is too far away | the next recurrence, more segments, or 6b once available |
+| `Tp` drifts to a multiple or a fraction of the guess | another orbit, or the half-period symmetry | check which orbit it is (step 8) |
+| the residual stalls around $10^{-4}$–$10^{-6}$ | resolution or time step too coarse | check the spectra, reduce `init_dt` |
 
 ---
 
 ## Step 8. Check and catalogue
 
-- **Converged?** `success` and `residual < tol`; `output.log` in `odir` lists every iteration.
-- **Single-shooting check.** Rerun the converged $x_1$ with `ECSSolver`: the initial residual should be at the same level.
-- **Stability.** With `computeStability` the Floquet multipliers are computed on the full period. Count the unstable ones; one unstable direction marks an edge-state candidate.
-- **New or known?** Compare with the solutions you already have, with the shift removed: `shifted_distance(model, x_new, x_known, ('x',))[0] < 1e-6` means the same orbit. Different crossing states of one orbit match only after integrating to the same phase.
-- **Time history.** On convergence the solver saves the solution, the snapshots and flow properties of the orbit (`save_snapshots`, `save_flowproperties`) for videos and averages.
+1. **Converged?** Look at `success` and `residual < tol`. `output.log` in `odir` lists every iteration.
+2. **Single-shooting check.** Rerun the converged $x_1$ with `ECSSolver`: the initial residual should be at the same level.
+3. **Stability.** With `computeStability` the Floquet multipliers are computed on the full period. Count the unstable ones. One unstable direction marks an edge-state candidate.
+4. **New or known?** Compare with the solutions you already have, with the shift removed: `shifted_distance(model, x_new, x_known, ('x',))[0] < 1e-6` means the same orbit. Different crossing states of one orbit match only after integrating to the same phase.
+5. **Time history.** On convergence the solver saves the solution. Set `model.save_snapshots = True` and `model.save_flowproperties = True` before the run to also save the snapshots and flow properties of the orbit, for videos and averages.
 
 ---
 
@@ -278,38 +328,60 @@ Signs of trouble: the trust radius shrinks to `trust_radius_min` without progres
 | Recurrence search | $n^2/2$ comparisons of $n$ crossings, one FFT each with shifts: seconds to minutes for a few hundred crossings |
 | Newton | per iteration about `krylov_dim` integrations over one period (any $m$), plus the trust-region trials |
 
-At 128², one period of PO3 ($T_p = 0.215$, $\Delta t = 3 \times 10^{-4}$) takes about 30 s on one core, so a Newton iteration with 20–50 Krylov vectors takes 10–25 minutes; run Newton with MPI on a cluster.
+At 128², one period of PO3 ($T_p = 0.215$, $\Delta t = 3 \times 10^{-4}$) takes about 30 s on one core. A Newton iteration with 20–50 Krylov vectors therefore takes 10–25 minutes. Run Newton with MPI on a cluster.
 
 ---
 
 ## Worked example: Lx = 0.6 salt-finger DNS
 
-A chaotic DNS of `SaltFinger` (Ra = 1e5, Pr = 7, τ = 0.01, Rρ = 40, Lx = 0.6, 128²) with snapshots written every 0.1 for t = 0–335. It shows what such a search finds in practice, including what goes wrong. Newton has not yet been run on any of the candidates below, so none is a confirmed solution.
+This example shows what such a search finds in practice, including what goes wrong. The run is a chaotic DNS of `SaltFinger` (Ra = 1e5, Pr = 7, τ = 0.01, Rρ = 40, Lx = 0.6, 128²) with snapshots written every 0.1 for t = 0–335. Newton has not yet been run on any of the candidates below, so none is a confirmed solution.
 
-**Check the run first.** Ecf grows by a factor 1.3 per snapshot from t ≈ 300.5 and is NaN from t = 303.5: a numerical blow-up. The analysis uses t = 20–298.
+The distances, recurrences, slow points and visits come from the snapshot-series tools `lag_distances`, `recurrences`, `slow_points`, `reference_distances` and `nearest_solution` (see [Snapshot series](tools.md#snapshot-series-recurrences-slow-points-and-visits)).
 
-The distances, recurrences, slow points and visits below come from the snapshot-series tools `lag_distances`, `recurrences`, `slow_points`, `reference_distances` and `nearest_solution` (see [Snapshot series](tools.md#snapshot-series-recurrences-slow-points-and-visits)).
+### Check the run first
 
-**Snapshots alone are too coarse for periodic orbits.** Consecutive snapshots differ by 25–90 % in norm, so a stored-snapshot recurrence cannot get much closer than that, and the long leave-and-return recurrences that the search does find (Tp = 2–5) all start and end in the same region with random shifts: excursions, not orbits. Periodic orbits need the section to be run at every time step (step 3) on re-runs of chosen windows.
+Ecf grows by a factor 1.3 per snapshot from t ≈ 300.5 and is NaN from t = 303.5: a numerical blow-up. The analysis uses t = 20–298.
 
-**Slow points give equilibrium and traveling-wave candidates.** The shift-removed change per snapshot, $\min_a \lVert S(a)x(t+\Delta t) - x(t)\rVert/\lVert x(t)\rVert$, is small where the flow lingers near an equilibrium or traveling wave (the drift over $\Delta t$ gives its speed). The slowest snapshots, grouped when they are within 0.15 of each other up to shifts and reflections, form a few clusters; comparing them with the known solutions at Lx = 0.6 separates known from new:
+### Snapshots alone are too coarse for periodic orbits
+
+Consecutive snapshots differ by 25–90 % in norm, so a stored-snapshot recurrence cannot get much closer than that. The search does find long leave-and-return recurrences (Tp = 2–5), but they all start and end in the same region with random shifts: excursions, not orbits. Periodic orbits need the section at every time step (step 3), on re-runs of chosen windows.
+
+### Slow points give equilibrium and traveling-wave candidates
+
+Near an equilibrium or a traveling wave the flow lingers. There the shift-removed change per snapshot, $\min_a \lVert S(a)x(t+\Delta t) - x(t)\rVert/\lVert x(t)\rVert$, is small, and the drift over $\Delta t$ gives the speed of the wave. The slowest snapshots, grouped when they are within 0.15 of each other up to shifts and reflections, form a few clusters. Comparing them with the known solutions at Lx = 0.6 separates known from new:
 
 ![Candidate states from the DNS next to the known WF](media/dns_lx0.6_candidate_states.webp)
 
-Cluster 0 is the known equilibrium WF (0.065 away), which validates the method. Clusters 1–3 have the chevron shape of WF but higher Ecf and sharper salinity fronts, 0.19–0.33 from every known solution: candidates for a WF-family branch, an equilibrium (cluster 1) and traveling waves in z (clusters 2, 3, with drifts $c_z \approx \pm 0.06$–$0.09$). The quiet episode (right, own colour scale) is a weak state of different shape.
+- **Cluster 0** is the known equilibrium WF (0.065 away), which validates the method.
+- **Clusters 1–3** have the chevron shape of WF but higher Ecf and sharper salinity fronts, 0.19–0.33 from every known solution. They are candidates for a WF-family branch: an equilibrium (cluster 1) and traveling waves in z (clusters 2, 3, with drifts $c_z \approx \pm 0.06$–$0.09$).
+- **The quiet episode** (right, own colour scale) is a weak state of different shape.
 
 ![Ecf of the DNS and its visits near each candidate](media/dns_lx0.6_candidate_timeline.webp)
 
 ![Distance of the DNS to each candidate](media/dns_lx0.6_candidate_distance.webp)
 
-The distance to clusters 0–3 dips at the same times, once per burst of Ecf: they are one region of state space that the flow crosses repeatedly, and which cluster a pass falls into depends on how close it gets. The quiet episodes (t ≈ 92–100, 283–296, Ecf ≈ 0.2–0.4) are each followed by a visit near WF.
+The distance to clusters 0–3 dips at the same times, once per burst of Ecf. They are one region of state space that the flow crosses repeatedly, and which cluster a pass falls into depends on how close it gets. The quiet episodes (t ≈ 92–100, 283–296, Ecf ≈ 0.2–0.4) are each followed by a visit near WF.
 
-**Rank the candidates before running Newton.** The relative residual $\lVert x - G(x)\rVert/\lVert x\rVert$ of a candidate over $T_p = 0.2$ costs seconds and compares directly with a known solution: the pass 0.065 from WF gives 0.054, cluster 1 (t = 283.1) gives 0.071, the best traveling-wave candidate 0.181, and the quiet episodes 0.45–0.86, too far from an equilibrium or traveling wave.
+### Rank the candidates before running Newton
 
-**The Ecf peak-to-peak map points to periodic orbits.** Successive maxima of Ecf (reliable at the 0.1 sampling, since Ecf varies slowly) plotted against each other:
+The relative residual $\lVert x - G(x)\rVert/\lVert x\rVert$ of a candidate over $T_p = 0.2$ costs seconds and compares directly with a known solution:
+
+| Candidate | Relative residual |
+|---|---|
+| the pass 0.065 from WF | 0.054 |
+| cluster 1 (t = 283.1) | 0.071 |
+| the best traveling-wave candidate | 0.181 |
+| the quiet episodes | 0.45–0.86: too far from an equilibrium or traveling wave |
+
+### The Ecf peak-to-peak map points to periodic orbits
+
+Plot each maximum of Ecf against the next one (reliable at the 0.1 sampling, since Ecf varies slowly):
 
 ![Ecf peak-to-peak return map of the DNS](media/dns_lx0.6_ecf_peak_map.webp)
 
-The bursts (Ecf ≈ 1–20) form a structureless cloud. The quiet episodes (Ecf < 1) lie along the diagonal with peak spacing 0.2–0.6 and slowly growing peaks, as a trajectory spiralling away from a weakly unstable oscillation does: the windows to re-run with a section at every step, as candidates for a weak periodic orbit.
+The bursts (Ecf ≈ 1–20) form a structureless cloud. The quiet episodes (Ecf < 1) lie along the diagonal with peak spacing 0.2–0.6 and slowly growing peaks, as a trajectory spiralling away from a weakly unstable oscillation does. These are the windows to re-run with a section at every step, as candidates for a weak periodic orbit.
 
-**Next steps for this run:** Newton on cluster 1 (equilibrium, from t = 283.1) and on the traveling-wave candidates, with the pass near WF as a control; a fine Poincaré section (steps 2–4) on re-runs of the quiet episodes, then multiple shooting (steps 5–7) on the best recurrences.
+### Next steps for this run
+
+1. Newton on cluster 1 (equilibrium, from t = 283.1) and on the traveling-wave candidates, with the pass near WF as a control.
+2. A fine Poincaré section (steps 2–4) on re-runs of the quiet episodes, then multiple shooting (steps 5–7) on the best recurrences.
