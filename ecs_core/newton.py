@@ -1,32 +1,36 @@
 """
-Newton-Krylov (hookstep) solver for exact coherent states: equilibria (EQ),
-travelling waves (TW), periodic orbits (PO) and relative periodic orbits (RPO).
+The main solver of DECS: finds equilibria, travelling waves and periodic orbits.
 
-Unknowns
+The idea
 --------
-    xi = [x, (Tp), (ax), (ay), (az)]
-x is the flattened flow state (model.get_state()); the period Tp and the shifts
-ax, ay, az are appended only when searched (Tsearch, Rxsearch, ...).
+Let the flow run from a state x for a time Tp, then apply the shift and the symmetry of the
+solution we look for. Call the result G(x). The solution comes back to itself:
 
-Equations
----------
-    residual(xi) = x - G(x),   G(x) = sigma S(ax, ay, az) F^Tp(x)
-(equilibria and travelling waves with stokes_precond_dt: one first-order time step of size stokes_precond_dt, for
-waves in the moving frame, instead of S F^Tp; same solutions, see ECSSolver.__init__)
-(with a SymmetryGroup in solver.sigma: G(x) = P S(ax, ay, az) F^Tp(x), P the projection
-onto the states invariant under all its generators)
-plus one phase condition per searched parameter, orthogonal to the
-corresponding neutral direction (d/dt, d/dx, ...).
+    x - G(x) = 0
 
-Module layout
--------------
-    newton.py     ECSSolver: unknowns, maps G / DG, Jacobian, Newton loop
-    krylov.py     GMRES with hookstep and trust region (pure numpy)
-    advdiff_precond.py   sparse advection-diffusion solve, second preconditioner for stokes_precond_dt
-    stability.py  Floquet stability analysis
-    two_grid.py   stability with a coarse-grid preconditioner
-    stokes_stability.py  stability from single implicit steps (experimental, 2-D equilibria)
-    output.py     run log, CSV and parameter files
+The left side is called the residual. Newton's method starts from a guess and corrects it until
+the residual is (almost) zero.
+
+The unknowns
+------------
+    xi = [x, Tp, ax, ay, az]
+
+x holds all grid values of the flow in one long vector. The period Tp and the shifts ax, ay, az
+(fractions of the box) are part of xi only if the user asks to search for them. Each of them needs
+one extra equation, the phase condition: the correction must not simply move the solution along
+itself in time or in space.
+
+How to read this file
+---------------------
+    1. Options            what the user can set
+    2. The Newton loop    solve() and its steps: start here
+    3. One Newton step    a linear system, solved by GMRES
+    4. The unknowns       between xi and (x, Tp, ax, ay, az)
+    5. The map G          and its derivatives
+    6. Stokes preconditioning    a faster G for equilibria and travelling waves
+    7. After convergence  output and stability
+
+docs/how_newton_works.md explains the same steps in plain words, with the equations.
 """
 import logging
 import numpy as np
@@ -40,421 +44,516 @@ logging.getLogger('solvers').setLevel(logging.WARNING)
 logging.getLogger('subsystems').setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
-# Finite-difference step of DG relative to ||x||: smaller steps are dominated by round-off, larger
-# ones by curvature. Smallest measured error for an equilibrium, a traveling wave and an orbit.
+# Size of the small change of x used for derivatives, relative to the size of x. A smaller change
+# drowns in round-off, a larger one is no longer linear. 1e-7 gave the smallest measured error.
 EPS_REL = 1e-7
 
-# Earlier names of options, still accepted
+# Earlier names of options. They still work, in params and as solver.<name>.
 OLD_NAMES = {'steady_dt': 'stokes_precond_dt', 'steady_krylov_dim': 'stokes_krylov_dim',
              'salt_solve': 'advdiff_precond', 'krylov_reuse': 'krylov_recycle'}
 
 
 class ECSSolver:
+    """Finds a solution of `model` with Newton's method.
+
+        solver = ECSSolver(model, {'tol': 1e-9, 'odir': 'my_run/'})
+        xi, success, residual_norm, x_norm, properties = solver.solve(x0, Tp=1.0)
+    """
+
+    # ==================================================================
+    # 1. Options
+    # ==================================================================
     def __init__(self, model, params=None):
-        p = {OLD_NAMES.get(key, key): value for key, value in (params or {}).items()}
+        """model: a flow model of physics/. params: dictionary of options; those left out keep the
+        default values below. All options are explained in docs/ecs_solver.md."""
+        params = {OLD_NAMES.get(name, name): value for name, value in (params or {}).items()}
         self.model = model
-        # searched unknowns (set again by solve)
-        self.Tsearch = p.get('Tsearch', 0)
-        self.Rxsearch = p.get('Rxsearch', 0)
-        self.Rysearch = p.get('Rysearch', 0)
-        self.Rzsearch = p.get('Rzsearch', 0)
-        self.Tp = p.get('Tp', 0.2)
-        self.ax = p.get('ax', 0.0)
-        self.ay = p.get('ay', 0.0)
-        self.az = p.get('az', 0.0)
-        self.sigma = Symmetry()  # imposed symmetry: a Symmetry or SymmetryGroup (or a list)
-        # output
-        self.odir = p.get('odir', 'ecs_output/')
+        self.sigma = Symmetry()  # symmetry of the solution: a Symmetry, a list of them or a SymmetryGroup
+        self._set_basic_options(params.get)
+        self._set_newton_options(params.get)
+        self._set_stability_options(params.get)
+
+    def _set_basic_options(self, option):
+        """The options that most runs need. option(name, default) reads one of them."""
+        self.odir = option('odir', 'ecs_output/')      # output folder
         self.model.odir = self.odir
-        self.save_ecs_history = p.get('save_ecs_history', False)  # keep solution of every iteration
-        self.save_log = p.get('save_log', True)
-        self.log_filename = p.get('log_filename', 'output.log')
-        # Newton
-        self.tol = p.get('tol', 1e-6)
-        self.max_iter = p.get('max_iter', 20)
-        self.eps_x = p.get('eps_x', None)  # finite-difference step ||eps v|| for DG; None: EPS_REL*||x||
-        self.eps_t = p.get('eps_t', 1e-6)  # time step for d/dt
-        # GMRES + trust region
-        self.krylov_dim = p.get('krylov_dim', 50)
-        self.krylov_dim_min = p.get('krylov_dim_min', 20)
-        self.gmres_min_error = p.get('gmres_min_error', 1e-20)
-        self.trust_radius = p.get('trust_radius', 1.0)
-        self.trust_radius_min = p.get('trust_radius_min', 1e-4)
-        self.trust_radius_max = p.get('trust_radius_max', self.trust_radius)
-        # GMRES: also stop at this relative residual of the linear system (None: min_error only)
-        self.gmres_rel_tol = p.get('gmres_rel_tol', None)
-        # automatic time step: solve() sets the model's init_dt from the initial guess for this CFL
-        # number, e.g. 0.3, and keeps it fixed (None: the init_dt given to the model)
-        self.cfl_number = p.get('cfl_number', None)
-        # precondition each linear solve with the vectors of the previous Newton steps of the same
-        # solve() (krylov.KrylovRecycle): number of (vector, image) pairs kept on rank 0, 0 = off
-        self.krylov_recycle = p.get('krylov_recycle', 0)
-        self._reuse = None
-        # Equilibria and travelling waves (no searched period): Newton on one first-order time step
-        # of size stokes_precond_dt (model.step_map) instead of the flow map over Tp; for waves in the frame
-        # moving with them (_drift, one more step per searched shift). The step is the steady
-        # residual preconditioned by the linear operator (Stokes preconditioning), so one Krylov
-        # vector costs one time step; it needs more vectors (stokes_krylov_dim) and GMRES stops
-        # at the relative residual gmres_rel_tol (1e-3 if None). The solution is accepted on the
-        # usual residual over Tp (waves: or if the rest of it is the time error of the flow map, see
-        # _flow_check). If GMRES does not reach its tolerance within stokes_krylov_dim, or the
-        # residual over Tp stops decreasing, the solve continues with the flow map.
-        self.stokes_precond_dt = p.get('stokes_precond_dt', None)
-        self.stokes_krylov_dim = p.get('stokes_krylov_dim', 200)
-        # with stokes_precond_dt: precondition GMRES also with a sparse solve of the advection-diffusion
-        # equation of the slowly diffusing scalars (model.slow_scalars), with the flow of the state
-        # (advdiff_precond.py)
-        self.advdiff_precond = p.get('advdiff_precond', False)
-        self._advdiff = None
-        self._stokes = False  # True while solve() uses the one-step map
-        # stability
-        self.computeStability = p.get('computeStability', False)
-        self.projectNeutralDrift = p.get('projectNeutralDrift', False)
-        self.Neigen = p.get('Neigen', 50)  # Arnoldi: maximum number of iterations
-        # Arnoldi: stop once the arnoldi_nconv leading modes have relative Ritz residual below
-        # arnoldi_tol (None: always run Neigen iterations)
-        self.arnoldi_tol = p.get('arnoldi_tol', None)
-        self.arnoldi_nconv = p.get('arnoldi_nconv', 5)
-        # Arnoldi start: state vectors close to the wanted modes (None: random start); with
-        # arnoldi_warm_start, each analysis stores its arnoldi_nconv leading modes here for the next
-        self.stability_guess = p.get('stability_guess', None)
-        self.arnoldi_warm_start = p.get('arnoldi_warm_start', False)
-        self.Nsave_modes = p.get('Nsave_modes', 5)  # save only the N most unstable modes (None: all)
-        self.stability_method = p.get('stability_method', 'arnoldi')  # 'arnoldi', 'two-grid', 'evp' or 'stokes'
-        # 'two-grid' (two_grid.py): coarse grid, its time step (None: the model's) and its maximum number
-        # of Arnoldi vectors; Neigen, arnoldi_tol and arnoldi_nconv then refer to the fine grid
-        self.coarse_sizes = p.get('coarse_sizes', 1/2)
-        self.coarse_dt = p.get('coarse_dt', None)
-        self.coarse_krylov = p.get('coarse_krylov', 250)
-        self._coarse = None  # (key, coarse model), see two_grid.py
-        self._coarse_basis = None  # coarse basis of the last analysis, with arnoldi_warm_start
-        self.evp_target = p.get('evp_target', 0.0)  # sparse EVP: eigenvalues nearest this
+        self.tol = option('tol', 1e-6)                 # converged when the residual is below this
+        self.max_iter = option('max_iter', 20)         # maximum number of Newton steps
+        self.krylov_dim = option('krylov_dim', 50)     # maximum number of GMRES vectors per step
+        self.trust_radius = option('trust_radius', 1.0)  # longest correction allowed in the first step
+        # for equilibria and travelling waves: Stokes preconditioning (part 6), and with it the
+        # sparse solve for slowly diffusing scalars such as salt (advdiff_precond.py)
+        self.stokes_precond_dt = option('stokes_precond_dt', None)
+        self.advdiff_precond = option('advdiff_precond', False)
+        # stability analysis of the converged solution
+        self.computeStability = option('computeStability', False)
+
+        # What to search for, and first values. solve() sets these again from its own arguments.
+        self.Tsearch = option('Tsearch', 0)
+        self.Rxsearch = option('Rxsearch', 0)
+        self.Rysearch = option('Rysearch', 0)
+        self.Rzsearch = option('Rzsearch', 0)
+        self.Tp = option('Tp', 0.2)
+        self.ax = option('ax', 0.0)
+        self.ay = option('ay', 0.0)
+        self.az = option('az', 0.0)
+
+    def _set_newton_options(self, option):
+        """Fine tuning of the Newton solver. The defaults are usually fine."""
+        # output
+        self.save_ecs_history = option('save_ecs_history', False)  # keep the state of every step
+        self.save_log = option('save_log', True)
+        self.log_filename = option('log_filename', 'output.log')
+        # small changes used for derivatives
+        self.eps_x = option('eps_x', None)  # size of the change of x (None: EPS_REL * ||x||)
+        self.eps_t = option('eps_t', 1e-6)  # time step for d/dt
+        # time step of the flow: with cfl_number (e.g. 0.3), solve() chooses a fixed step from the
+        # initial guess. None: keep the init_dt of the model.
+        self.cfl_number = option('cfl_number', None)
+        # when GMRES may stop before krylov_dim vectors
+        self.krylov_dim_min = option('krylov_dim_min', 20)
+        self.gmres_min_error = option('gmres_min_error', 1e-20)
+        self.gmres_rel_tol = option('gmres_rel_tol', None)  # relative residual (None: not used)
+        # Krylov subspace recycling: number of vectors kept from earlier Newton steps (0: off)
+        self.krylov_recycle = option('krylov_recycle', 0)
+        # limits of the trust radius (the longest correction allowed)
+        self.trust_radius_min = option('trust_radius_min', 1e-4)
+        self.trust_radius_max = option('trust_radius_max', self.trust_radius)
+        # maximum number of GMRES vectors with Stokes preconditioning (each one is much cheaper)
+        self.stokes_krylov_dim = option('stokes_krylov_dim', 200)
+
+        # used by the solver itself
+        self._stokes = False   # True while G is the single step of Stokes preconditioning
+        self._recycle = None   # vectors kept for Krylov subspace recycling
+        self._advdiff = None   # the advection-diffusion preconditioner
+
+    def _set_stability_options(self, option):
+        """Options of the stability analysis (stability.py)."""
+        self.stability_method = option('stability_method', 'arnoldi')  # or 'two-grid', 'evp', 'stokes'
+        self.projectNeutralDrift = option('projectNeutralDrift', False)
+        self.Nsave_modes = option('Nsave_modes', 5)  # save the N most unstable modes (None: all)
+        # Arnoldi: at most Neigen vectors; stops earlier once the arnoldi_nconv leading modes are
+        # accurate to arnoldi_tol (None: never)
+        self.Neigen = option('Neigen', 50)
+        self.arnoldi_tol = option('arnoldi_tol', None)
+        self.arnoldi_nconv = option('arnoldi_nconv', 5)
+        # start from states close to the wanted modes (None: random). With arnoldi_warm_start each
+        # analysis leaves its leading modes here for the next one.
+        self.stability_guess = option('stability_guess', None)
+        self.arnoldi_warm_start = option('arnoldi_warm_start', False)
+        # 'two-grid': size of the coarse grid (a factor or sizes), its time step (None: that of the
+        # model) and its maximum number of vectors
+        self.coarse_sizes = option('coarse_sizes', 1/2)
+        self.coarse_dt = option('coarse_dt', None)
+        self.coarse_krylov = option('coarse_krylov', 250)
+        self._coarse = None        # the coarse model, kept for the next analysis (two_grid.py)
+        self._coarse_basis = None  # its vectors, kept with arnoldi_warm_start
+        # 'evp': find the eigenvalues nearest to this number
+        self.evp_target = option('evp_target', 0.0)
 
     @property
     def sigma(self):
-        """Imposed symmetry: a Symmetry (G = sigma S F^Tp) or a SymmetryGroup of commuting
-        generators (G = P S F^Tp, P the projection onto their invariant states). Assigning
-        a list or tuple of Symmetry objects gives a SymmetryGroup."""
+        """Symmetry of the solution: one Symmetry, or a SymmetryGroup of several that can be
+        applied in any order. A list of Symmetry objects becomes a SymmetryGroup."""
         return self._sigma
 
     @sigma.setter
     def sigma(self, value):
         self._sigma = as_symmetry(value)
 
-    # ------------------------------------------------------------------
-    # Unknowns xi = [x, (Tp), (ax), (ay), (az)]
-    # ------------------------------------------------------------------
-    def _searched(self):
-        """Names of the searched parameters, in their order in xi."""
-        flags = (('Tp', self.Tsearch), ('ax', self.Rxsearch), ('ay', self.Rysearch), ('az', self.Rzsearch))
-        return [name for name, on in flags if on]
-
-    def unpack_xi(self, xi):
-        """xi -> (x, Tp, ax, ay, az); parameters not searched take their current value."""
-        N = self.model.size()
-        values = {'Tp': self.Tp, 'ax': self.ax, 'ay': self.ay, 'az': self.az}
-        for i, name in enumerate(self._searched()):
-            values[name] = xi[N+i]
-        return xi[:N], values['Tp'], values['ax'], values['ay'], values['az']
-
-    def pack_xi(self, x, Tp, ax=0.0, ay=0.0, az=0.0):
-        """(x, Tp, ax, ay, az) -> xi, appending only the searched parameters."""
-        values = {'Tp': Tp, 'ax': ax, 'ay': ay, 'az': az}
-        return np.array(list(x) + [values[name] for name in self._searched()])
-
-    def _sync_params(self, xi):
-        """Keep self.Tp, self.ax, ... equal to the values in xi."""
-        x, self.Tp, self.ax, self.ay, self.az = self.unpack_xi(xi)
-        return x
-
-    # ------------------------------------------------------------------
-    # Maps
-    # ------------------------------------------------------------------
-    def return_map(self, x0, Tp: float, ax: float = 0, ay: float = 0, az: float = 0):
-        """sigma S(ax, ay, az) F^Tp(x0) (P S(ax, ay, az) F^Tp(x0) for a SymmetryGroup).
-        During a stokes_precond_dt solve: P [step_dt(x0) + ax*drift_x + ay*drift_y + az*drift_z], P the
-        projection also for a single Symmetry: applying it once leaves round-off in the patterns it
-        forbids, which costs GMRES vectors."""
-        if self._stokes:
-            x = self.model.step_map(x0, self.stokes_precond_dt)
-            for name, a in (('ax', ax), ('ay', ay), ('az', az)):
-                if a:
-                    x = x + a*self._drift(name, x0)
-        else:
-            x = self.model.flow_map(x0, Tp)
-            # relative symmetry (shift) for travelling waves / relative periodic orbits
-            relative_sigma = Symmetry(ax=ax, ay=ay, az=az)
-            if relative_sigma.is_nontrivial():
-                x = self.model.apply_symmetry(x, relative_sigma)
-        # imposed symmetry constraint (one symmetry, or the projection for a SymmetryGroup)
-        sigma = self._projection if self._stokes else self.sigma
-        if sigma.is_nontrivial():
-            x = sigma.impose(self.model, x)
-        return x
-
-    def _drift(self, name, x):
-        """Steady solve of a travelling wave: derivative of the one-step map with respect to the
-        shift `name`. The wave is steady in the frame moving with it, 0 = F(x) + a/Tp*L*dx/dz
-        (shift a over Tp), so the step gets the term a*dt/Tp P^-1 M (L dx/dz), with P = M + dt*(linear
-        terms). P^-1 M g is one step from the state eps*g: its nonlinear terms are of order eps^2."""
-        g = self._derivative(name, x)
-        eps = 1e-12*np.sqrt(g.size)/(np.linalg.norm(g) or 1.0)
-        return self.model.step_map(eps*g, self.stokes_precond_dt)*self.stokes_precond_dt/(eps*self.Tp)
-
-    def _fd_step(self, x):
-        """Size ||eps v|| of the finite-difference perturbation of x: eps_x, or relative to ||x||."""
-        return self.eps_x or EPS_REL*max(np.linalg.norm(x), 1.0)
-
-    def return_map_derivative(self, x_base, x_perturb, phi_base, Tp: float, ax: float = 0, ay: float = 0, az: float = 0):
-        """Finite-difference Jacobian-vector product (G(x_base + eps v) - G(x_base)) / eps,
-        with phi_base = G(x_base)."""
-        norm_v = np.linalg.norm(x_perturb)
-        if norm_v == 0:
-            return np.zeros_like(x_perturb)
-        epsilon = self._fd_step(x_base)/norm_v
-        return (self.return_map(x_base + epsilon*x_perturb, Tp, ax, ay, az) - phi_base)/epsilon
-
-    def _evaluate(self, xi):
-        """(residual vector, G(x)) at xi; the phase-condition rows of the residual are zero."""
-        x0, Tp, ax, ay, az = self.unpack_xi(xi)
-        phi = self.return_map(x0, Tp, ax, ay, az)
-        res = np.zeros_like(xi)
-        res[:self.model.size()] = -phi + x0
-        return res, phi
-
-    def residual(self, xi):
-        """Newton residual x - G(x) (zero in the phase-condition rows)."""
-        return self._evaluate(xi)[0]
-
-    def _derivative(self, name, x):
-        """Derivative of the flow / shift of x with respect to parameter `name`: d/dt for Tp,
-        L d/dx for ax (the shift is x -> x + ax*Lx, so d/dax = Lx d/dx), likewise ay, az."""
-        if name == 'Tp':
-            return self.model.t_derivative(x, self.eps_t)
-        bounds = self.model.bounds
-        derivative, L = {'ax': (self.model.x_derivative, bounds[0]),
-                         'ay': (self.model.y_derivative, bounds[1]),
-                         'az': (self.model.z_derivative, bounds[-1])}[name]
-        return L*derivative(x)
-
-    def _jacobian(self, xi, phi_base):
-        """Return matvec(v): the Newton Jacobian at xi acting on v = [dx, dTp, dax, ...]:
-            rows 0..N-1 : DG dx - dx + sum_p dG/dp * dp
-            row  N+i    : <d_p x, dx>   (phase condition of the i-th searched parameter)
-        with dG/dp = d_p G(x) for the flow map, _drift for a steady solve. The parameter derivatives are computed once here and reused for every Krylov vector."""
-        N = self.model.size()
-        x0, Tp, ax, ay, az = self.unpack_xi(xi)
-        tangents = [(self._drift(name, x0) if self._stokes else self._derivative(name, phi_base),
-                     np.conj(self._derivative(name, x0))) for name in self._searched()]
-
-        def matvec(v):
-            dx = v[:N]
-            out = np.zeros_like(v)
-            out[:N] = self.return_map_derivative(x0, dx, phi_base, Tp, ax, ay, az) - dx
-            for i, (d_phi, d_x0_conj) in enumerate(tangents):
-                out[:N] += d_phi*v[N+i]
-                out[N+i] = np.matmul(d_x0_conj, dx)
-            return out
-        return matvec
-
-    # ------------------------------------------------------------------
-    # Newton step
-    # ------------------------------------------------------------------
-    def newton_step(self, xi, residual, phi_base):
-        """Hookstep-GMRES Newton step from xi.
-        Returns (dxi, linear-model error, next trust radius, (residual, G) at xi + dxi)."""
-        logger.info("Starting GMRES ...")
-        comm = self.comm
-        matvec = self._jacobian(xi, phi_base)
-        if self._stokes:
-            kmax, min_error, rel_tol = self.stokes_krylov_dim, 0.0, self.gmres_rel_tol or 1e-3
-            if self._advdiff is not None:
-                x, Tp, *shifts = self.unpack_xi(xi)
-                self._advdiff.update(x, [a/Tp for a in shifts])
-        else:
-            kmax, min_error, rel_tol = self.krylov_dim, self.gmres_min_error, self.gmres_rel_tol
-        Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(
-            matvec, residual, kmax, self.trust_radius,
-            kmin=self.krylov_dim_min, min_error=min_error, comm=comm, rel_tol=rel_tol,
-            reuse=self._advdiff if self._stokes else self._reuse)
-        # steady solve: did GMRES use all its vectors without reaching the tolerance?
-        self._gmres_stalled = self._stokes and krylov.bcast_value(
-            comm, krylov.linear_residual(H, beta, k) >= rel_tol if krylov.is_root(comm) else None)
-
-        def evaluate(dx):
-            res_trial, phi_trial = self._evaluate(xi + dx)
-            return np.linalg.norm(res_trial), (res_trial, phi_trial)
-
-        return krylov.trust_region_step(
-            Q, H, k, beta, w, res_sq, self.trust_radius, np.linalg.norm(residual), evaluate,
-            self.trust_radius_min, self.trust_radius_max, comm=comm)
-
     @property
     def comm(self):
-        """MPI communicator of the model (None for a model without one). The Krylov bases of
-        GMRES and Arnoldi live on its rank 0 only (see krylov.py)."""
+        """MPI communicator of the model (None without MPI). GMRES and Arnoldi keep their vectors
+        on process 0 only (see krylov.py)."""
         return getattr(self.model, 'comm', None)
 
+    # ==================================================================
+    # 2. The Newton loop
+    # ==================================================================
     def solve(self, x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False,
-                     Tp=20.0, ax=0.0, ay=0.0, az=0.0):
-        """Solve from initial guess x0 (and Tp, shifts).
-        Returns (xi, success, residual norm, ||x||, properties)."""
+              Tp=20.0, ax=0.0, ay=0.0, az=0.0):
+        """Find a solution, starting from the state x0.
+
+        Tsearch                       True: search for the period Tp (periodic orbits)
+        Rxsearch, Rysearch, Rzsearch  True: search for the shift in x, y, z (travelling waves)
+        Tp, ax, ay, az                first values; what is not searched stays fixed (shifts at 0)
+
+        Returns (xi, success, residual norm, ||x||, properties of the flow)."""
+        self._set_unknowns(Tsearch, Rxsearch, Rysearch, Rzsearch, Tp, ax, ay, az)
+        self._prepare_preconditioners()
+        self._check_input(x0)
+        if self.cfl_number:
+            self.model.init_dt = self.model.cfl_timestep(x0, self.Tp, self.cfl_number)
+        self._open_log()
+
+        xi = self.pack_xi(x0, self.Tp, self.ax, self.ay, self.az)
+        residual, Gx = self._evaluate(xi)
+        norm = np.linalg.norm(residual)
+        success = False
+
+        for i in range(self.max_iter):
+            self._save_iterate(xi, i)
+            if i == 0:
+                self._report(f"Initialization, Residual norm: {norm:.5e}{self._parameter_text()}")
+
+            if norm < self.tol and self._stokes:
+                residual, Gx, norm = self._confirm_with_flow_map(xi, residual, Gx, norm)
+            if norm < self.tol and not self._stokes:
+                success = True
+                break
+
+            correction, gmres_error, self.trust_radius, (residual, Gx) = self.newton_step(xi, residual, Gx)
+            xi += correction
+            if self._stokes and self._gmres_stalled:
+                self._continue_with_flow_map(f"GMRES did not reach its tolerance in "
+                                             f"{self.stokes_krylov_dim} iterations")
+                residual, Gx = self._evaluate(xi)
+            norm = np.linalg.norm(residual)
+            self._report_iteration(i, xi, norm, gmres_error)
+        else:
+            # All steps are used. The loop looks at the residual before each step, so the result of
+            # the last step has not been looked at yet.
+            if self._stokes:
+                norm = self._flow_check(xi, norm)[0]
+                self._stokes = False
+            success = bool(norm < self.tol)
+            if success:
+                self._save_iterate(xi)
+
+        if success:
+            self._report("Convergence achieved!")
+            self._on_converged(xi)
+        self._log.close()
+        return self._result(xi, success, norm)
+
+    def _set_unknowns(self, Tsearch, Rxsearch, Rysearch, Rzsearch, Tp, ax, ay, az):
+        """Note what to search for, and the first values."""
         self.Tsearch, self.Rxsearch = int(bool(Tsearch)), int(bool(Rxsearch))
         self.Rysearch, self.Rzsearch = int(bool(Rysearch)), int(bool(Rzsearch))
         self.Tp = Tp
         self.ax = ax if Rxsearch else 0.0
         self.ay = ay if Rysearch else 0.0
         self.az = az if Rzsearch else 0.0
-        self._reuse = krylov.KrylovRecycle(self.krylov_recycle) if self.krylov_recycle else None
+
+    def _prepare_preconditioners(self):
+        """Set up the tools that make GMRES faster, as chosen in the options."""
+        def new_store():
+            return krylov.KrylovRecycle(self.krylov_recycle) if self.krylov_recycle else None
+
+        self._recycle = new_store()
+        self._advdiff = None
         self._stokes = self.stokes_precond_dt is not None
-        self._wave_accepted = False
+        self._last_flow_norm = np.inf  # residual of the flow map at the last check (part 6)
+        self._wave_accepted = False    # True: accepted although the flow map has a time error (part 6)
         if self._stokes:
             self._projection = self.sigma if isinstance(self.sigma, SymmetryGroup) else SymmetryGroup(self.sigma)
-        # its own store: the vectors of the one-step map do not fit the flow map after a fallback
-        self._advdiff = AdvDiffPreconditioner(self.model, self.stokes_precond_dt, self._projection,
-                               krylov.KrylovRecycle(self.krylov_recycle) if self.krylov_recycle else None
-                               ) if self._stokes and self.advdiff_precond else None
+            if self.advdiff_precond:
+                # it gets its own store: vectors of the single step do not fit the flow map
+                self._advdiff = AdvDiffPreconditioner(self.model, self.stokes_precond_dt, self._projection,
+                                                      new_store())
+
+    def _check_input(self, x0):
+        """Stop with a clear message if the problem cannot be solved as asked."""
         if self._stokes and self.Tsearch:
             raise ValueError("stokes_precond_dt is for equilibria and travelling waves: it cannot be used "
                              "with a searched period.")
-        flow_norm_last = np.inf  # steady solve: residual over Tp at the previous check
         N = self.model.size()
         if np.size(x0) != N:
             raise ValueError(f"Initial guess x0 has size {np.size(x0)}, but expected size is {N}.")
         if self._stokes and self._searched() and np.any(self.model.step_map(np.zeros(N), self.stokes_precond_dt)):
             raise ValueError("stokes_precond_dt: travelling waves need a model without constant forcing.")
 
-        if self.cfl_number:
-            self.model.init_dt = self.model.cfl_timestep(x0, self.Tp, self.cfl_number)
-        log = output.RunLog(self)
-        log.write_header(self)
-        output.reset_flow_properties(self)  # one CSV per run, like output.log
-        logger.info("Starting Newton solver ...")
-        log.write('Starting Newton solver ...')
+    def _save_iterate(self, xi, i=None):
+        """Save the current state and its flow properties. Each step overwrites the last one, unless
+        save_ecs_history is set and the step number i is given."""
+        self.model.set_state(self._sync_params(xi))
+        name = f'solution_iter_{i}' if self.save_ecs_history and i is not None else 'solution'
+        self.model.save_state(self.odir + name)
+        output.write_flow_properties(self, xi)
 
-        xi = self.pack_xi(x0, self.Tp, self.ax, self.ay, self.az)
-        residual, phi = self._evaluate(xi)
-        norm_b = np.linalg.norm(residual)
-        success = False
-
-        for i in range(self.max_iter):
-            x = self._sync_params(xi)
-            # save the current iterate (every iteration if save_ecs_history, else overwrite)
-            self.model.set_state(x)
-            self.model.save_state(self.odir + (f'solution_iter_{i}' if self.save_ecs_history else 'solution'))
-            output.write_flow_properties(self, xi)
-            pstr = output.param_string(self, self.Tp, self.ax, self.ay, self.az)
-
-            if i == 0:
-                logger.info(f"Initialization, Residual norm: {norm_b:.5e}{pstr}")
-                log.write(f"Initialization, Residual norm: {norm_b:.5e}{pstr}")
-            if norm_b < self.tol and self._stokes:
-                # one-step residual converged: accept on the usual residual over Tp
-                flow_norm, flow_residual, flow_phi = self._flow_check(xi, norm_b, log)
-                if flow_norm < self.tol or flow_norm >= flow_norm_last:
-                    if flow_norm >= self.tol:
-                        self._warn(log, "Steady solve: the residual over Tp stopped decreasing; "
-                                        "continuing with the flow map.")
-                    self._stokes = False
-                    residual, phi, norm_b = flow_residual, flow_phi, flow_norm
-                flow_norm_last = flow_norm
-            if norm_b < self.tol and not self._stokes:
-                logger.info("Convergence achieved!")
-                log.write("Convergence achieved!")
-                success = True
-                self._on_converged(xi)
-                break
-
-            dxi, error, tr, (residual, phi) = self.newton_step(xi, residual, phi)
-            self.trust_radius = tr
-            xi += dxi
-            if self._stokes and self._gmres_stalled:
-                self._warn(log, f"Steady solve: GMRES did not reach its tolerance in "
-                                f"{self.stokes_krylov_dim} iterations; continuing with the flow map.")
-                self._stokes = False
-                residual, phi = self._evaluate(xi)
-            x = self._sync_params(xi)
-            norm_b = np.linalg.norm(residual)
-
-            pstr = output.param_string(self, self.Tp, self.ax, self.ay, self.az)
-            logger.info(f"Iteration {i}, ||x||: {np.linalg.norm(x)}, Residual: {norm_b}, "
-                        f"GMRES error: {error}, trust radius: {tr}{pstr}")
-            log.write(f"Iteration {i}, Residual norm: {norm_b:.5e}, ||x||: {np.linalg.norm(x)}, "
-                      f"GMRES error: {error}, trust radius: {tr}{pstr}")
-            output.write_iteration_files(self, self.Tp, self.ax, self.ay, self.az, norm_b)
-        else:
-            # the loop tests convergence before each step, so a step that converges on the
-            # last allowed iteration must be checked here (otherwise it is reported as failed)
-            if self._stokes:  # report (and accept on) the usual residual over Tp
-                norm_b = self._flow_check(xi, norm_b, log)[0]
-                self._stokes = False
-            if norm_b < self.tol:
-                self.model.set_state(self._sync_params(xi))
-                self.model.save_state(self.odir + 'solution')
-                output.write_flow_properties(self, xi)
-                logger.info("Convergence achieved!")
-                log.write("Convergence achieved!")
-                success = True
-                self._on_converged(xi)
-        log.close()
-
+    def _result(self, xi, success, norm):
+        """What solve() returns."""
         x = self._sync_params(xi)
         self.model.set_state(x)
         flow_properties = self.model.get_flow_properties() or {}
         properties = {**output.search_values(self, self.Tp, self.ax, self.ay, self.az), **flow_properties}
-        return xi, success, norm_b, np.linalg.norm(x), properties
+        return xi, success, norm, np.linalg.norm(x), properties
 
-    def _flow_check(self, xi, steady_norm, log):
-        """Steady solve: (norm, residual, G) of the usual residual over Tp at xi.
-        The flow map moves a wave with a time error of order init_dt^2, which the one-step solution
-        does not have. If the residual over Tp of a converged wave is this error (it falls to less
-        than half with half the time step), norm is the one-step residual."""
+    # ---- messages, on the screen and in the log file ----
+    def _open_log(self):
+        self._log = output.RunLog(self)
+        self._log.write_header(self)
+        output.reset_flow_properties(self)  # a new CSV file for each run, like the log
+        self._report("Starting Newton solver ...")
+
+    def _report(self, message, warning=False):
+        """Write a message on the screen and in the log file."""
+        (logger.warning if warning else logger.info)(message)
+        self._log.write(message)
+
+    def _report_iteration(self, i, xi, norm, gmres_error):
+        """Report the result of Newton step i and add it to the CSV files."""
+        x_norm = np.linalg.norm(self._sync_params(xi))
+        end = f"GMRES error: {gmres_error}, trust radius: {self.trust_radius}{self._parameter_text()}"
+        logger.info(f"Iteration {i}, ||x||: {x_norm}, Residual: {norm}, {end}")
+        self._log.write(f"Iteration {i}, Residual norm: {norm:.5e}, ||x||: {x_norm}, {end}")
+        output.write_iteration_files(self, self.Tp, self.ax, self.ay, self.az, norm)
+
+    def _parameter_text(self):
+        """The searched period and shifts as text, for the messages."""
+        return output.param_string(self, self.Tp, self.ax, self.ay, self.az)
+
+    # ==================================================================
+    # 3. One Newton step
+    # ==================================================================
+    def newton_step(self, xi, residual, Gx):
+        """Find the correction dxi from the linear system J dxi = residual, where J is the
+        derivative of G(x) - x. J is far too large to store, but GMRES only needs J times a vector,
+        and each such product costs one run of the flow (_jacobian). The hookstep keeps the
+        correction shorter than the trust radius, because the linear system is only valid near xi.
+
+        Returns (dxi, error of the linear prediction, next trust radius, (residual, G) at xi + dxi)."""
+        logger.info("Starting GMRES ...")
+        if self._stokes:
+            max_vectors, min_error = self.stokes_krylov_dim, 0.0
+            rel_tol = self.gmres_rel_tol or 1e-3
+            preconditioner = self._advdiff
+            if preconditioner is not None:
+                x, Tp, *shifts = self.unpack_xi(xi)
+                preconditioner.update(x, [a/Tp for a in shifts])
+        else:
+            max_vectors, min_error = self.krylov_dim, self.gmres_min_error
+            rel_tol = self.gmres_rel_tol
+            preconditioner = self._recycle
+
+        # GMRES: Q, H, ... describe the linear system in the small space of the vectors it tried
+        Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(
+            self._jacobian(xi, Gx), residual, max_vectors, self.trust_radius,
+            kmin=self.krylov_dim_min, min_error=min_error, comm=self.comm, rel_tol=rel_tol,
+            reuse=preconditioner)
+
+        # Stokes preconditioning: did GMRES use all its vectors without reaching the tolerance?
+        # Only process 0 knows, so it tells the others.
+        self._gmres_stalled = self._stokes and krylov.bcast_value(
+            self.comm, krylov.linear_residual(H, beta, k) >= rel_tol if krylov.is_root(self.comm) else None)
+
+        # Try the correction. If the residual falls less than predicted, try a shorter one.
+        def evaluate(dxi):
+            new_residual, new_Gx = self._evaluate(xi + dxi)
+            return np.linalg.norm(new_residual), (new_residual, new_Gx)
+
+        return krylov.trust_region_step(
+            Q, H, k, beta, w, res_sq, self.trust_radius, np.linalg.norm(residual), evaluate,
+            self.trust_radius_min, self.trust_radius_max, comm=self.comm)
+
+    def _jacobian(self, xi, Gx):
+        """Return a function that multiplies the Jacobian J by a vector v = [dx, dTp, dax, ...]:
+
+            flow part          dG/dx dx - dx + dG/dTp dTp + dG/dax dax + ...
+            phase conditions   (dx/dp) . dx, one number for each searched parameter p
+
+        The derivatives with respect to the parameters are the same for every v, so they are
+        computed only once, here."""
+        N = self.model.size()
+        x0, Tp, ax, ay, az = self.unpack_xi(xi)
+        parameter_derivatives = [(self._drift(name, x0) if self._stokes else self._derivative(name, Gx),
+                                  np.conj(self._derivative(name, x0))) for name in self._searched()]
+
+        def multiply(v):
+            dx = v[:N]
+            result = np.zeros_like(v)
+            result[:N] = self.return_map_derivative(x0, dx, Gx, Tp, ax, ay, az) - dx
+            for i, (dG_dp, dx_dp) in enumerate(parameter_derivatives):
+                result[:N] += dG_dp*v[N+i]
+                result[N+i] = np.matmul(dx_dp, dx)
+            return result
+        return multiply
+
+    # ==================================================================
+    # 4. The unknowns xi = [x, (Tp), (ax), (ay), (az)]
+    # ==================================================================
+    def _searched(self):
+        """Names of the searched parameters, in their order in xi."""
+        flags = (('Tp', self.Tsearch), ('ax', self.Rxsearch), ('ay', self.Rysearch), ('az', self.Rzsearch))
+        return [name for name, on in flags if on]
+
+    def pack_xi(self, x, Tp, ax=0.0, ay=0.0, az=0.0):
+        """(x, Tp, ax, ay, az) -> xi. Only the searched parameters are added to x."""
+        values = {'Tp': Tp, 'ax': ax, 'ay': ay, 'az': az}
+        return np.array(list(x) + [values[name] for name in self._searched()])
+
+    def unpack_xi(self, xi):
+        """xi -> (x, Tp, ax, ay, az). Parameters that are not searched keep their current value."""
+        N = self.model.size()
+        values = {'Tp': self.Tp, 'ax': self.ax, 'ay': self.ay, 'az': self.az}
+        for i, name in enumerate(self._searched()):
+            values[name] = xi[N+i]
+        return xi[:N], values['Tp'], values['ax'], values['ay'], values['az']
+
+    def _sync_params(self, xi):
+        """Copy the period and the shifts from xi to self.Tp, self.ax, ... Returns x."""
+        x, self.Tp, self.ax, self.ay, self.az = self.unpack_xi(xi)
+        return x
+
+    # ==================================================================
+    # 5. The map G and its derivatives
+    # ==================================================================
+    def return_map(self, x0, Tp: float, ax: float = 0, ay: float = 0, az: float = 0):
+        """G(x0): run the flow for the time Tp, shift the result by (ax, ay, az) and apply the
+        symmetry. During Stokes preconditioning a single time step replaces the flow (part 6)."""
+        if self._stokes:
+            return self._one_step_map(x0, ax, ay, az)
+        x = self.model.flow_map(x0, Tp)
+        shift = Symmetry(ax=ax, ay=ay, az=az)
+        if shift.is_nontrivial():
+            x = self.model.apply_symmetry(x, shift)
+        return self._impose(self.sigma, x)
+
+    def _impose(self, symmetry, x):
+        """Apply one symmetry, or make x symmetric under a whole SymmetryGroup."""
+        return symmetry.impose(self.model, x) if symmetry.is_nontrivial() else x
+
+    def _evaluate(self, xi):
+        """(residual, G(x)) at xi. The entries of the phase conditions are zero."""
+        x0, Tp, ax, ay, az = self.unpack_xi(xi)
+        Gx = self.return_map(x0, Tp, ax, ay, az)
+        residual = np.zeros_like(xi)
+        residual[:self.model.size()] = -Gx + x0
+        return residual, Gx
+
+    def residual(self, xi):
+        """The residual x - G(x) at xi. It is zero for an exact solution."""
+        return self._evaluate(xi)[0]
+
+    def return_map_derivative(self, x_base, x_perturb, phi_base, Tp: float, ax: float = 0, ay: float = 0, az: float = 0):
+        """How G changes when x_base changes along v = x_perturb: (G(x_base + eps v) - G(x_base))/eps.
+        phi_base is G(x_base), which is already known."""
+        norm_v = np.linalg.norm(x_perturb)
+        if norm_v == 0:
+            return np.zeros_like(x_perturb)
+        epsilon = self._fd_step(x_base)/norm_v
+        return (self.return_map(x_base + epsilon*x_perturb, Tp, ax, ay, az) - phi_base)/epsilon
+
+    def _fd_step(self, x):
+        """Size of the small change of x in return_map_derivative."""
+        return self.eps_x or EPS_REL*max(np.linalg.norm(x), 1.0)
+
+    def _derivative(self, name, x):
+        """Derivative of a state x with respect to the parameter `name`: d/dt for the period Tp,
+        Lx d/dx for the shift ax (which moves the state by ax*Lx), and the same for ay and az."""
+        if name == 'Tp':
+            return self.model.t_derivative(x, self.eps_t)
+        bounds = self.model.bounds
+        derivative, length = {'ax': (self.model.x_derivative, bounds[0]),
+                              'ay': (self.model.y_derivative, bounds[1]),
+                              'az': (self.model.z_derivative, bounds[-1])}[name]
+        return length*derivative(x)
+
+    # ==================================================================
+    # 6. Stokes preconditioning (option stokes_precond_dt)
+    #
+    # An equilibrium does not change under the flow, so it does not change under one single time
+    # step either, however large. Newton can therefore use one large step as G. Each GMRES vector
+    # then costs one time step instead of a whole run of the flow. For a travelling wave the step
+    # is taken in the frame that moves with the wave, where the wave stands still.
+    #
+    # The result is always checked with the flow map. If the single step does not work, the solver
+    # continues with the flow map.
+    # ==================================================================
+    def _one_step_map(self, x0, ax, ay, az):
+        """G(x0) with one time step of size stokes_precond_dt instead of the flow."""
+        x = self.model.step_map(x0, self.stokes_precond_dt)
+        for name, shift in (('ax', ax), ('ay', ay), ('az', az)):
+            if shift:
+                x = x + shift*self._drift(name, x0)
+        # A single symmetry is imposed as a group here: applying it only once leaves round-off in the
+        # patterns that it forbids, and that costs GMRES vectors.
+        return self._impose(self._projection, x)
+
+    def _drift(self, name, x):
+        """Effect of the moving frame: derivative of the single step with respect to the shift `name`.
+
+        A wave that moves by the shift a during Tp obeys 0 = F(x) + (a/Tp) g, with g = L dx/dz. The
+        step must therefore also carry g forward. This is done by taking one step from the tiny state
+        eps*g: tiny, so that the nonlinear terms (of size eps^2) do not matter."""
+        g = self._derivative(name, x)
+        eps = 1e-12*np.sqrt(g.size)/(np.linalg.norm(g) or 1.0)
+        return self.model.step_map(eps*g, self.stokes_precond_dt)*self.stokes_precond_dt/(eps*self.Tp)
+
+    def _confirm_with_flow_map(self, xi, residual, Gx, norm):
+        """The single step has converged: check the solution with the flow map.
+        Returns (residual, G, norm) to go on with. Afterwards self._stokes is False if the solution
+        is accepted, or if the flow map has to finish the work; otherwise the single step goes on."""
+        flow_norm, flow_residual, flow_Gx = self._flow_check(xi, norm)
+        accepted = flow_norm < self.tol
+        no_progress = flow_norm >= self._last_flow_norm
+        self._last_flow_norm = flow_norm
+        if not accepted and not no_progress:
+            return residual, Gx, norm
+        if accepted:
+            self._stokes = False
+        else:
+            self._continue_with_flow_map("the residual over Tp stopped decreasing")
+        return flow_residual, flow_Gx, flow_norm
+
+    def _continue_with_flow_map(self, reason):
+        """Give up the single step and use the flow map for the rest of this solve."""
+        self._report(f"Steady solve: {reason}; continuing with the flow map.", warning=True)
         self._stokes = False
-        residual, phi = self._evaluate(xi)
+
+    def _flow_check(self, xi, one_step_norm):
+        """Residual of the flow map at xi. Returns (norm, residual, G).
+
+        The flow map moves a wave with a small time error (of order init_dt^2) that the single step
+        does not have. A converged wave can therefore keep a residual that is only this error. The
+        test: with half the time step, the residual falls to less than half. Such a wave is
+        accepted, and the norm of the single step is returned."""
+        self._stokes = False
+        residual, Gx = self._evaluate(xi)
         norm = np.linalg.norm(residual)
-        message = f"Steady solve: one-step residual {steady_norm:.5e}, residual over Tp {norm:.5e}"
-        if self._searched() and steady_norm < self.tol <= norm:
+        message = f"Steady solve: one-step residual {one_step_norm:.5e}, residual over Tp {norm:.5e}"
+        if self._searched() and one_step_norm < self.tol <= norm:
             dt = self.model.init_dt
             self.model.init_dt = dt/2
-            half = np.linalg.norm(self._evaluate(xi)[0])
+            norm_half_dt = np.linalg.norm(self._evaluate(xi)[0])
             self.model.init_dt = dt
-            message += f", {half:.5e} with half the time step"
-            if half < 0.5*norm:
-                norm = steady_norm
+            message += f", {norm_half_dt:.5e} with half the time step"
+            if norm_half_dt < 0.5*norm:
+                norm = one_step_norm
                 self._wave_accepted = True
                 message += ": time error of the flow map, wave accepted"
         self._stokes = True
-        logger.info(message)
-        log.write(message)
-        return norm, residual, phi
+        self._report(message)
+        return norm, residual, Gx
 
-    @staticmethod
-    def _warn(log, message):
-        logger.warning(message)
-        log.write(message)
-
+    # ==================================================================
+    # 7. After convergence
+    # ==================================================================
     def _on_converged(self, xi):
-        """Save the converged solution, its time history (orbits / waves) and stability."""
+        """Save the solution, its motion in time (orbits and waves) and its stability."""
         x, Tp, ax, ay, az = self.unpack_xi(xi)
         self.model.set_state(x)
         self.model.save_state(self.odir + 'solution')
         if self._searched():
             self.model.save_time_dependent_solution(x, Tp, ax, ay, az)
         if self.computeStability:
-            # the residual over Tp of an accepted wave is the time error of the flow map, however large
+            # a wave accepted with a time error keeps a residual, however large: do not reject it
             self.stability(xi, np.inf if self._wave_accepted else 1e-6)
 
-    # ------------------------------------------------------------------
-    # Analysis / output (implemented in stability.py and output.py)
-    # ------------------------------------------------------------------
     def stability(self, xi, residual_tol=1e-6):
-        """Floquet stability of a converged solution xi (see stability.py)."""
+        """Growth rates of small disturbances of the solution xi (see stability.py). Skipped if its
+        residual is above residual_tol."""
         stability_mod.stability(self, xi, residual_tol)
 
     def save_flow_properties(self, xi, filename="flow_properties.csv"):
+        """Add the flow properties of xi (e.g. fluxes) to a CSV file."""
         output.write_flow_properties(self, xi, filename)
 
 
+def _old_name(new):
+    """A property that reads and writes the option `new`."""
+    return property(lambda self: getattr(self, new), lambda self, value: setattr(self, new, value))
+
+
 for _old, _new in OLD_NAMES.items():  # solver.steady_dt = ... still works
-    setattr(ECSSolver, _old, property(lambda self, name=_new: getattr(self, name),
-                                      lambda self, value, name=_new: setattr(self, name, value)))
+    setattr(ECSSolver, _old, _old_name(_new))

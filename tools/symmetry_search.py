@@ -1,15 +1,21 @@
 """
-Find the symmetries of a state, e.g. of a solution converged without an imposed symmetry.
+Find the symmetries of a state, and tell whether two states are copies of each other.
 
-For every combination of reflections R (x -> -x, [y -> -y], z -> -z) the shift a along the
-periodic directions minimising
+Use it e.g. on a solution that was found without imposing a symmetry, or to check whether a solution
+is new.
+
+How it works: apply every combination of reflections R (x -> -x, [y -> -y], z -> -z) to the state x.
+For each one, find the shift a along the periodic directions that brings the result closest to x:
 
     d(R, a) = || S(a) R x - x || / || x ||
 
-is found with shifted_distance (FFT cross-correlation, refined between grid points). The pair
-(R, a) is the Symmetry s(sx, sy, sz, ax, ay, az) in the convention of ECSSolver.sigma (reflect,
-then shift), and d is checked with model.apply_symmetry. Pure translations (R = identity) are tested for the
-half-domain shifts only, since a = 0 is trivially a symmetry.
+(shifted_distance does this with FFTs, and refines the shift between grid points.) If d is almost
+zero, "reflect with R, then shift by a" is a symmetry of x. It is returned as a
+Symmetry s(sx, sy, sz, ax, ay, az), ready for ECSSolver.sigma, and d is checked with
+model.apply_symmetry.
+
+Pure shifts (no reflection) are tested for half of the box only, since a shift by zero is always a
+symmetry.
 """
 import itertools
 import logging
@@ -21,22 +27,24 @@ logger = logging.getLogger(__name__)
 
 
 def _axis_names(model):
+    """Names of the directions of the model."""
     return ('x', 'y', 'z') if model.dim == 3 else ('x', 'z')
 
 
 def _distance(model, x, sigma):
+    """How much sigma changes x: ||sigma(x) - x|| / ||x|| (0: sigma is a symmetry of x)."""
     return np.linalg.norm(model.apply_symmetry(x, sigma) - x)/np.linalg.norm(x)
 
 
 def find_symmetries(model, x):
-    """All reflection combinations with their best shift, sorted by distance (best first).
+    """Test all combinations of reflections, each with its best shift.
 
-    Returns a list of dicts with
-      'symmetry' : Symmetry with x ~ symmetry(x) (load into ECSSolver.sigma)
-      'distance' : ||symmetry(x) - x|| / ||x||
-      'center'   : shifts {'ax': ..} that move the state so that the reflected periodic
-                   directions need no shift, i.e. x_c = Symmetry(**center)(x) satisfies
-                   x_c ~ centered(x_c), centered = symmetry with those shifts set to 0
+    Returns a list of dicts, best first:
+      'symmetry' : a Symmetry; use it as ECSSolver.sigma
+      'distance' : ||symmetry(x) - x|| / ||x||: close to zero if x really has this symmetry
+      'center'   : shifts {'ax': ..} that move x to the centre of the reflection. The moved state
+                   x_c = Symmetry(**center)(x) has the same symmetry, but without a shift along the
+                   reflected periodic directions.
     """
     names = _axis_names(model)
     periodic = names[:-1] if model.bounded else names
@@ -71,16 +79,18 @@ def find_symmetries(model, x):
 
 
 def reflections(model):
-    """All combinations of reflections of the model's directions, identity first."""
+    """List all combinations of reflections of the directions of the model, "no reflection" first."""
     names = _axis_names(model)
     return [Symmetry(**{'s' + n: f for n, f in zip(names, flips)})
             for flips in itertools.product((1, -1), repeat=model.dim)]
 
 
 def symmetry_distance(model, x, y):
-    """min over reflections R and shifts a (periodic directions) of ||S(a) R y - x|| / ||x||.
-    Returns (distance, sigma) with sigma(y) ~ x, e.g. to tell whether a converged solution x is
-    a symmetric copy of a known one y."""
+    """How far apart are x and y, after the best reflection and shift of y?
+
+    Use it to tell whether a converged solution x is only a copy of a known one y. Returns
+    (distance, sigma): min over reflections R and shifts a (in the periodic directions) of
+    ||S(a) R y - x|| / ||x||, and the Symmetry sigma that brings y closest to x."""
     names = _axis_names(model)
     periodic = names[:-1] if model.bounded else names
     best = (np.inf, None)
@@ -92,7 +102,7 @@ def symmetry_distance(model, x, y):
 
 
 def nearest_solution(model, x, catalogue):
-    """[(distance, name, sigma)] for the states of catalogue (dict name -> state vector),
-    nearest first, with symmetry_distance(model, x, catalogue[name])."""
+    """Compare x with all states of catalogue, a dict {name: state vector}.
+    Returns [(distance, name, sigma)], nearest first; see symmetry_distance."""
     found = [(*symmetry_distance(model, x, y), name) for name, y in catalogue.items()]
     return sorted([(d, name, sigma) for d, sigma, name in found], key=lambda r: r[0])

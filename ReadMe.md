@@ -2,7 +2,9 @@
 
 A **Dedalus**-based solver finding **E**xact **C**oherent **S**tructures in Fluid Dynamics.
 
-DECS takes a flow model written with [Dedalus](https://dedalus-project.org/), finds its equilibria, traveling waves, periodic orbits and relative periodic orbits with a Newton–Krylov method, computes their stability, and follows them in a parameter.
+Many flows have solutions that repeat themselves exactly but are unstable, so a simulation passes near them and never stays. They are called *exact coherent structures*: equilibria, traveling waves, periodic orbits and relative periodic orbits. DECS finds them with Newton's method, tells whether they are stable, and follows them while a parameter changes. The flow itself is written with [Dedalus](https://dedalus-project.org/).
+
+New here? Try the [Quick start](#quick-start), then read [How DECS finds a solution](docs/how_newton_works.md).
 
 This code was used for the paper:
 - Van Duc Nguyen, Chang Liu (2026) "Exact Coherent Structures of Salt-Finger Convection: Layering and Shear Generation." (Under review by Journal of Fluid Mechanics).
@@ -37,47 +39,59 @@ For example, some solutions identified in salt-finger convection include:
 - **All four solution types**, in 2-D and 3-D, in periodic boxes or between walls. The solver works with any Dedalus model: a new problem is one Python class.
 - **Fast solves.** Preconditioners replace long simulations by single implicit time steps, or reduce their number (see [Techniques](#techniques)).
 - **Stability of every solution type**, with early stopping, warm start and a two-grid method for slow modes.
-- **Continuation** in a parameter or in the domain size, around folds, with restart.
+- **Continuation** in a parameter or in the domain size, with restart. At folds see [Continuation](docs/continuation.md).
 - **Symmetries:** impose one or several (reflections, shifts, rotations, screw symmetry), and find those of a solution.
 - **Tools for initial guesses:** Poincaré sections, recurrence search, multiple shooting, edge tracking, new branches from unstable modes.
 - **Parallel** with MPI. There is nothing to compile.
 
 ## Installation
 
-DECS is plain Python on top of [Dedalus v3](https://dedalus-project.org/); there is nothing to build. Install Dedalus (e.g. with conda, following the Dedalus instructions), which brings `numpy`, `scipy`, `h5py`, `mpi4py` and `matplotlib`. For `.nc` output also install `netCDF4`. Then clone this repository and run scripts from it (the examples add the repository root to `sys.path` themselves).
+DECS is plain Python, so there is nothing to compile.
+
+1. Install [Dedalus v3](https://dedalus-project.org/), for example with conda, following the Dedalus instructions. This also installs `numpy`, `scipy`, `h5py`, `mpi4py` and `matplotlib`.
+2. Install `netCDF4`, needed for the stored states of the examples and for `.nc` output.
+3. Get the code: `git clone https://github.com/duc-nguyen1410/decs.git`
+4. Run scripts from this folder. The scripts in `examples/` find the code themselves.
 
 ## Quick start
 
-Find an equilibrium of salt-finger convection from a stored state:
+This script finds an equilibrium of salt-finger convection. It starts from a stored solution that was made 5 % too strong, and Newton's method corrects it:
 
 ```python
-from physics import SaltFinger, Symmetry
+from physics import SaltFinger
 from ecs_core import ECSSolver
 
+# the flow, on a 128 x 128 grid
 model = SaltFinger(params={'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4},
                    sizes=(128, 128), bounds=(0.6, 1.0))
-model.load_state('examples/Lx0.6_WF/solution')       # initial guess
 
-solver = ECSSolver(model, {'tol': 1e-9, 'trust_radius': 20.0, 'odir': 'eq_output/'})
-solver.sigma.load_from_file('examples/symmetry_pixz.sym')   # optional imposed symmetry
-# several at once: solver.sigma = SymmetryGroup().load_from_file('examples/symmetry_pixz_shiftreflect.sym')
-xi, success, residual, norm, properties = solver.solve(x0=model.get_state(), Tp=0.2)
+# the initial guess
+model.load_state('examples/Lx0.6_WF/solution')
+x0 = 1.05*model.get_state()
+
+# the solver, with two options that make it fast, and the symmetry of the solution
+solver = ECSSolver(model, {'tol': 1e-9, 'trust_radius': 100.0, 'odir': 'my_run/',
+                           'stokes_precond_dt': 1.0, 'advdiff_precond': True})
+solver.sigma.load_from_file('examples/symmetry_pixz.sym')
+
+xi, success, residual, norm, properties = solver.solve(x0, Tp=0.2)
 ```
 
-Run in parallel with MPI, e.g. `mpiexec -n 4 python3 find_eq.py`.
+The residual in `my_run/output.log` falls from 70 to 2e-12 in four steps. The solution is saved as `my_run/solution.nc`, which opens directly in ParaView; set `params['ext'] = '.h5'` for HDF5. [How DECS finds a solution](docs/how_newton_works.md) explains this script and what happens inside.
 
-For an equilibrium or a traveling wave, add the preconditioners. The solution is the same. The stored state above is almost converged already, so here both take about the same time; from a more distant guess, such as the next point of a continuation, the preconditioned solve is much faster (see [Techniques](#techniques)):
+Three short scripts to start from:
 
-```python
-solver = ECSSolver(model, {'tol': 1e-9, 'trust_radius': 20.0, 'odir': 'eq_output/',
-                           'stokes_precond_dt': 1.0, 'advdiff_precond': True, 'gmres_rel_tol': 1e-3})
-```
+| Script | What it does |
+|---|---|
+| [first_equilibrium.py](examples/first_equilibrium.py) | find an equilibrium |
+| [first_stability.py](examples/first_stability.py) | compute its growth rates |
+| [first_branch.py](examples/first_branch.py) | follow it while a parameter changes |
 
-States are saved as NetCDF (`.nc`), which opens directly in ParaView; set `params['ext'] = '.h5'` for HDF5.
+To run on several processors: `mpiexec -n 4 python3 my_script.py`.
 
 ## Techniques
 
-One Krylov vector normally costs one simulation over the period (a *flow map*). These options make it cheaper or need fewer of them. All are off by default, and none changes the solution.
+To correct a state, Newton's method must test how the flow reacts to many small changes. Each test, called a *Krylov vector*, normally costs one simulation over the time `Tp` (a *flow map*). The options below make these tests cheaper or need fewer of them. All are off by default, and none changes the solution.
 
 | Technique | Option | Idea | Use it for |
 |---|---|---|---|
@@ -119,25 +133,42 @@ Starting values, memory, and what to do when a solve stalls: [Guide](docs/guide.
 
 ## What you can do
 
-| Solution type | `solve` arguments | Example |
-|---|---|---|
-| Equilibrium | `Tp` (fixed integration time) | [find_eq.py](examples/find_eq.py) |
-| Traveling wave | `Rxsearch=True` and/or `Rzsearch=True`, initial shift `ax` / `az` | [find_tw.py](examples/find_tw.py) |
-| Periodic orbit | `Tsearch=True`, initial period `Tp` | [find_po.py](examples/find_po.py) |
-| Relative periodic orbit | `Tsearch=True` and a shift search, e.g. `Rxsearch=True` | [find_rpo.py](examples/find_rpo.py) |
-| PO / RPO by multiple shooting | `MultiShootECSSolver(model, {..., 'n_segments': m})`, same `solve` arguments, see [docs](docs/ecs_solver.md#multiple-shooting) | [find_po_multishoot.py](examples/find_po_multishoot.py) |
-| Parameter continuation | `Continuation(solver, params).run_continuation(...)`; resume a stopped run with `restart_continuation(...)` | [continuation.py](examples/continuation.py) |
-| Poincaré section, recurrence search | `PoincareSection(model, observable, level).run(x0, T)`, `recurrence_search(...)`, see [docs](docs/tools.md#poincaré-sections-and-recurrence-search) | [poincare_recurrence.py](examples/poincare_recurrence.py) |
-| Edge tracking | `EdgeTracker(model, params).track(x_lam, x_turb, T_track)`, see [docs](docs/tools.md#edge-tracking) | [edge_tracking.py](examples/edge_tracking.py) |
-| Recurrences, slow points, visits in snapshots | `load_snapshots(...)`, `lag_distances(...)`, `recurrences(...)`, `slow_points(...)`, see [docs](docs/tools.md#snapshot-series-recurrences-slow-points-and-visits) | [snapshot_analysis.py](examples/snapshot_analysis.py) |
-| New branches from unstable modes | `load_unstable_modes(...)`, `branch_guesses(...)`, `search_branches(solver, x, guesses, odir)`, see [docs](docs/stability.md#new-branches-from-unstable-modes) | [find_branches.py](examples/find_branches.py) |
-| Approach to / escape from an equilibrium (distance vs exp(λt)) | `reference_distances(...)`, `exponential_rate(T, D, window)`, see [docs](docs/tools.md#approach-to-and-escape-from-an-equilibrium) | [approach_escape.py](examples/approach_escape.py), [approach_escape_snapshots.py](examples/approach_escape_snapshots.py) |
-| Symmetries of a solution, compare with known ones | `find_symmetries(model, x)`, `nearest_solution(model, x, catalogue)`, see [docs](docs/symmetries.md#finding-the-symmetry-of-a-solution) | [find_symmetry.py](examples/find_symmetry.py) |
-| Helical (screw-symmetric) states in 3-D | `solver.sigma = screw_symmetry(h)` (= `Symmetry(rz=1, az=0.25*h)`), `helical_guess(...)`, `helical_diagnostics(...)`, see [docs](docs/symmetries.md#rotations-about-z-and-helical-screw-states) | [find_helical.py](examples/find_helical.py) |
-| Change grid / domain size | `change_grid(model_old, model_new)` | [change_grid.py](examples/change_grid.py) |
-| Direct simulation | Dedalus IVP solver of a model | [simulate.py](examples/simulate.py) |
+**Find solutions.** The type of solution is chosen by the arguments of `solve`:
 
-The solver classes are imported from `ecs_core`, everything else in the last rows from `tools`, e.g. `from tools import PoincareSection, find_symmetries`.
+| Solution type | Arguments of `solve` | Example |
+|---|---|---|
+| Equilibrium | `Tp` (length of the simulation; any value) | [find_eq.py](examples/find_eq.py) |
+| Traveling wave | `Rxsearch=True` and/or `Rzsearch=True`, first guess of the shift `ax` / `az` | [find_tw.py](examples/find_tw.py) |
+| Periodic orbit | `Tsearch=True`, first guess of the period `Tp` | [find_po.py](examples/find_po.py) |
+| Relative periodic orbit | `Tsearch=True` and a shift, e.g. `Rxsearch=True` | [find_rpo.py](examples/find_rpo.py) |
+| Long or unstable orbits | the same, with [multiple shooting](docs/ecs_solver.md#multiple-shooting): `MultiShootECSSolver` | [find_po_multishoot.py](examples/find_po_multishoot.py) |
+| Helical states in 3-D | a [screw symmetry](docs/symmetries.md#rotations-about-z-and-helical-screw-states): `solver.sigma = screw_symmetry(h)` | [find_helical.py](examples/find_helical.py) |
+
+**Follow and branch.**
+
+| Task | Function | Example |
+|---|---|---|
+| Follow a solution in a parameter | [`Continuation`](docs/continuation.md) | [continuation.py](examples/continuation.py) |
+| Start new branches from unstable modes | [`load_unstable_modes`, `branch_guesses`, `search_branches`](docs/stability.md#new-branches-from-unstable-modes) | [find_branches.py](examples/find_branches.py) |
+
+**Get a first guess.**
+
+| Task | Function | Example |
+|---|---|---|
+| Run a simulation | the time stepper of the model | [simulate.py](examples/simulate.py) |
+| Find near-repeats in a simulation | [`PoincareSection`, `recurrence_search`](docs/tools.md#poincaré-sections-and-recurrence-search) | [poincare_recurrence.py](examples/poincare_recurrence.py) |
+| Find slow or repeating moments in saved snapshots | [`load_snapshots`, `lag_distances`, `recurrences`, `slow_points`](docs/tools.md#snapshot-series-recurrences-slow-points-and-visits) | [snapshot_analysis.py](examples/snapshot_analysis.py) |
+| Find the edge between two flow states | [`EdgeTracker`](docs/tools.md#edge-tracking) | [edge_tracking.py](examples/edge_tracking.py) |
+| Move a state to another grid or box | `change_grid` | [change_grid.py](examples/change_grid.py) |
+
+**Study a solution.**
+
+| Task | Function | Example |
+|---|---|---|
+| Find its symmetries, compare it with known solutions | [`find_symmetries`, `nearest_solution`](docs/symmetries.md#finding-the-symmetry-of-a-solution) | [find_symmetry.py](examples/find_symmetry.py) |
+| Measure how a flow approaches and leaves it | [`reference_distances`, `exponential_rate`](docs/tools.md#approach-to-and-escape-from-an-equilibrium) | [approach_escape.py](examples/approach_escape.py), [approach_escape_snapshots.py](examples/approach_escape_snapshots.py) |
+
+The solver classes come from `ecs_core`, the models from `physics`, and all other functions from `tools`, e.g. `from tools import PoincareSection, find_symmetries`.
 
 ## Models
 
@@ -156,6 +187,7 @@ All models are imported from the package, e.g. `from physics import SaltFinger`.
 
 | Page | Content |
 |---|---|
+| [How DECS finds a solution](docs/how_newton_works.md) | start here: the solver explained in plain words, with a complete example |
 | [Guide](docs/guide.md) | which options to use, starting values, memory, what to do when a solve fails |
 | [ECS solver](docs/ecs_solver.md) | equations, all options, time step, multiple shooting, output files |
 | [Preconditioning](docs/preconditioning.md) | the techniques above: equations, measurements, limits |

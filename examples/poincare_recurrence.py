@@ -1,10 +1,17 @@
 """
-Poincaré section and recurrence search, then Newton from the best recurrence.
+Find a relative periodic orbit from a running flow: Poincaré section, near-repeats, Newton.
 
-Demonstrated on the relative periodic orbit RPO2 (Lx = 0.8): the section Ecf = level is crossed
-once per period, and the recurrence search over x-shifts recovers the period Tp = 0.0738 and the
-shift ax = 0.5, which are passed to the Newton solver. For a turbulent run, start from a state on
-the attractor and integrate much longer (in chunks): see docs/finding_po_rpo.md.
+  1. Choose the section: the value (level) at which the cross-flow energy Ecf is watched.
+  2. Let the flow run and record the state each time Ecf rises through this level.
+  3. Compare these states in pairs: which one comes close to an earlier one?
+  4. Start Newton from the best pair.
+
+Shown on the known orbit RPO2 (Lx = 0.8), so the answer can be checked: the section is crossed once
+per period, and the search returns the period Tp = 0.0738 and the shift ax = 0.5. For a turbulent run,
+start from a state on the attractor and integrate much longer (in chunks): see docs/finding_po_rpo.md.
+
+You get: test_poincare/ (crossings.csv and the states crossing_<i>) and test_poincare_RPO/ (solution.nc,
+output.log).
 
 Run from the examples folder:  python3 poincare_recurrence.py
 (about 20 minutes on one core: the section takes a minute, Newton two iterations from the crossing)
@@ -20,6 +27,7 @@ from physics import SaltFinger
 from ecs_core import ECSSolver
 from tools import PoincareSection, recurrence_search
 
+# the flow, starting from a state on the orbit
 sizes = (128, 128)
 bounds = (0.8, 1.0)
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0,
@@ -53,7 +61,7 @@ for r in best:
 # 4. Newton from the best recurrence: Tp and ax are ECSSolver's starting values directly
 r = best[0]
 nsolver = ECSSolver(model, {'max_iter': 20, 'tol': 1e-9, 'trust_radius': 20.0,
-                            'krylov_dim': 50, 'krylov_dim_min': 5, 'gmres_min_error': 1e-20,
+                            'krylov_dim': 50, 'krylov_dim_min': 5,
                             'computeStability': False, 'odir': 'test_poincare_RPO/'})
 solution, success, res, norm, properties = nsolver.solve(x0=states[r['i']],
                                                          Tsearch=True, Rxsearch=True,

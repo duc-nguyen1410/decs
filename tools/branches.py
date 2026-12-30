@@ -1,21 +1,35 @@
 """
-New solutions / branches from the unstable modes of a converged solution x (any model).
+Find new solutions from the unstable modes of a known solution x (any model).
 
     modes = load_unstable_modes(model, 'EQ/stability')       # [(lam, v)], v complex
     guesses = branch_guesses(model, x, modes, eps=(1e-2, 1e-1), odir='branches/')
     found = search_branches(solver, x, guesses, odir='branches/')   # Newton from each guess
 
-A guess is x + eps |x| w/|w|, w = Re(v e^{i phi}): both signs for a real eigenvalue, n_phases
-phases for a complex pair (the sign is the phase pi). What it may converge to, for an
-equilibrium (base='eq') or a travelling wave (base='tw', in its co-moving frame):
+The idea
+--------
+Near a bifurcation, a new solution lies close to x, in the direction of the mode that has just
+become unstable. A guess is therefore x plus a small step along the mode v:
+
+    x + eps |x| w/|w|,    w = Re(v e^{i phi})
+
+A real eigenvalue gives two guesses, one for each sign. A complex pair gives n_phases guesses, one
+for each phase phi (the phase pi is the opposite sign).
+
+What a guess may lead to
+------------------------
+x is an equilibrium (base='eq') or a travelling wave (base='tw', seen in the frame that moves with it):
+
     real lam        -> steady bifurcation: a new equilibrium (travelling wave)
     lam = mu + i w  -> Hopf bifurcation: a periodic orbit (relative periodic orbit), Tp ~ 2 pi/w
-A mode that breaks a reflection symmetry of x can also give a drifting solution along the
-reflected direction ('note' names the symmetries of x the mode keeps and breaks; imposing the
-kept ones in Newton removes neutral directions). Newton from x + eps v reaches a new branch near
-the bifurcation (lam small); far from it, follow the unstable manifold instead
-(unstable_manifold_guesses: integrate x + eps w and take its slow points). search_branches
-tells new solutions from the original x and from each other with symmetry_distance.
+
+A mode that breaks a reflection symmetry of x can also give a solution that drifts along the
+reflected direction. Each guess notes which symmetries of x its mode keeps ('keeps') and breaks
+('breaks'). Imposing the kept ones in Newton removes neutral directions.
+
+This works while lam is small. Far from the bifurcation, follow the unstable manifold instead
+(unstable_manifold_guesses): let the flow run from x + eps w and take its slow moments.
+
+search_branches uses symmetry_distance to tell new solutions from x and from each other.
 """
 import os
 import csv
@@ -30,10 +44,12 @@ logger = logging.getLogger(__name__)
 
 
 def load_unstable_modes(model, stab_dir):
-    """[(lam, v)]: the unstable eigenvalues lam (most unstable first) and their modes v (complex
-    state vectors), one per complex-conjugate pair (the one with Im lam >= 0). Reads the files
-    of ECSSolver's stability analysis: growthrate.mtx with unstable_mode_<i>[_imag], or the
-    older eigen_unstable.h5 (modes on the dealiased grid)."""
+    """Read the unstable modes that a stability analysis of ECSSolver saved in the folder stab_dir.
+
+    Returns [(lam, v)], most unstable first: the eigenvalue lam and its mode v (a complex state
+    vector). A complex-conjugate pair is listed once, with Im lam >= 0.
+    Files: growthrate.mtx with unstable_mode_<i>[_imag], or the older eigen_unstable.h5 (modes on
+    the dealiased grid)."""
     stab_dir = Path(stab_dir)
     if (stab_dir/f'unstable_mode_0{model.ext}').exists():
         lam = scipy.io.mmread(str(stab_dir/'growthrate.mtx')).ravel()
@@ -61,7 +77,7 @@ def load_unstable_modes(model, stab_dir):
 
 
 def _from_dealiased(model, v):
-    """State vector (grid scale 1) of a complex vector given on the dealiased grid."""
+    """Move the complex mode v from the finer, dealiased grid to the normal grid (a state vector)."""
     n = v.size//sum(model.dim if len(f.tensorsig) else 1 for f in model.fields)
     shape = (int(round(n**(1/model.dim))),)*model.dim
     if int(np.prod(shape)) != n:
@@ -79,7 +95,8 @@ def _from_dealiased(model, v):
 
 
 def _symmetry_note(model, x, w, sym_tol=1e-6):
-    """Symmetries of x that the perturbation w keeps (sigma w = w) and breaks (sigma w = -w)."""
+    """Which symmetries sigma of x does the perturbation w keep (sigma w = w), and which does it
+    break (sigma w = -w)? Returns the two lists."""
     keeps, breaks = [], []
     for r in find_symmetries(model, x):
         sigma = r['symmetry']
@@ -94,11 +111,21 @@ def _symmetry_note(model, x, w, sym_tol=1e-6):
 
 
 def branch_guesses(model, x, modes, eps=(1e-2,), n_phases=4, base='eq', odir=None):
-    """Initial guesses near x along each unstable mode (see the module docstring). Returns a
-    list of dicts: 'x' (the guess), 'mode' (index in modes), 'lam', 'eps', 'phase', 'kind'
-    ('eq', 'tw', 'po' or 'rpo'), 'Tp' (2 pi / Im lam for a Hopf mode, else None), 'keeps' /
-    'breaks' (symmetries of x the perturbation keeps / breaks). With odir, each guess is saved
-    as guess_<k> with a table guesses.csv."""
+    """First guesses for new solutions: small steps from x along each unstable mode.
+
+    modes     from load_unstable_modes
+    eps       sizes of the step, relative to |x|
+    n_phases  number of phases for a complex mode
+    base      what x is: 'eq' (equilibrium) or 'tw' (travelling wave)
+    odir      if given, save each guess there as guess_<k>, and a table guesses.csv
+
+    Returns one dict per guess:
+        'x'                    the guess, a state vector
+        'mode', 'lam'          index of the mode in modes, and its eigenvalue
+        'eps', 'phase'         size and phase of the step
+        'kind'                 what it may lead to: 'eq', 'tw', 'po' or 'rpo'
+        'Tp'                   first value of the period, 2 pi / Im lam (None for a real eigenvalue)
+        'keeps', 'breaks'      symmetries of x that the step keeps and breaks"""
     steady, hopf = {'eq': ('eq', 'po'), 'tw': ('tw', 'rpo')}[base]
     guesses = []
     for m, (lam, v) in enumerate(modes):
@@ -120,10 +147,15 @@ def branch_guesses(model, x, modes, eps=(1e-2,), n_phases=4, base='eq', odir=Non
 
 def unstable_manifold_guesses(model, x, modes, eps=1e-3, T=1.0, dt=0.01, n_slow=3,
                               shift_axes=('x', 'z'), n_phases=2, base='eq', odir=None):
-    """Guesses away from x: integrate x + eps w (w as in branch_guesses) for a time T, recording
-    every dt, and keep the n_slow slowest states of each trajectory (lag-1 distance, drift
-    removed, after it has left x by 10 eps). Slow states with a drift are marked 'tw', with
-    the drift as starting shift. Same dicts as branch_guesses, plus 't' and the shifts."""
+    """First guesses further away from x: let the flow leave x and pick its slow moments.
+
+    The flow starts at x + eps w (w as in branch_guesses), runs for the time T and is recorded every
+    dt. Where it changes slowly it may be passing another solution. The n_slow slowest states of each
+    run are kept, once it has left x by 10 eps. "Slow" means a small change from one record to the
+    next, after removing a drift along shift_axes. A slow state that drifts is marked 'tw'.
+
+    Returns the same dicts as branch_guesses, plus 't' (time of the state), 'speed' (its change per
+    record) and the drift 'ax', 'az' per unit time."""
     from .timeseries import lag_distances, slow_points
     if model.bounded:
         shift_axes = [a for a in shift_axes if a != 'z']
@@ -150,6 +182,7 @@ def unstable_manifold_guesses(model, x, modes, eps=1e-3, T=1.0, dt=0.01, n_slow=
 
 
 def _save_table(model, guesses, odir):
+    """Save each guess as odir/guess_<k> and list them in odir/guesses.csv."""
     os.makedirs(odir, exist_ok=True)
     rows = []
     for k, g in enumerate(guesses):
@@ -166,8 +199,8 @@ def _save_table(model, guesses, odir):
 
 
 def _drift_axes(model, g):
-    """Directions to search a drift in: those measured on the trajectory ('ax', ... in g), else
-    the periodic directions reflected by a symmetry the perturbation breaks, else x."""
+    """In which directions may the solution near guess g drift? Those in which a drift was measured
+    ('ax', ... in g); else the periodic directions whose reflection the perturbation breaks; else x."""
     axes = [n for n in 'xyz' if f'a{n}' in g]
     if not axes:
         axes = [n for n in 'xyz' if any(getattr(s, 's' + n) == -1 for s in g['breaks'])]
@@ -177,13 +210,22 @@ def _drift_axes(model, g):
 
 
 def search_branches(solver, x, guesses, odir, Tp=None, solve_kwargs=None, new_tol=1e-3):
-    """Newton (solver.solve) from every guess, each run in odir/guess_<k>/, and classify the
-    converged results as 'original' (within new_tol of x up to symmetries), 'new', or
-    'same as <k>' (an earlier new one). Solve arguments by kind (override with solve_kwargs =
-    {'eq': {...}, ...}): eq: fixed Tp (Tp, default solver.Tp); po: Tsearch from the guess Tp;
-    tw / rpo: as eq / po with a shift search along the drift (measured by
-    unstable_manifold_guesses, else the directions of the reflections the perturbation breaks). Returns the list of results (dicts) and writes
-    odir/branches.csv."""
+    """Run Newton from every guess and tell which results are new solutions.
+
+    Each run writes to odir/guess_<k>/. Its 'status' is
+        'original'       x again (closer than new_tol, up to shifts and reflections)
+        'new'            a solution not seen before
+        'same as <k>'    the new solution already found from guess k
+        'not converged'
+
+    What Newton searches for depends on the kind of the guess:
+        eq         nothing, Tp is fixed (default: solver.Tp)
+        po         the period, starting from the Tp of the guess
+        tw, rpo    as eq, po, and also the shift along the drift (measured by
+                   unstable_manifold_guesses, else the directions whose reflection is broken)
+    solve_kwargs = {'eq': {...}, ...} changes the arguments of solver.solve for a kind.
+
+    Returns a list of dicts, one per guess, also written to odir/branches.csv."""
     model = solver.model
     Tp = solver.Tp if Tp is None else Tp
     found, results = [], []

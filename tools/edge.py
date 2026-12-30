@@ -1,24 +1,35 @@
 """
-Edge tracking along the boundary between the laminar and turbulent basins of attraction
-(Skufca, Yorke & Eckhardt 2006; Schneider, Eckhardt & Yorke 2007).
+Follow the edge between laminar and turbulent flow.
 
-States on a segment  x(lam) = x_a + lam (x_b - x_a),  lam in [0, 1],  x_a laminar, x_b turbulent:
+Some flows can be laminar or turbulent at the same parameters: small disturbances die out, large ones
+grow into turbulence. The boundary between the two sets of starting states is called the edge. A flow
+that starts exactly on it goes neither way. Its long-time state, the edge state, is often a simple
+unstable solution and a good first guess for ECSSolver.
+(Skufca, Yorke & Eckhardt 2006; Schneider, Eckhardt & Yorke 2007)
 
-    1. bisect : classify x(lam) by integrating it until the cross-flow energy
-                Ecf = 1/2 <w^2> falls below E_lo (laminar) or rises above E_hi (turbulent);
-                halve the bracket [lam_lo, lam_hi] until its two states are closer than
-                bisect_tol (L2 norm of the difference).
-    2. follow : integrate both bracket states in steps of dt_check until they are further
-                apart than delta_max, or one of them leaves E_lo < Ecf < E_hi.
-    3. refine : bisect again between the pair at the last check before that, and repeat
-                until the edge trajectory reaches time T_track.
+The method
+----------
+We look at states on the straight line between a laminar state x_a and a turbulent state x_b,
 
-The bisection midpoint is the midpoint in the L2 norm of the perturbation x - x_a
-(bisect_in='l2': lam = (lam_lo + lam_hi)/2) or in its cross-flow energy, which grows like
-lam^2 (bisect_in='ecf': lam^2 = (lam_lo^2 + lam_hi^2)/2). Both converge to the same edge.
+    x(lam) = x_a + lam (x_b - x_a),    lam in [0, 1]
 
-The laminar-side state of the bracket traces the edge trajectory. Its history (t, Ecf, L2
-norm) is written to edge_history.csv in odir, and its latest state to edge_state.
+    1. bisect : let x(lam) evolve until its cross-flow energy Ecf = 1/2 <w^2> falls below E_lo
+                (laminar) or rises above E_hi (turbulent). Halve the interval [lam_lo, lam_hi] that
+                holds the edge until its two end states are closer than bisect_tol (L2 norm of the
+                difference).
+    2. follow : let both end states evolve in steps of dt_check until they are further apart than
+                delta_max, or one of them leaves E_lo < Ecf < E_hi.
+    3. refine : bisect again between the pair at the last check before that, and repeat until the
+                edge trajectory reaches the time T_track.
+
+"Halve" can mean two things: the middle in the L2 norm of x - x_a (bisect_in='l2':
+lam = (lam_lo + lam_hi)/2), or the middle in its cross-flow energy, which grows like lam^2
+(bisect_in='ecf': lam^2 = (lam_lo^2 + lam_hi^2)/2). Both converge to the same edge.
+
+Output
+------
+The state on the laminar side traces the edge. Its history (t, Ecf, L2 norm) is written to
+edge_history.csv in odir, and its latest state to edge_state.
 """
 import os
 import logging
@@ -28,15 +39,24 @@ logger = logging.getLogger(__name__)
 
 
 class EdgeTracker:
-    """Edge tracking for a FluidModel (or any model with flow_map(x, T, callback),
-    cross_flow_energy(x=None), l2norm(x) and save_state(name, x)).
+    """Follows the edge of a model.
 
-    params (required): E_lo, E_hi (Ecf thresholds of the laminar / turbulent classification),
-        T_max (longest integration to classify one state), dt_check (time between separation
-        checks while following the edge), delta_max (separation that triggers a new bisection),
-        bisect_tol (bracket width at which a bisection stops; bisect_tol < delta_max).
-    params (optional): bisect_in ('l2' or 'ecf', default 'l2'), check_every (classify every
-        this many time steps, default 10), odir (output directory, default './edge/').
+        tracker = EdgeTracker(model, {'E_lo': 1e-8, 'E_hi': 1e-3, ...})
+        x_edge = tracker.track(x_lam, x_turb, T_track=200.0)
+
+    model: a flow model of physics/, or any object with flow_map(x, T, callback),
+    cross_flow_energy(x=None), l2norm(x) and save_state(name, x).
+
+    Required in params:
+        E_lo, E_hi   a state is laminar when Ecf falls below E_lo, turbulent when it rises above E_hi
+        T_max        longest simulation to classify one state
+        dt_check     time between two checks of the distance while following the edge
+        delta_max    distance of the two states that starts a new bisection
+        bisect_tol   distance of the two states at which a bisection stops (below delta_max)
+    Optional:
+        bisect_in    'l2' (default) or 'ecf', see the top of this file
+        check_every  look at Ecf every this many time steps (default 10)
+        odir         output folder (default './edge/')
     """
 
     def __init__(self, model, params):
@@ -59,7 +79,7 @@ class EdgeTracker:
         self.history = []          # rows (t, Ecf, L2 norm) of the edge trajectory
 
     def classify(self, x):
-        """'laminar' or 'turbulent': integrate x until Ecf leaves (E_lo, E_hi). A state still
+        """Is x 'laminar' or 'turbulent'? Let it evolve until Ecf leaves (E_lo, E_hi). A state still
         undecided after T_max is classified by comparing Ecf with sqrt(E_lo*E_hi)."""
         decided = []
 
@@ -81,7 +101,8 @@ class EdgeTracker:
         return 'laminar' if E < np.sqrt(self.E_lo*self.E_hi) else 'turbulent'
 
     def bisect(self, xa, xb):
-        """Bisect the segment from laminar xa to turbulent xb; return the bracket states."""
+        """Step 1: find the edge on the line from the laminar state xa to the turbulent state xb.
+        Returns two states closer than bisect_tol, one on each side of the edge."""
         d = xb - xa
         dist = self.model.l2norm(d)
         lo, hi = 0.0, 1.0
@@ -98,8 +119,8 @@ class EdgeTracker:
         return xa + lo*d, xa + hi*d
 
     def follow(self, xa, xb):
-        """Integrate the bracket pair in steps of dt_check until it separates; return the pair
-        at the last check before that and the time advanced."""
+        """Step 2: let the two states evolve in steps of dt_check until they separate.
+        Returns the pair at the last check before that, and the time advanced."""
         elapsed = 0.0
         while True:
             ya = self.model.flow_map(xa, self.dt_check)
@@ -114,8 +135,8 @@ class EdgeTracker:
             self._record(self._t + elapsed, xa)
 
     def track(self, x_lam, x_turb, T_track):
-        """Track the edge from the segment between x_lam (laminar) and x_turb (turbulent)
-        until time T_track. Returns the final edge state; the history is in self.history."""
+        """Follow the edge until the time T_track, starting between the laminar state x_lam and the
+        turbulent state x_turb. Returns the final edge state; the history is in self.history."""
         xa, xb = np.array(x_lam, dtype=float), np.array(x_turb, dtype=float)
         if self.classify(xa) != 'laminar':
             raise ValueError("x_lam is not classified laminar (check E_lo)")
@@ -141,12 +162,14 @@ class EdgeTracker:
         return xa
 
     def _init_csv(self):
+        """Start edge_history.csv with its header line."""
         if self.model.dist.comm.rank == 0:
             os.makedirs(self.odir, exist_ok=True)
             with open(os.path.join(self.odir, 'edge_history.csv'), 'w') as f:
                 f.write("t, Ecf, L2norm\n")
 
     def _record(self, t, x):
+        """Add the edge state x at time t to the history and to edge_history.csv."""
         row = (t, self.model.cross_flow_energy(x), self.model.l2norm(x))
         self.history.append(row)
         if self.model.dist.comm.rank == 0:

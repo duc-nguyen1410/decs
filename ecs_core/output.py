@@ -1,7 +1,16 @@
 """
-File and log output for the Newton solver: run log, flow_properties.csv,
-per-iteration parameter files and the solution-property summary.
-All writes happen on MPI rank 0 only.
+Writes the text files of a Newton solve and of a continuation. (The flow itself is saved by the model.)
+
+    1. Newton solve     output.log            the options and the residual of every step
+                        flow_properties.csv   flow properties, e.g. fluxes, one line per step
+                        T.txt, ax.txt, ...    the latest period and shifts
+                        tol.txt               the latest residual
+    2. Continuation     mu.txt                the parameter value of one point
+                        flow_properties.csv   one line per point of the branch
+                        continuation_state.json   what is needed to restart
+
+With MPI only process 0 writes. Scripts of users and tests read these files: do not change their
+names, columns or number formats. docs/ecs_solver.md lists all output files.
 """
 import os
 import json
@@ -11,9 +20,12 @@ from physics.symmetry import SymmetryGroup
 logger = logging.getLogger(__name__)
 
 
+# ----------------------------------------------------------------------
+# 1. Newton solve
+# ----------------------------------------------------------------------
 def search_values(solver, Tp, ax, ay, az):
-    """Ordered {name: value} of the searched parameters (and wave speeds c = a*Tp*L
-    for relative equilibria), e.g. {'Tp': ..} or {'ax': .., 'cx': ..}."""
+    """The searched parameters as a dictionary {name: value}, e.g. {'Tp': ..} for a periodic orbit or
+    {'ax': .., 'cx': ..} for a travelling wave. cx, cy, cz are the wave speeds a*L/Tp, with L the box length."""
     out = {}
     if solver.Tsearch:
         out['Tp'] = Tp
@@ -24,12 +36,12 @@ def search_values(solver, Tp, ax, ay, az):
         if on:
             out[f'a{name}'] = a
             if not solver.Tsearch:
-                out[f'c{name}'] = a*Tp*solver.model.bounds[axis]
+                out[f'c{name}'] = a*solver.model.bounds[axis]/Tp
     return out
 
 
 def param_string(solver, Tp, ax, ay, az):
-    """', Tp: ..., ax: ...' for the searched parameters (used in log lines)."""
+    """The searched parameters as text, ', Tp: ..., ax: ...', for the messages in the log."""
     s = ""
     if solver.Tsearch:  s += f", Tp: {Tp}"
     if solver.Rxsearch: s += f", ax: {ax}"
@@ -39,24 +51,29 @@ def param_string(solver, Tp, ax, ay, az):
 
 
 class RunLog:
-    """Line-buffered run log (output.log), written on rank 0 only."""
+    """The log file of a run (output.log). Each line is written at once, so the log can be followed
+    while the solver runs. On processes other than 0 all methods do nothing."""
 
     def __init__(self, solver):
+        """Start a new log file in the output folder of the solver."""
         self.file = None
         if solver.model.dist.comm.rank == 0:
             os.makedirs(solver.odir, exist_ok=True)
             self.file = open(os.path.join(solver.odir, solver.log_filename), 'w', buffering=1)
 
     def write(self, line):
+        """Add one line."""
         if self.file is not None:
             self.file.write(line + "\n")
 
     def close(self):
+        """Close the file. Later calls of write() do nothing."""
         if self.file is not None:
             self.file.close()
             self.file = None
 
     def write_header(self, solver):
+        """List the parameters of the model and the options of the solver at the top of the log."""
         model = solver.model
         lines = ['---------------------------------',
                  '--- Parameters ------------------',
@@ -72,11 +89,14 @@ class RunLog:
         lines += [f"ecs_odir: {solver.odir}", f"tol: {solver.tol}", f"max_iter: {solver.max_iter}",
                   f"initial Tp: {solver.Tp}", f"trust radius: {solver.trust_radius}",
                   f"krylov_dim: {solver.krylov_dim}", f"krylov_dim_min: {solver.krylov_dim_min}",
-                  f"gmres_rel_tol: {solver.gmres_rel_tol}", f"krylov_recycle: {solver.krylov_recycle}", f"cfl_number: {solver.cfl_number}",
-                  f"stokes_precond_dt: {solver.stokes_precond_dt}", f"advdiff_precond: {solver.advdiff_precond}",
+                  f"gmres_rel_tol: {solver.gmres_rel_tol}", f"krylov_recycle: {solver.krylov_recycle}",
+                  f"cfl_number: {solver.cfl_number}",
+                  f"stokes_precond_dt: {solver.stokes_precond_dt}",
+                  f"advdiff_precond: {solver.advdiff_precond}",
                   f"stokes_krylov_dim: {solver.stokes_krylov_dim}",
                   f"projectNeutralDrift: {solver.projectNeutralDrift}",
-                  f"computeStability: {solver.computeStability}", f"stability_method: {solver.stability_method}",
+                  f"computeStability: {solver.computeStability}",
+                  f"stability_method: {solver.stability_method}",
                   f"Neigen: {solver.Neigen}", f"Nsave_modes: {solver.Nsave_modes}",
                   f"arnoldi_tol: {solver.arnoldi_tol}", f"arnoldi_nconv: {solver.arnoldi_nconv}",
                   f"arnoldi_warm_start: {solver.arnoldi_warm_start}",
@@ -91,7 +111,7 @@ class RunLog:
 
 
 def reset_flow_properties(solver, filename="flow_properties.csv"):
-    """Remove the CSV of a previous run in solver.odir, so a new Newton run starts a fresh file."""
+    """Remove the CSV file of an earlier run in the same folder, so that a new run starts a new file."""
     if solver.model.dist.comm.rank == 0:
         file_path = os.path.join(solver.odir, filename)
         if os.path.isfile(file_path):
@@ -99,7 +119,8 @@ def reset_flow_properties(solver, filename="flow_properties.csv"):
 
 
 def write_flow_properties(solver, xi, filename="flow_properties.csv"):
-    """Append searched parameters + model flow properties of xi to a CSV file."""
+    """Add one line to a CSV file: the searched parameters and the flow properties of xi. Must be
+    called on every process, because computing the properties needs all of them."""
     x0, Tp, ax, ay, az = solver.unpack_xi(xi)
     solver.model.set_state(x0)
     properties = solver.model.get_flow_properties()
@@ -115,12 +136,13 @@ def write_flow_properties(solver, xi, filename="flow_properties.csv"):
         values = [f"{v:.12f}" for v in params.values()]
         values += [f"{float(properties[k]):.12f}" for k in keys]
         f.write(", ".join(values) + "\n")
-    # Also print to terminal for real-time monitoring
+    # also on the screen, to follow the run
     logger.info(f"Prop Check: {' | '.join(f'{k}={float(properties[k]):.6f}' for k in keys)}")
 
 
 def write_iteration_files(solver, Tp, ax, ay, az, residual_norm):
-    """Current searched parameters (T.txt, ax.txt, ...) and residual (tol.txt)."""
+    """Write the latest searched parameters (T.txt, ax.txt, ...) and residual (tol.txt), one number
+    per file. Each Newton step overwrites them."""
     if solver.model.dist.comm.rank != 0:
         return
     files = {}
@@ -135,18 +157,18 @@ def write_iteration_files(solver, Tp, ax, ay, az, residual_norm):
 
 
 # ----------------------------------------------------------------------
-# Continuation output
+# 2. Continuation (continuation.py). cont is a Continuation, cont.ECSSolver its Newton solver
 # ----------------------------------------------------------------------
 def write_mu(solver, mu):
-    """Continuation parameter of the current search (odir/search-<i>/mu.txt)."""
+    """Write the parameter value of the current point to odir/search-<i>/mu.txt."""
     if solver.model.dist.comm.rank == 0:
         with open(os.path.join(solver.odir, "mu.txt"), mode='w') as f:
             f.write(f"{mu}")
 
 
 def write_branch_point(cont, mu, properties, filename="flow_properties.csv"):
-    """Append mu, flow properties and the search directory of a converged branch
-    point to <continuation odir>/flow_properties.csv."""
+    """Add a converged point to the CSV file of the branch (in the folder of the continuation): the
+    parameter mu, the flow properties, and the folder search-<i>/ that holds the solution."""
     if cont.ECSSolver.model.dist.comm.rank != 0:
         return
     keys = list(properties.keys())
@@ -163,8 +185,8 @@ CHECKPOINT = "continuation_state.json"
 
 
 def write_continuation_state(cont, ds):
-    """Checkpoint of a continuation (odir/continuation_state.json): everything
-    restart_continuation needs besides the saved states in search-<i>/."""
+    """Save what restart_continuation needs to go on: the points so far, their folders and the next
+    step ds. The flow states themselves are in the folders search-<i>/."""
     if cont.ECSSolver.model.dist.comm.rank != 0:
         return
     state = {'mu_name': cont.mu_name,
@@ -181,11 +203,11 @@ def write_continuation_state(cont, ds):
     path = os.path.join(cont.odir, CHECKPOINT)
     with open(path + '.tmp', 'w') as f:
         json.dump(state, f, indent=1)
-    os.replace(path + '.tmp', path)   # never leave a half-written checkpoint
+    os.replace(path + '.tmp', path)   # so a crash never leaves a half-written file
 
 
 def read_continuation_state(cont):
-    """Checkpoint written by write_continuation_state, or None if there is none."""
+    """What write_continuation_state has saved, as a dictionary, or None if there is no such file."""
     path = os.path.join(cont.odir, CHECKPOINT)
     if not os.path.isfile(path):
         return None
@@ -194,8 +216,8 @@ def read_continuation_state(cont):
 
 
 def read_branch_csv(cont, filename="flow_properties.csv"):
-    """Rebuild the branch from the summary CSV of a continuation (for runs without
-    a checkpoint): mu, searched parameters (Tp, ax, ...) and folder of each point."""
+    """The same for older runs without continuation_state.json, from the CSV file of the branch: mu, the
+    searched parameters (Tp, ax, ...) and the folder of each point, but not s and ds."""
     path = os.path.join(cont.odir, filename)
     if not os.path.isfile(path):
         raise FileNotFoundError(f"No {CHECKPOINT} or {filename} in {cont.odir}: nothing to restart from.")

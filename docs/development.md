@@ -1,5 +1,16 @@
 # Code layout and tests
 
+This page is for people who want to read or change the code. To use DECS, you do not need it.
+
+## Where to start reading
+
+1. [How DECS finds a solution](how_newton_works.md): the main idea, in plain words.
+2. `ecs_core/newton.py`: the solver. Its first lines tell how to read the file.
+3. `physics/base.py` and `physics/salt_finger.py`: what a flow model is, and a complete one.
+4. `ecs_core/stability.py` and `ecs_core/continuation.py`: what can be done with a solution.
+
+Each file starts with a short text that says what it is for. Most functions say what goes in and what comes out.
+
 ## Package layout
 
 ```
@@ -41,7 +52,7 @@ docs/                       documentation
 
 ## Tests
 
-Run the test suite after every code change (a few minutes, needs `pytest`):
+The tests check that the code still gives the right results. Run them after every change (a few minutes, needs `pytest`):
 
 ```bash
 python -m pytest tests

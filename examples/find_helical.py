@@ -1,15 +1,21 @@
-# Find a helical (screw-symmetric) exact coherent state of 3-D salt-finger convection.
-# to run: mpiexec -n 8 python3 find_helical.py
-#
-# The search is restricted to states invariant under the screw symmetry
-#     sigma_h = T_z(h Lz/4) o R_90       (rotation by 90 deg about z, then shift by Lz/4)
-# whose mean flow U(z) turns by 90 degrees every Lz/4: a helix instead of the planar shear
-# of the 2-D solutions (see tools/helical.py). The box must be square: Lx = Ly, Nx = Ny.
-#
-# Inside this subspace, x- and y-shifts are not neutral (they move the rotation axis) but the
-# z-shift is: search it (Rzsearch=True). A drift in z of a screw-symmetric state is the same
-# as a rotation of the pattern, so a converged state with az != 0 is a rotating wave.
-# Add Tsearch=True for helical periodic / relative periodic orbits.
+"""
+Find a helical solution of 3-D salt-finger convection: a flow whose mean flow winds like a screw.
+
+The search is restricted to states that the screw symmetry leaves unchanged:
+    sigma_h = T_z(h Lz/4) o R_90       (rotation by 90 deg about z, then shift by Lz/4)
+Their mean flow U(z) turns by 90 degrees every Lz/4: a helix instead of the planar shear of the 2-D
+solutions (see tools/helical.py). The box must be square: Lx = Ly, Nx = Ny.
+
+What to search for: with this symmetry, shifts in x and y are not neutral (they move the rotation
+axis), but the shift in z is, so it is searched (Rzsearch=True). A drift in z of a screw-symmetric
+state is the same as a rotation of the pattern, so a converged state with az != 0 is a rotating wave.
+Add Tsearch=True for helical periodic / relative periodic orbits.
+
+You get, in Lx0.6_Rrho40.0_helical_h+1/: initial_guess, solution, output.log and
+helical_diagnostics.txt.
+
+Run from the examples folder:  mpiexec -n 8 python3 find_helical.py
+"""
 import sys
 from pathlib import Path
 root_dir = Path(__file__).resolve().parent.parent # Get decs paths
@@ -56,6 +62,7 @@ else:
     x0 = model.symmetrize(model.get_state(), sigma, 4)
 
 def report(label, x):
+    """Print how helical the state x is, and return these numbers."""
     d = helical_diagnostics(model, x, sigma)
     logger.info(f"{label}: " + ", ".join(f"{k} = {v:.4g}" for k, v in d.items()))
     return d
@@ -69,7 +76,6 @@ nsolver_params = {'max_iter': 30,
                   'trust_radius': 20.0,
                   'krylov_dim': 60,
                   'krylov_dim_min': 5,
-                  'gmres_min_error': 1e-20,
                   'computeStability': False,  # 3-D: Arnoldi only (the EVP does not fit), costly
                   'Neigen': 40,
                   'odir': odir}
