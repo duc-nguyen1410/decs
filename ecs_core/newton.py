@@ -356,8 +356,8 @@ class ECSSolver:
         computed only once, here."""
         N = self.model.size()
         x0, Tp, ax, ay, az = self.unpack_xi(xi)
-        parameter_derivatives = [(self._drift(name, x0) if self._stokes else self._derivative(name, Gx),
-                                  np.conj(self._derivative(name, x0))) for name in self._searched()]
+        parameter_derivatives = [(self._map_derivative(name, x0, Gx), np.conj(self._derivative(name, x0)))
+                                 for name in self._searched()]
 
         def multiply(v):
             dx = v[:N]
@@ -448,6 +448,21 @@ class ECSSolver:
                               'ay': (self.model.y_derivative, bounds[1]),
                               'az': (self.model.z_derivative, bounds[-1])}[name]
         return length*derivative(x)
+
+    def _map_derivative(self, name, x0, Gx):
+        """Derivative of G(x0) with respect to the parameter `name`; Gx is G(x0).
+
+        G shifts the state first and applies the symmetry sigma after that, so sigma can turn the
+        direction of the shift. Example: with a mirror in x, a larger ax moves G(x0) to the other side."""
+        if self._stokes:
+            return self._impose(self._projection, self._drift(name, x0))
+        if name == 'Tp':
+            return self._derivative(name, Gx)
+        if isinstance(self.sigma, SymmetryGroup):
+            return self._impose(self.sigma, self._derivative(name, Gx))
+        shifts = ('ax', 'ay', 'az')
+        turned = self.sigma.directions(self.model.dim)[shifts.index(name)]
+        return sum(sign*self._derivative(shift, Gx) for shift, sign in zip(shifts, turned) if sign)
 
     # ==================================================================
     # 6. Stokes preconditioning (option stokes_precond_dt)

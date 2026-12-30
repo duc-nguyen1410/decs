@@ -7,7 +7,7 @@ import pytest
 
 de = pytest.importorskip("dedalus.public")
 import physics
-from ecs_core import Continuation, krylov
+from ecs_core import Continuation, ECSSolver, MultiShootECSSolver, krylov
 from ecs_core.arnoldi import arnoldi
 from ecs_core.output import search_values
 
@@ -138,3 +138,43 @@ def test_vertical_sin_start_and_preview_of_the_velocity():
     matplotlib = pytest.importorskip("matplotlib")
     matplotlib.use('Agg')
     model.preview(0)
+
+
+@pytest.fixture(scope='module')
+def cube():
+    model = physics.SaltFinger({**DD, 'init_dt': 1e-4}, sizes=(8, 8, 8), bounds=(1.0, 1.0, 1.0))
+    model.use_CFL = False
+    x = np.random.default_rng(5).standard_normal(model.size())
+    return model, model.flow_map(x, 2e-4)
+
+
+MIRROR = physics.Symmetry(sx=-1)
+TURN = physics.Symmetry(rz=1)
+SWAP = physics.Symmetry(sx=-1, rz=1)          # mirror in a diagonal: exchanges x and y
+
+
+@pytest.mark.parametrize('sigma, method', [
+    (physics.Symmetry(), 'flow'), (physics.Symmetry(sz=-1, ax=0.5), 'flow'),
+    (MIRROR, 'flow'), (TURN, 'flow'), (SWAP, 'flow'), (physics.SymmetryGroup(MIRROR), 'flow'),
+    (physics.SymmetryGroup(SWAP), 'flow'), (TURN, 'shooting'), (SWAP, 'shooting'), (SWAP, 'one step')])
+def test_shift_derivative_with_a_symmetry(cube, sigma, method):
+    """The columns of the Jacobian for ax and ay equal finite differences of the residual. The symmetry
+    acts after the shift, so it can turn the direction in which the shift moves the state."""
+    model, x = cube
+    solver = (MultiShootECSSolver if method == 'shooting' else ECSSolver)(model, {})
+    solver.sigma = sigma
+    if isinstance(sigma, physics.SymmetryGroup):
+        x = sigma.impose(model, x)             # a group is used for states that have the symmetry
+    if method == 'one step':
+        solver.stokes_precond_dt = 1e-3
+    solver._set_unknowns(False, True, True, False, 4e-4, 0.0, 0.0, 0.0)
+    solver._prepare_preconditioners()
+    xi = solver.pack_xi(x, solver.Tp)
+    multiply = solver._jacobian(xi, solver._evaluate(xi)[1])
+    h = 1e-4
+    for k in (-2, -1):                         # the unknowns ax and ay
+        v = np.zeros(xi.size)
+        v[k] = 1.0
+        # the residual is x - G and the Jacobian is that of G - x
+        expected = -(solver._evaluate(xi + h*v)[0] - solver._evaluate(xi - h*v)[0])/(2*h)
+        assert np.linalg.norm(multiply(v) - expected) < 1e-4*np.linalg.norm(model.x_derivative(x))
