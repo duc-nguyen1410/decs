@@ -35,7 +35,7 @@ Starting values:
 - **`trust_radius`** must allow the step that is needed: it is an absolute length in the norm of the state.
 - **Time step of the flow map:** use a fixed `init_dt`, or `cfl_number` 0.3. A step that changes with the state (`use_CFL`) disturbs the finite differences of Newton.
 
-**When the advection–diffusion solve does not help.** At $Pr = 1$ the velocity is as slow as the temperature, and its advection is still left to GMRES. In 2-D convection it saved little at $Ra = 10^4$ and was slower at $10^5$.
+**When the advection–diffusion solve does not help.** At $Pr = 1$ the velocity is as slow as the temperature, and its advection is still left to GMRES. In convection it saved little at $Ra = 10^4$ and needed more GMRES vectors at higher $Ra$ ($10^5$ in 2-D, $2\times10^4$ in 3-D).
 
 ## Impose every symmetry
 

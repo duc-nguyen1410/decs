@@ -173,6 +173,21 @@ Test: steady 2-D rolls of Rayleigh–Bénard convection between walls (`BoundedQ
 
 The rolls with and without the solve agree to 1e-10. It pays when the scalar diffuses more slowly than momentum (high $Pr$). At $Pr = 1$ the velocity is as slow as the temperature, its advection is still left to GMRES, and at high $Ra$ the solve makes things worse.
 
+In 3-D: steady square cells ($L_x = L_y = 2\sqrt2$) with all their symmetries imposed (`stokes_precond_dt` 0.1 diffusion times, `gmres_rel_tol` 1e-3):
+
+| $Pr$, walls, grid | $Ra$ | `stokes_precond_dt` alone | with `advdiff_precond` |
+|---|---|---|---|
+| 100, stress-free, 32×32×24 | $10^4$ | 235 | 115 |
+| 100, stress-free, 32×32×24 | $2\times10^4$ | 539 | 285 |
+| 7, stress-free, 32×32×24 | $10^4$ | 239 | 123 |
+| 7, stress-free, 32×32×24 | $2\times10^4$ | 513 | 317 |
+| 7, stress-free, 48×48×32 | $10^4$ | 239 | 121 |
+| 7, no-slip, 32×32×24 | $1.05\times10^4$ | 112 | 58 |
+| 1, stress-free, 32×32×24 | $10^4$ | 257 | 239 |
+| 1, stress-free, 32×32×24 | $2\times10^4$ | 521 | 589 |
+
+The cells with and without the solve agree to 4e-10. On these small grids the time gains less than the vectors: at $Ra = 10^4$, two solves of each kind on a shared machine took 47–80 s without and 40–51 s with it at $Pr = 7$ and 100, and it gained nothing at $Pr = 1$. With one mirror symmetry only ($Pr = 7$, $Ra = 10^4$), GMRES did not converge in 200 vectors without the solve; with it Newton converged, in 847 vectors.
+
 `krylov_recycle` ([section 3](#3-krylov-subspace-recycling-krylov_recycle)) can be added: the stored vectors treat the part of $v$ they cover, the advection–diffusion solve the rest. It helps for equilibria, not for the traveling wave. It needs memory on rank 0: the 3-D run above peaked at 17 GB, nearly all of it for the GMRES vectors, so choose a smaller number on finer grids.
 
 **In 3-D, impose all symmetries.** They do two things. Without them the solve stalls: with only the $y$ mirror of the 3-D equilibrium imposed, the residual stopped at 2e-7. And they reduce the factorisation, because the salinity is only needed at one grid point per symmetry orbit. With the eight symmetries of that equilibrium:
@@ -184,7 +199,7 @@ The rolls with and without the solve agree to 1e-10. It pays when the scalar dif
 
 The factorisation and its use run on rank 0 only; more processes speed up the time steps, not this part. Without symmetries, 64×32×24 (49,152 unknowns) already takes 67 s and 1.4 GB, and the time grows with about the square of the number of unknowns.
 
-**Limits.** The model must name its slow scalars, and they must vanish on the walls. A full Newton solve between walls has been tested in 2-D only. The symmetries must map grid points to grid points: center the state so that their shifts are 0 or 1/2. In the double-diffusive models only salinity gets this solve; temperature diffuses fast enough in the cases tested.
+**Limits.** The model must name its slow scalars, and they must vanish on the walls. Between walls it has been tested on thermal convection only, in 3-D up to 48×48×32. The symmetries must map grid points to grid points: center the state so that their shifts are 0 or 1/2. In the double-diffusive models only salinity gets this solve; temperature diffuses fast enough in the cases tested.
 
 ## 3. Krylov subspace recycling (`krylov_recycle`)
 
