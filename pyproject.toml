@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dedalus-ecs"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "DECS: exact coherent structures in fluid dynamics, with Dedalus"
 readme = "ReadMe.md"
 license = {text = "MIT"}
@@ -16,6 +16,7 @@ dependencies = ["dedalus>=3.0", "netCDF4"]
 
 [project.urls]
 Homepage = "https://github.com/duc-nguyen1410/decs"
+Documentation = "https://duc-nguyen1410.github.io/decs/"
 
 [tool.setuptools]
 packages = ["physics", "ecs_core", "tools"]

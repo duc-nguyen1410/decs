@@ -194,6 +194,7 @@ The solver classes come from `ecs_core`, the models from `physics`, and all othe
 | `SaltFingerFraser` | validated | salt-finger convection in the units of Fraser et al. (2025), with their reduced models LPN, IFSC and MIFSC; checked against `SaltFinger` |
 | `ThermohalineShear` | validated | thermohaline-shear instability (Radko 2019) |
 | `BoundedQuasiStaticMagnetoConvection` | validated | quasi-static magnetoconvection; 2-D simulations checked against Bader & Zhu (2023) |
+| `PlaneCouette` | validated | flow between two moving walls; the equilibria EQ1 to EQ10 checked against published values, see the [complete example](docs/plane_couette.md) |
 
 All models are imported from the package, e.g. `from physics import SaltFinger`.
 
