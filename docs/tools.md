@@ -47,7 +47,7 @@ x_edge = tracker.track(x_lam, x_turb, T_track=200.0)
 
 **Idea.** A flow that almost comes back to an earlier state may be close to a periodic orbit. To find such moments, we do not compare every state with every other. We compare only the states at which a chosen quantity $g$ passes a fixed value. This is a **Poincaré section** ([poincare.py](../tools/poincare.py)).
 
-1. `PoincareSection` runs the flow and records the *crossings* of $g(x) = $ `level`.
+1. `PoincareSection` runs the flow and records the *crossings* of $g(x) =$ `level`.
 2. `recurrence_search` compares the crossings in pairs. The best pairs are first guesses for `ECSSolver`.
 
 ```python
@@ -67,7 +67,7 @@ solver.solve(x0=crossings[r['i']]['x'], Tsearch=True, Rxsearch=True, Tp=r['Tp'],
 | Argument | Default | Meaning |
 |---|---|---|
 | `observable` | required | the quantity $g$: `function(model) -> float` of the **current** state. It runs between time steps, so it must not change the layout of `model.fields`: evaluate on field copies, as `cross_flow_energy()` and `current_state()` do (`get_state()` is not safe there) |
-| `level` | `0.0` | the section is $g = $ `level` |
+| `level` | `0.0` | the section is $g =$ `level` |
 | `direction` | `+1` | count a crossing when $g$ increases (`+1`), decreases (`-1`) or both (`0`) |
 | `check_every` | `1` | test for a crossing every this many time steps |
 | `refine`, `tol`, `max_refine` | `True`, `1e-10`, `20` | refine crossings to $\lvert g - \text{level}\rvert \le$ `tol` $\cdot\max(\lvert\text{level}\rvert, \lvert\Delta g\rvert)$; `refine=False` interpolates linearly between the two steps |

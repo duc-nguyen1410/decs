@@ -20,6 +20,7 @@ from .salt_finger import SaltFinger
 from .salt_finger_fraser import SaltFingerFraser
 from .thermohaline_shear import ThermohalineShear
 from .magneto import BoundedQuasiStaticMagnetoConvection
+from .plane_couette import PlaneCouette
 
 # Not yet validated
 from .double_diffusion import (BoundedSaltFinger, DiffusiveConvection,
@@ -32,4 +33,5 @@ __all__ = [
     'BoundedSaltFinger', 'DiffusiveConvection', 'ShearedDiffusiveConvection',
     'WallShearedDiffusiveConvection',
     'BoundedQuasiStaticMagnetoConvection', 'BoundedQuasiStaticMagnetoConvection_SingleMode',
+    'PlaneCouette',
 ]

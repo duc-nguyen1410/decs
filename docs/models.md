@@ -8,6 +8,7 @@ This page lists the flows that DECS can compute, with their equations, parameter
 | [`SaltFingerFraser`](#salt-fingers-in-units-of-the-finger-width-saltfingerfraser) | the same in other units, with reduced models | `physics/salt_finger_fraser.py` | validated |
 | [`ThermohalineShear`](#thermohaline-shear-instability-thermohalineshear) | diffusive layering with a background shear, periodic box | `physics/thermohaline_shear.py` | validated |
 | [`BoundedQuasiStaticMagnetoConvection`](#magnetoconvection-boundedquasistaticmagnetoconvection) | convection in a magnetic field, between walls | `physics/magneto.py` | validated |
+| [`PlaneCouette`](plane_couette.md) | flow between two moving walls | `physics/plane_couette.py` | validated |
 | [`BoundedSaltFinger`, `DiffusiveConvection`, `ShearedDiffusiveConvection`, `WallShearedDiffusiveConvection`](#models-not-yet-validated) | other double-diffusive flows | `physics/double_diffusion.py` | not validated |
 | [`BoundedQuasiStaticMagnetoConvection_SingleMode`](#single-mode-magnetoconvection) | magnetoconvection with one horizontal wave | `physics/magneto.py` | not validated |
 

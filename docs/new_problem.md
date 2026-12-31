@@ -1,6 +1,6 @@
 # Adding a new problem
 
-This page shows, step by step, how to add your own flow to DECS. You need basic Python and the equations of your flow. You do not need to know how the solvers work.
+This page shows, step by step, how to add your own flow to DECS. You need basic Python and the equations of your flow. You do not need to know how the solvers work. For a finished example with all its checks, see [plane Couette flow](plane_couette.md).
 
 A model is a Python class with three things: a box with its grid, the fields, and the equations as text for [Dedalus](https://dedalus-project.org). If the class follows the rules below, the [ECS solver](ecs_solver.md), stability analysis, continuation, and saving and loading work with it unchanged.
 
@@ -157,6 +157,12 @@ class MyFamily(FluidModel):
 
    For a longer run with output see [`examples/simulate.py`](../examples/simulate.py).
 3. Compare with a known result, such as the critical Rayleigh number or a published Nusselt number.
+
+## Keep your model outside DECS
+
+You do not have to put your class into the folder of DECS. [Install DECS with pip](../ReadMe.md#installation), then write the class in your own script or in a file next to it. Two things differ from the text above: import the base class with `from physics.base import FluidModel` instead of `from .base import FluidModel`, and skip `physics/__init__.py`.
+
+[`examples/my_own_flow.py`](../examples/my_own_flow.py) is a complete script of this kind: a new flow, a wrong first guess, and Newton's method, which finds the known exact solution.
 
 ## What the solver relies on
 

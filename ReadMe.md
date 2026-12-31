@@ -50,8 +50,22 @@ DECS is plain Python, so there is nothing to compile.
 
 1. Install [Dedalus v3](https://dedalus-project.org/), for example with conda, following the Dedalus instructions. This also installs `numpy`, `scipy`, `h5py`, `mpi4py` and `matplotlib`.
 2. Install `netCDF4`, needed for the stored states of the examples and for `.nc` output.
-3. Get the code: `git clone https://github.com/duc-nguyen1410/decs.git`
+3. Get the code: `git clone --filter=blob:none https://github.com/duc-nguyen1410/decs.git` (the filter leaves out old large files)
 4. Run scripts from this folder. The scripts in `examples/` find the code themselves.
+
+**Use DECS from any folder (optional).** Install Dedalus first. If you only want to use DECS, one command is enough, without step 3:
+
+```bash
+pip install git+https://github.com/duc-nguyen1410/decs.git
+```
+
+If you also want to change DECS, use your copy of step 3 instead. In the folder of DECS, with the Dedalus environment active:
+
+```bash
+pip install -e .
+```
+
+Then `from physics import ...` and `from ecs_core import ...` work in every script, and changes to the code count at once. Your own equations can stay in your own folder: see [Keep your model outside DECS](docs/new_problem.md#keep-your-model-outside-decs). The names `physics`, `ecs_core` and `tools` are then taken, so do not use them for folders of your own.
 
 ## Quick start
 
@@ -198,7 +212,12 @@ All models are imported from the package, e.g. `from physics import SaltFinger`.
 | [Finding periodic orbits from turbulence](docs/finding_po_rpo.md) | step by step, from a simulation to converged orbits |
 | [Physical models](docs/models.md) | governing equations and parameters |
 | [New problems](docs/new_problem.md) | adding your own model |
+| [Complete example: plane Couette flow](docs/plane_couette.md) | from the equations to a model checked against published results |
 | [Code layout and tests](docs/development.md) | what each file does, running the test suite |
+
+## Contributing
+
+Questions, bug reports, corrections and new models are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## How to cite
 
