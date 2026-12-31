@@ -167,3 +167,23 @@ def test_temperature_of_convection_between_walls():
     vectors = [krylov.gmres_hookstep(lambda v: (step(x + eps*v) - base)/eps - v, group.impose(model, b), 200, 1e6, rel_tol=1e-6,
                                      reuse=r)[2] for r in (None, salt)]
     assert vectors[1] < 0.8*vectors[0], vectors
+
+
+def test_walls_anywhere():
+    """The matrices do not depend on where z starts: walls at 0 and 1, or at -1/2 and 1/2."""
+    import dedalus.public as de
+    from physics import BoundedSaltFinger
+
+    class Shifted(BoundedSaltFinger):
+        def create_domain(self):
+            super().create_domain()
+            self.z_basis = de.ChebyshevT(self.coords['z'], size=self.sizes[-1], bounds=(-0.5, 0.5),
+                                         dealias=self.dealias)
+            self.bases = (*self.bases[:-1], self.z_basis)
+
+    P = [AdvDiffPreconditioner(kind({**PARAMS, 'Ri': 1.0}, sizes=(8, 12), bounds=(1.0, 1.0), bounded=True), 1.0,
+                                SymmetryGroup())
+         for kind in (BoundedSaltFinger, Shifted)]
+    assert np.allclose(P[0].dz, P[1].dz, atol=1e-9)
+    for A, B in zip(*(p._box_differences()[-1] for p in P)):
+        assert np.allclose(A.toarray(), B.toarray(), atol=1e-9)

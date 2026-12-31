@@ -89,11 +89,13 @@ class AdvDiffPreconditioner:
         for ax, (N, L) in enumerate(zip(self.sizes, self.lengths)):
             if model.bounded and ax == self.dim - 1:
                 z = np.ravel(model.bases[-1].global_grid(model.dist, scale=1))
-                one = difference_matrices(z, walls=(0, L))
+                walls = model.bases[-1].bounds  # (0, L), or for example (-1, 1)
+                one = difference_matrices(z, walls=walls)
                 # derivative of the Chebyshev series, for the gradient of the state
                 cheb = np.polynomial.chebyshev
-                V = cheb.chebvander(2*z/L - 1, N - 1)
-                dV = cheb.chebval(2*z/L - 1, cheb.chebder(np.eye(N)))*2/L
+                s = 2*(z - walls[0])/L - 1  # from -1 to 1
+                V = cheb.chebvander(s, N - 1)
+                dV = cheb.chebval(s, cheb.chebder(np.eye(N)))*2/L
                 self.dz = np.linalg.solve(V.T, dV).T
             else:
                 one = difference_matrices(np.arange(N)*L/N, period=L)
