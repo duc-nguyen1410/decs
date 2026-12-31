@@ -89,6 +89,11 @@ class Symmetry:
         return not (self.s == 1 and self.sx == 1 and self.sy == 1 and self.sz == 1 and
                     self.ax == 0 and self.ay == 0 and self.az == 0 and self.rz == 0)
 
+    def directions(self, dim=3):
+        """3 x 3 matrix of 0, 1 and -1: row i says how the direction i (x, y, z) of a shift is turned
+        when the symmetry is applied after the shift. A mirror in x has the first row (-1, 0, 0)."""
+        return _affine_map(self, dim, bounded=False)[0].astype(int)
+
 
 def _symmetry_lines(filename):
     """Numeric rows of a .sym file; blank lines and lines starting with % or # are skipped

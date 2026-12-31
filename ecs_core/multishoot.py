@@ -129,7 +129,7 @@ class MultiShootECSSolver(ECSSolver):
             if name == 'Tp':          # every segment time depends on Tp
                 d_ends = [self._derivative('Tp', phi_base[i])/m for i in range(m)]
             else:                     # the shifts act on the last segment only
-                d_ends = [None]*(m - 1) + [self._derivative(name, phi_base[m - 1])]
+                d_ends = [None]*(m - 1) + [self._map_derivative(name, starts[m - 1], phi_base[m - 1])]
             parameter_derivatives.append((d_ends, np.conj(self._derivative(name, x1))))
 
         def multiply(v):
