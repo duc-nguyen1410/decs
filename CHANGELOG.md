@@ -1,0 +1,39 @@
+# Changes
+
+## 0.2.0 (2026-12-31)
+
+DECS now covers more flows, solves faster and can be installed with pip. All documentation is also on the website, [duc-nguyen1410.github.io/decs](https://duc-nguyen1410.github.io/decs/).
+
+### If you used 0.1.1
+
+**Wave speeds in the output of 0.1.1 are wrong.** The values `cx`, `cy`, `cz` in `flow_properties.csv` and in the log were computed as `a*Tp*L`; the right formula is `a*L/Tp`. Divide the old values by `Tp**2` to correct them. The solutions and the shifts `ax`, `ay`, `az` are not affected.
+
+Stored states of 0.1.1 still load. Scripts need these changes:
+
+| 0.1.1 | 0.2.0 |
+|---|---|
+| `from ecs_core.ecs_core import ECSSolver` | `from ecs_core import ECSSolver` |
+| `from continuation.continuation import Continuation` | `from ecs_core import Continuation` |
+| `solver.NewtonSolver(...)` | `solver.solve(...)` |
+| `model.set_CFL(...)` | `model.set_cfl(...)` |
+| `SaltFinger(..., mode='sim')` or `mode='ecs'` | leave `mode` out |
+
+### New flows
+
+- `PlaneCouette`: plane Couette flow. Its equilibria EQ1 to EQ10 are compared with published values in [a complete example](docs/plane_couette.md), which also shows how to add a flow of your own.
+- `ThermohalineShear`: thermohaline-shear instability.
+- `SaltFingerFraser`: salt fingers in the units of Fraser et al. (2025), with their reduced models.
+- `BoundedQuasiStaticMagnetoConvection`: quasi-static magnetoconvection between walls.
+
+### New in the solvers
+
+- **Faster Newton solves:** Stokes preconditioning (`stokes_precond_dt`), advection–diffusion preconditioning (`advdiff_precond`) and Krylov subspace recycling (`krylov_recycle`). See [Preconditioning](docs/preconditioning.md) for the measured times.
+- **Faster stability:** the Arnoldi iteration stops when the leading modes have converged, can start from known modes, and can use a coarse grid (`stability_method='two-grid'`).
+- **Symmetries:** several at once (`SymmetryGroup`), rotations and screw symmetry, and a search for the symmetries of a solution.
+- **Initial guesses:** multiple shooting, Poincaré sections, recurrence search, edge tracking, and new branches from unstable modes.
+
+### Installation and documentation
+
+- `pip install git+https://github.com/duc-nguyen1410/decs.git`, after Dedalus. Your own equations can stay in your own folder.
+- Guides for new readers, three beginner scripts, and a [guide for contributors](CONTRIBUTING.md).
+- The Git history no longer holds large snapshot files, so a clone is about 40 MB instead of 520 MB. Copies made before 2026-12-31 have the old history: clone again instead of pulling.

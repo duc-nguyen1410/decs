@@ -1,6 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it with the DOI of the release you used. All releases and their DOIs are listed at https://doi.org/10.5281/zenodo.23441541."
 type: software
+version: 0.2.0
+date-released: 2026-12-31
 title: "Dedalus-ECS: A Dedalus-based solver finding Exact Coherent Structures in Fluid Dynamics"
 authors:
   - family-names: Nguyen
@@ -13,4 +15,5 @@ authors:
     orcid: "https://orcid.org/0000-0003-2091-6545"
 doi: 10.5281/zenodo.23441541
 repository-code: "https://github.com/duc-nguyen1410/decs"
+url: "https://duc-nguyen1410.github.io/decs/"
 license: MIT
