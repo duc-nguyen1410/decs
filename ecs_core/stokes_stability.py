@@ -82,9 +82,6 @@ def _check_case(solver):
     if model.dim != 2 or solver._searched() or solver.comm.size > 1 or dt is None:
         raise ValueError("stability_method='stokes' is for 2-D equilibria, on one process, and needs "
                          "stokes_precond_dt; use 'arnoldi' or 'two-grid'.")
-    # without constant forcing, a step from the zero state stays at zero
-    if np.any(model.step_map(np.zeros(model.size()), dt)):
-        raise ValueError("stability_method='stokes' needs a model without constant forcing.")
 
 
 def _find_coarse_modes(solver, coarse_model, x_coarse, Tp, arnoldi):
@@ -123,9 +120,8 @@ class _SteadyEquations:
         return (self.model.step_map(self.x + a*v, self.dt) - self.step)/a - v
 
     def C(self, v):
-        """C v, by one step from a tiny state: so tiny that the nonlinear terms drop out."""
-        a = 1e-12/np.linalg.norm(v)
-        return self.dt*self.model.step_map(a*v, self.dt)/a
+        """C v, by one step from v without the right-hand side of the equations."""
+        return self.dt*self.model.step_map(v, self.dt, right_side=False)
 
     def without_shifts(self, v):
         """v without its part along the shifts E."""

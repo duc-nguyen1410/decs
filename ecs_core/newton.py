@@ -260,8 +260,6 @@ class ECSSolver:
         N = self.model.size()
         if np.size(x0) != N:
             raise ValueError(f"Initial guess x0 has size {np.size(x0)}, but expected size is {N}.")
-        if self._stokes and self._searched() and np.any(self.model.step_map(np.zeros(N), self.stokes_precond_dt)):
-            raise ValueError("stokes_precond_dt: travelling waves need a model without constant forcing.")
 
     def _save_iterate(self, xi, i=None):
         """Save the current state and its flow properties. Each step overwrites the last one, unless
@@ -487,11 +485,9 @@ class ECSSolver:
         """Effect of the moving frame: derivative of the single step with respect to the shift `name`.
 
         A wave that moves by the shift a during Tp obeys 0 = F(x) + (a/Tp) g, with g = L dx/dz. The
-        step must therefore also carry g forward. This is done by taking one step from the tiny state
-        eps*g: tiny, so that the nonlinear terms (of size eps^2) do not matter."""
+        step must therefore also carry g forward, but without the right-hand side of the equations."""
         g = self._derivative(name, x)
-        eps = 1e-12*np.sqrt(g.size)/(np.linalg.norm(g) or 1.0)
-        return self.model.step_map(eps*g, self.stokes_precond_dt)*self.stokes_precond_dt/(eps*self.Tp)
+        return self.model.step_map(g, self.stokes_precond_dt, right_side=False)*self.stokes_precond_dt/self.Tp
 
     def _confirm_with_flow_map(self, xi, residual, Gx, norm):
         """The single step has converged: check the solution with the flow map.

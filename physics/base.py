@@ -490,17 +490,28 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
             self.init_dt = saved
         return limit()
 
-    def step_map(self, x0, dt):
+    def step_map(self, x0, dt, right_side=True):
         """The state after one single, usually very large, time step dt from x0. ECSSolver uses it
         with stokes_precond_dt (Stokes preconditioning, Tuckerman).
 
         The scheme is SBDF1: first order, linear terms implicit, nonlinear terms explicit. A large
         step is not accurate in time, but a steady state does not change in it either. The change
             step_map(x) - x = (M + dt L)^-1 dt (F(x) - L x)
-        is the steady residual F(x) - L x, preconditioned by the linear (Stokes) operator."""
+        is the steady residual F(x) - L x, preconditioned by the linear (Stokes) operator.
+
+        right_side=False leaves out everything that the equations have on their right-hand side. The result
+        is then (M + dt L)^-1 M x0."""
         self.comm.Barrier()
         solver = self._new_ivp_solver(x0, dt, reuse=True, scheme=de.SBDF1)
-        solver.step(dt)
+        if right_side:
+            solver.step(dt)
+        else:
+            scheme = solver.timestepper
+            coefficients = scheme.compute_coefficients
+            # a, b, c are the weights of M x, L x and the right-hand side
+            scheme.compute_coefficients = lambda *args: (*coefficients(*args)[:2], np.zeros(2))
+            solver.step(dt)
+            del scheme.compute_coefficients      # back to the method of the class
         return self.get_state()
 
     def save_time_dependent_solution(self, x0, Tp:float, ax=0, ay=0, az=0):
