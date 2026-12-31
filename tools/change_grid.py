@@ -14,10 +14,8 @@ new one. A 2-D state can be extended to 3-D: it then does not vary in y, and its
 
 The result is a good guess, not a solution: converge it again on the new grid.
 """
-from types import SimpleNamespace
 
 import numpy as np
-import dedalus.public as de
 
 
 def _mode_keys(basis, L):
@@ -31,17 +29,6 @@ def _mode_keys(basis, L):
         keys.append((m, seen.get(m, 0)))
         seen[m] = seen.get(m, 0) + 1
     return keys
-
-
-def _directions(model):
-    """The directions of the grid, as a list of (name, basis with the coefficients, length)."""
-    if not model.is_curved:
-        return [(basis.coord.name, basis, L) for basis, L in zip(model.bases, model.bounds)]
-    if len(model.bases) > 1 or not isinstance(model.bases[0], de.AnnulusBasis):
-        raise NotImplementedError("change_grid works in boxes and between two circles only")
-    basis, = model.bases
-    radial = SimpleNamespace(size=basis.shape[1])     # polynomials in r, named by their degree
-    return [('phi', basis.azimuth_basis, 2*np.pi), ('r', radial, None)]
 
 
 def _index_map(keys_old, keys_new, nyquist=None):
@@ -64,10 +51,13 @@ def change_grid(model_old, model_new):
     if model_new.dim < model_old.dim:
         raise ValueError("cannot change a 3-D state to 2-D")
 
+    if model_new.is_curved or model_old.is_curved:
+        return _change_curved_grid(model_old, model_new)
+
     # which coefficients to copy, direction by direction
-    directions_old = {name: (basis, L) for name, basis, L in _directions(model_old)}
+    directions_old = {d.name: (d.basis, d.length) for d in model_old.directions}
     maps = []
-    for name, b_new, L_new in _directions(model_new):
+    for name, _, L_new, _, b_new in model_new.directions:
         keys_new = _mode_keys(b_new, L_new)
         if name in directions_old:
             b_old, L_old = directions_old[name]
@@ -100,4 +90,23 @@ def change_grid(model_old, model_new):
         else:
             c_new[idx_new] = c_old[idx_old]
         f_new.load_from_global_coeff_data(c_new)
+    return model_new.get_state()
+
+
+def _change_curved_grid(model_old, model_new):
+    """change_grid in a disk, sphere, shell, ...: both models must have the same directions.
+
+    Dedalus can give the values of a field on a finer grid. Both fields are put on one common grid, with
+    the larger number of points in each direction, and the values are copied there."""
+    names = [[(d.name, d.kind) for d in model.directions] for model in (model_old, model_new)]
+    if names[0] != names[1]:
+        raise ValueError(f"the domains differ: {names[0]} and {names[1]}")
+    shapes = [np.array(model.get_grid_shape()) for model in (model_old, model_new)]
+    common = np.maximum(*shapes)
+    old_by_name = {f.name: f for f in model_old.fields}
+    for f_new in model_new.fields:
+        f_old = old_by_name[f_new.name]
+        f_old.change_scales(tuple(common/shapes[0]))
+        f_new.change_scales(tuple(common/shapes[1]))
+        f_new.load_from_global_grid_data(f_old.allgather_data('g'))
     return model_new.get_state()

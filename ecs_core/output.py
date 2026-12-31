@@ -25,18 +25,17 @@ logger = logging.getLogger(__name__)
 # ----------------------------------------------------------------------
 def search_values(solver, Tp, ax, ay, az):
     """The searched parameters as a dictionary {name: value}, e.g. {'Tp': ..} for a periodic orbit or
-    {'ax': .., 'cx': ..} for a travelling wave. cx, cy, cz are the wave speeds a*L/Tp, with L the box length."""
+    {'ax': .., 'cx': ..} for a travelling wave. cx, cy, cz are the wave speeds a*L/Tp, with L the box length.
+    Along an angle L = 2 pi, so the speed is an angular velocity."""
     out = {}
     if solver.Tsearch:
         out['Tp'] = Tp
     # the domain length is looked up only for a searched shift (a 1-D model has no x or y bounds)
-    for name, a, on, axis in (('x', ax, solver.Rxsearch, 0),
-                              ('y', ay, solver.Rysearch, 1),
-                              ('z', az, solver.Rzsearch, -1)):
+    for name, a, on in (('x', ax, solver.Rxsearch), ('y', ay, solver.Rysearch), ('z', az, solver.Rzsearch)):
         if on:
             out[f'a{name}'] = a
             if not solver.Tsearch:
-                out[f'c{name}'] = a*solver.model.bounds[axis]/Tp
+                out[f'c{name}'] = a*solver.model.direction(name).length/Tp
     return out
 
 

@@ -132,7 +132,7 @@ def neutral_basis(solver, x_base):
     if np.linalg.norm(x_base) < 1e-6:  # the zero state: a shift does nothing
         return []
     candidates = [model.x_derivative(x_base)]
-    if model.dim == 3:
+    if model.dim == 3 and model.direction('y').can_shift:   # not in a shell, where y is the latitude
         candidates.append(model.y_derivative(x_base))
     if not model.bounded and model.z_shift_symmetry:
         candidates.append(model.z_derivative(x_base))

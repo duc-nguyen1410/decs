@@ -41,8 +41,9 @@ def test_changed_parameter_gives_the_model_built_with_it(name, params, parameter
 
 
 def test_wave_speed_is_shift_over_time():
-    solver = types.SimpleNamespace(Tsearch=False, Rxsearch=True, Rysearch=False, Rzsearch=True,
-                                   model=types.SimpleNamespace(bounds=(0.6, 2.0)))
+    lengths = {'x': 0.6, 'z': 2.0}
+    model = types.SimpleNamespace(direction=lambda name: types.SimpleNamespace(length=lengths[name]))
+    solver = types.SimpleNamespace(Tsearch=False, Rxsearch=True, Rysearch=False, Rzsearch=True, model=model)
     values = search_values(solver, 0.2, 0.01, 0.0, 0.03)
     assert values['cx'] == pytest.approx(0.01*0.6/0.2)
     assert values['cz'] == pytest.approx(0.03*2.0/0.2)

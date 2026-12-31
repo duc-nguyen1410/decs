@@ -38,7 +38,7 @@ For example, some solutions identified in salt-finger convection include:
 
 ## Key features
 
-- **All four solution types**, in 2-D and 3-D, in periodic boxes or between walls. The solver works with any Dedalus model: a new problem is one Python class.
+- **All four solution types**, in 2-D and 3-D, in periodic boxes or between walls, and in [other domains](docs/domains.md) such as disks, pipes, spheres and balls. The solver works with any Dedalus model: a new problem is one Python class.
 - **Fast solves.** Preconditioners replace long simulations by single implicit time steps, or reduce their number (see [Techniques](#techniques)).
 - **Stability of every solution type**, with early stopping, warm start and a two-grid method for slow modes.
 - **Continuation** in a parameter or in the domain size, with restart. At folds see [Continuation](docs/continuation.md).
@@ -213,6 +213,7 @@ All models are imported from the package, e.g. `from physics import SaltFinger`.
 | [Finding periodic orbits from turbulence](docs/finding_po_rpo.md) | step by step, from a simulation to converged orbits |
 | [Physical models](docs/models.md) | governing equations and parameters |
 | [New problems](docs/new_problem.md) | adding your own model |
+| [Domains](docs/domains.md) | disks, pipes, spheres, shells and balls |
 | [Complete example: plane Couette flow](docs/plane_couette.md) | from the equations to a model checked against published results |
 | [Code layout and tests](docs/development.md) | what each file does, running the test suite |
 

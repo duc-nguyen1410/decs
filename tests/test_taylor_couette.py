@@ -1,4 +1,4 @@
-"""Tests of TaylorCouette (2-D), the first model in a curved domain, against exact solutions.
+"""Tests of TaylorCouette, the first model in a curved domain, against exact and published solutions.
 
     exact decay      a flow along the circles decays as in the formula with Bessel functions
     turning circles  if both circles turn together, the flow is that between circles at rest, only turned
@@ -21,8 +21,8 @@ ETA = 0.5                    # the circles are r = 1 and r = 2
 SIZES = (16, 16)
 
 
-def build(Re_i=0.0, Re_o=0.0, sizes=SIZES, **options):
-    return TaylorCouette({'Re_i': Re_i, 'Re_o': Re_o, 'eta': ETA, 'init_dt': 1e-3, **options}, sizes)
+def build(Re_i=0.0, Re_o=0.0, sizes=SIZES, bounds=(2*np.pi, 1.0), **options):
+    return TaylorCouette({'Re_i': Re_i, 'Re_o': Re_o, 'eta': ETA, 'init_dt': 1e-3, **options}, sizes, bounds)
 
 
 def smooth_state(model, size=5.0):
@@ -172,6 +172,50 @@ def test_growth_rates(tmp_path):
     growth = np.asarray(_stability_arnoldi(solver, solver.pack_xi(np.zeros(model.size()), 0.05))[0])
     for k in exact_modes(2):
         assert np.abs(growth + k**2).min() < 1e-3*k**2
+
+
+# ---------------------------------------------------------------- 3-D: cylinders -----
+# Published numbers from Willis & Barenghi, J. Fluid Mech. 463 (2002), tables 1 and 3
+
+def test_3d_flow_without_change_along_the_axis_is_the_2d_flow():
+    flat, model = build(Re_i=50.0), build(Re_i=50.0, sizes=(4, *SIZES), bounds=(2.0, 2*np.pi, 1.0))
+    u_phi, u_r = smooth_state(flat).reshape(2, 1, *SIZES)
+    x = np.stack([0*u_phi, u_phi, u_r]).repeat(4, axis=1).ravel()
+    end = model.flow_map(x, 0.02).reshape(3, 4, *SIZES)
+    np.testing.assert_allclose(end[1:, 0].ravel(), flat.flow_map(smooth_state(flat), 0.02), atol=1e-9)
+    assert np.abs(end[0]).max() < 1e-9
+
+
+def test_growth_rate_of_the_vortices(tmp_path):
+    model = TaylorCouette({'Re_i': 80.0, 'Re_o': 0.0, 'eta': 1/1.444, 'init_dt': 4e-3}, (4, 4, 14),
+                          (2*np.pi/3.13, 2*np.pi, 1.0))
+    solver = ECSSolver(model, {'Neigen': 20, 'odir': f'{tmp_path}/'})
+    growth = _stability_arnoldi(solver, solver.pack_xi(np.zeros(model.size()), 0.1))[0]
+    assert np.max(np.real(growth)) == pytest.approx(0.430108693, abs=1e-5)
+
+
+def test_taylor_vortices(tmp_path):
+    """The largest speed out of the gap, in its middle, at 1.55 times the critical Reynolds number."""
+    k = 3.1631
+    model = TaylorCouette({'Re_i': 106.066, 'Re_o': 0.0, 'eta': 0.5, 'init_dt': 4e-3}, (16, 4, 14),
+                          (2*np.pi/k, 2*np.pi, 1.0))
+    (_, z), (_, phi), (_, r) = model.grid_axes()
+    wall, slope, one = ((r - 1)*(2 - r))**2, 2*(r - 1)*(2 - r)*(3 - 2*r), 1 + 0*phi
+    guess = 60*np.concatenate([(np.sin(k*z)*slope/r*one).ravel(), (np.cos(k*z)*(r - 1)*(2 - r)*one).ravel(),
+                               (-k*np.cos(k*z)*wall/r*one).ravel()])
+    solver = ECSSolver(model, {'max_iter': 15, 'tol': 1e-8, 'krylov_dim': 50, 'trust_radius': 1e4,
+                               'stokes_precond_dt': 0.1, 'odir': f'{tmp_path}/'})
+    solver.sigma = Symmetry(sx=-1)
+    x, success, *_ = solver.solve(x0=model.flow_map(guess, 0.4), Tp=0.1)
+    model.set_state(x)
+    middle = model.u(r=1.5).evaluate()
+    middle.change_scales(1)
+    assert success and middle.allgather_data('g')[2].max() == pytest.approx(17.9705, rel=1e-3)
+    # the length along the axis can change, eta cannot
+    model.set_param('Lx', 2.0)
+    assert model.direction('x').length == 2.0
+    with pytest.raises(ValueError):
+        model.set_param('Lz', 2.0)
 
 
 def test_wrong_input():

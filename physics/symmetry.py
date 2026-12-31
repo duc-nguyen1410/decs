@@ -254,96 +254,83 @@ class SymmetryOps:
             total += y
         return total/order
 
+    # The solver's x, y and z are the first, second and last direction of the grid; what can be done along a
+    # direction depends on its kind (physics/domain.py). Along an angle, a shift is a turn about the axis:
+    # the components of a vector follow the angle, so they turn with the flow by themselves.
+
     # ---- shifts ----
     def translation_ax(self, field, ax:float):
         """Shift field by dx = ax*Lx in the periodic x-direction: f(x) becomes f(x + dx).
-        In a curved domain: turn it by the part ax of a full turn, f(phi) becomes f(phi + 2 pi ax)."""
-        if self.is_curved:
-            turned = fourier_on_grid(self._grid_data(field), lambda m: np.exp(2j*np.pi*ax*m), axis=-self.dim)
-            field.load_from_global_grid_data(turned)
-            return
-        kx = self.bases[0].wavenumbers
-        dx = ax*self.bounds[0]
-        field_coeff = _shift_fourier(field.allgather_data('c'), kx, dx, axis=-self.dim)
-        field.load_from_global_coeff_data(field_coeff)
+        Along an angle: turn it by the part ax of a full turn."""
+        self._shift(field, self.direction('x'), ax)
 
     def translation_ay(self, field, ay:float):
         """Shift field by dy = ay*Ly in the periodic y-direction. Does nothing in 2-D."""
-        if self.dim < 3:
-            return
-        ky = self.bases[1].wavenumbers
-        dy = ay*self.bounds[1]
-        field_coeff = _shift_fourier(field.allgather_data('c'), ky, dy, axis=-2)
-        field.load_from_global_coeff_data(field_coeff)
+        if self.dim == 3:
+            self._shift(field, self.direction('y'), ay)
 
     def translation_az(self, field, az:float):
         """Shift field by dz = az*Lz in the z-direction. Only for models periodic in z."""
         if self.bounded:
             raise NotImplementedError("Cannot use phase-shift for bounded (Chebyshev) z-basis.")
-        kz = self.bases[-1].wavenumbers
-        dz = az*self.bounds[-1]
-        field_coeff = _shift_fourier(field.allgather_data('c'), kz, dz, axis=-1)
-        field.load_from_global_coeff_data(field_coeff)
+        self._shift(field, self.direction('z'), az)
+
+    def _shift(self, field, direction, part):
+        """Shift field along a direction by this part of its length."""
+        if not direction.can_shift:
+            raise ValueError(f"A shift along {direction.name} is not possible: it is not periodic.")
+        if direction.kind == 'angle':
+            turned = fourier_on_grid(self._grid_data(field), lambda m: np.exp(2j*np.pi*part*m), direction.axis)
+            field.load_from_global_grid_data(turned)
+        else:
+            coeff = _shift_fourier(field.allgather_data('c'), direction.basis.wavenumbers,
+                                   part*direction.length, direction.axis)
+            field.load_from_global_coeff_data(coeff)
 
     # ---- reflections ----
     # A mirror moves the points and also turns the velocity component across the mirror around.
     def reflection_x(self, field):
-        """Mirror x -> -x: u changes sign; scalars do not, except the pseudoscalars.
-        In a curved domain: phi -> -phi, and the component along phi changes sign."""
-        if self.is_curved:
-            coeff_ref = _reflect_on_grid(self._grid_data(field), axis=-self.dim)
-        else:
-            coeff_ref = _reflect_fourier(field.allgather_data('c'), self.bases[0].wavenumbers, axis=-self.dim)
-        if len(field.tensorsig) > 0:   # the velocity
-            coeff_ref[0] *= -1
-        elif field.name in self.pseudoscalars:
-            coeff_ref *= -1
-        if self.is_curved:
-            field.load_from_global_grid_data(coeff_ref)
-        else:
-            field.load_from_global_coeff_data(coeff_ref)
+        """Mirror x -> -x: u changes sign; scalars do not, except the pseudoscalars."""
+        self._mirror(field, self.direction('x'))
 
     def reflection_y(self, field):
         """Mirror y -> -y: v changes sign; scalars do not, except the pseudoscalars.
         Does nothing in 2-D."""
-        if self.dim < 3:
-            return
-        coeff = field.allgather_data('c')
-        ky = self.bases[1].wavenumbers
-        coeff_ref = _reflect_fourier(coeff, ky, axis=-2)
-        if len(field.tensorsig) > 0:   # the velocity
-            coeff_ref[1] *= -1
-        elif field.name in self.pseudoscalars:
-            coeff_ref *= -1
-        field.load_from_global_coeff_data(coeff_ref)
+        if self.dim == 3:
+            self._mirror(field, self.direction('y'))
 
     def reflection_z(self, field):
-        """Mirror z -> -z (between walls: about the midplane). w changes sign, and so do the scalars,
-        except the pseudoscalars: upside down, a warm rising flow is a cold sinking one."""
-        if self.bounded and self.is_curved:
-            raise ValueError("sz = -1 is not a symmetry here: the inner and the outer circle differ.")
-        if self.bounded:
+        """Mirror z -> -z (between walls: about the midplane). In a box w changes sign, and so do the
+        scalars, except the pseudoscalars: upside down, a warm rising flow is a cold sinking one.
+        On a sphere this is the mirror at the equator, and scalars keep their sign."""
+        self._mirror(field, self.direction('z'), upside_down=not self.is_curved)
+
+    def _mirror(self, field, direction, upside_down=False):
+        """Mirror field along a direction. upside_down: the scalars change sign too."""
+        axis, kind = direction.axis, direction.kind
+        if kind == 'radius':
+            raise ValueError(f"There is no mirror along {direction.name}: inside and outside differ.")
+        on_grid = kind in ('angle', 'latitude')
+        data = self._grid_data(field) if on_grid else field.allgather_data('c')
+        if kind == 'periodic':
+            data = _reflect_fourier(data, direction.basis.wavenumbers, axis)
+        elif kind == 'interval':
             # The Chebyshev polynomials of z are even or odd about the midplane:
             # T_n(-z) = (-1)^n T_n(z). So every second coefficient changes sign.
-            Nz = field['c'].shape[-1]
-            parity = (-1) ** np.arange(Nz)  # [1, -1, 1, -1, ...]
-            view = [1] * field['c'].ndim    # shape that multiplies along the last axis only
-            view[-1] = Nz
-            parity = parity.reshape(view)
-            field['c'] *= parity
-            if len(field.tensorsig) > 0:    # the velocity: w is the last component
-                field['c'][-1] *= -1
-            elif field.name not in self.pseudoscalars:
-                field['c'] *= -1
+            data = data*((-1.0)**np.arange(data.shape[axis])).reshape(_axis_shape(data, axis))
+        elif kind == 'angle':     # the point j goes to N - j, and the point 0 stays
+            data = np.roll(np.flip(data, axis=axis), 1, axis=axis)
+        else:                     # latitude: the grid is the same on both halves
+            data = np.flip(data, axis=axis).copy()
+
+        for i in range(len(field.tensorsig)):         # the component across the mirror
+            data[(slice(None),)*i + (axis,)] *= -1    # components are in the order of the directions
+        if not field.tensorsig and upside_down != (field.name in self.pseudoscalars):
+            data *= -1
+        if on_grid:
+            field.load_from_global_grid_data(data)
         else:
-            coeff = field.allgather_data('c')
-            kz = self.bases[-1].wavenumbers
-            coeff_ref = _reflect_fourier(coeff, kz, axis=-1)
-            if len(field.tensorsig) > 0:    # the velocity: w is the last component
-                coeff_ref[-1] *= -1
-            elif field.name not in self.pseudoscalars:
-                coeff_ref *= -1
-            field.load_from_global_coeff_data(coeff_ref)
+            field.load_from_global_coeff_data(data)
 
     # ---- rotation ----
     def rotation_z(self, field, quarter_turns:int):
@@ -353,6 +340,8 @@ class SymmetryOps:
             return
         if self.dim != 3:
             raise ValueError("Rotation about z needs a 3-D domain.")
+        if self.is_curved:
+            raise ValueError("rz is for boxes. Use ax or ay for a turn, 0.25 for a quarter.")
         Nx, Ny = self.get_grid_shape()[:2]
         if Nx != Ny or not np.isclose(self.bounds[0], self.bounds[1]):
             raise ValueError(f"Rotation about z needs Lx == Ly and Nx == Ny, got "
@@ -448,7 +437,7 @@ def _shift_fourier(coeff, k, d, axis):
     return np.moveaxis(out, -1, axis)
 
 
-# In a curved domain Dedalus orders the coefficients in another way, so mirrors and turns work on the
+# Along an angle Dedalus orders the coefficients in another way, so mirrors and turns work on the
 # grid values. The angle phi = 2 pi j/N has the wavenumbers 0, 1, 2, ...
 
 def fourier_on_grid(values, factor, axis):
@@ -456,11 +445,6 @@ def fourier_on_grid(values, factor, axis):
     m = np.arange(values.shape[axis]//2 + 1)
     waves = np.fft.rfft(values, axis=axis)
     return np.fft.irfft(waves*factor(m).reshape(_axis_shape(waves, axis)), values.shape[axis], axis=axis)
-
-
-def _reflect_on_grid(values, axis):
-    """Grid values of f(-phi): the point j goes to N - j, and the point 0 stays."""
-    return np.roll(np.flip(values, axis=axis), 1, axis=axis)
 
 
 def _reflection_perm(k, tol=1e-12):

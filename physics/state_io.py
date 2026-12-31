@@ -19,6 +19,7 @@ import os
 import logging
 import numpy as np
 import h5py
+from .domain import components
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,8 @@ class StateIO:
             if not dealias: field.change_scales(1.0)
             data = field.allgather_data('g')
             is_vector = len(field.tensorsig) > 0
+            if is_vector:       # one component after the other, also for a tensor
+                data = data.reshape((-1,) + data.shape[-self.dim:])
             gathered.append((field.name, data.real, is_vector))
             if field.name in complex_fields:
                 gathered.append((field.name + '_imag', data.imag, is_vector))
@@ -100,7 +103,7 @@ class StateIO:
 
             for name, data, is_vector in gathered:
                 if is_vector:
-                    for i in range(self.dim):
+                    for i in range(data.shape[0]):
                         var = ds.createVariable(f'{name}_{i}', 'f8', axis_names)
                         var[:] = data[i].T
                 else:
@@ -134,10 +137,9 @@ class StateIO:
         for field in self.fields:
             if len(field.tensorsig) > 0:
                 first = read(f'{field.name}_0')
-                data = np.zeros((self.dim,) + first.shape)
-                data[0] = first
-                for i in range(1, self.dim):
-                    data[i] = read(f'{field.name}_{i}')
+                shape = tuple(system.dim for system in field.tensorsig) + first.shape
+                rest = [read(f'{field.name}_{i}') for i in range(1, components(field))]
+                data = np.stack([first] + rest).reshape(shape)
             else:
                 data = read(field.name)
                 if field.name + '_imag' in stored:         # complex amplitude

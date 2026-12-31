@@ -16,6 +16,7 @@ Each file starts with a short text that says what it is for. Most functions say 
 ```
 physics/                    physical models (Dedalus problems)
   base.py                   FluidModel: state <-> vector, time integration, derivatives
+  domain.py                 the directions of a domain, read from the Dedalus bases: periodic, angle, wall
   state_io.py               save_state / load_state (.h5, .nc)
   symmetry.py               Symmetry, SymmetryGroup and reflection / rotation / translation operators
   rotation.py               rotation by 90 degrees about z on grid data (pure numpy)

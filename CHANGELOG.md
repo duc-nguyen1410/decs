@@ -2,7 +2,8 @@
 
 ## 0.3.0 (in work)
 
-- First curved domain: `TaylorCouette`, the flow between two turning circles (2-D). Newton, Arnoldi stability, symmetries, files and `change_grid` work there; `Symmetry(ax=...)` and `Rxsearch` then mean a turn. See [Curved domains](docs/models.md#curved-domains).
+- Models in every domain of Dedalus: boxes, disks, pipes, spheres, shells and balls. A model only creates its bases; Newton, Arnoldi and two-grid stability, symmetries, files and `change_grid` work there. Along an angle, a shift such as `Symmetry(ax=...)` is a turn. See [Domains](docs/domains.md).
+- New model `TaylorCouette`: the flow between two turning cylinders, in 2-D and 3-D, compared with published results. See [Taylor-Couette flow](docs/models.md#taylor-couette-flow-taylorcouette).
 
 ## 0.2.0 (2026-12-31)
 

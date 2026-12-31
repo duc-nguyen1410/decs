@@ -52,6 +52,7 @@ import dedalus.public as de
 from mpi4py import MPI
 import gc
 import matplotlib.pyplot as plt
+from .domain import components, directions_of
 from .symmetry import SymmetryOps, fourier_on_grid
 from .state_io import StateIO
 import os
@@ -125,7 +126,8 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         """
         params  : dictionary of physical parameters (Ra, Pr, ...) and options; the options are in
                   _set_run_options
-        sizes   : number of grid points, (Nx, Nz) or (Nx, Ny, Nz)
+        sizes   : number of grid points, (Nx, Nz) or (Nx, Ny, Nz). In other domains than a box: one number
+                  for each direction of the grid, see physics/domain.py
         bounds  : size of the box, (Lx, Lz) or (Lx, Ly, Lz)
         bounded : True: walls below and above (Chebyshev polynomials in z). False: periodic in z
                   (Fourier modes)
@@ -276,20 +278,27 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
 
     def grid_axes(self, dealias=False):
         """The grid points of every direction, as a list of (name, points): x, (y,) z in a box, phi and
-        r between two circles. With dealias=True those of the finer grid."""
+        r in a disk. With dealias=True those of the finer grid."""
         scale = self.dealias if dealias else 1
-        axes = []
-        for basis in self.bases:
-            # a curved basis covers two directions at once
-            names = [basis.coord.name] if basis.dim == 1 else basis.coordsys.names
-            axes += zip(names, basis.global_grids(self.dist, (scale,)*basis.dim))
-        return axes
+        points = [p for basis in self.bases for p in basis.global_grids(self.dist, (scale,)*basis.dim)]
+        return [(direction.name, p) for direction, p in zip(self.directions, points)]
+
+    @property
+    def directions(self):
+        """The directions of the grid, read from self.bases: see physics/domain.py."""
+        return directions_of(self.bases)
+
+    def direction(self, letter):
+        """The direction that the solver calls 'x', 'y' or 'z' (in ax, Rxsearch, sx, ...): the first, the
+        second and the last one of the grid. In a pipe (z, phi, r), 'x' is along the pipe and 'y' the angle."""
+        if letter == 'y' and self.dim < 3:
+            raise ValueError("There is no y direction in 2-D.")
+        return self.directions[{'x': 0, 'y': 1, 'z': -1}[letter]]
 
     @property
     def is_curved(self):
-        """True for a domain that is not a box: then one basis covers more than one direction, and the
-        first direction is an angle."""
-        return len(self.bases) < self.dim
+        """True for every domain that is not a box."""
+        return any(basis.dim > 1 for basis in self.bases)
 
     def size(self, dealias=False):
         """Length of the state vector: grid points times components, summed over all fields."""
@@ -297,9 +306,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         points_per_field = np.prod(grid_shape)
         total_size = 0
         for field in self.fields:
-            # a vector field has one component per direction; tensorsig is empty for a scalar
-            num_components = self.dim if len(field.tensorsig) > 0 else 1
-            total_size += num_components * points_per_field
+            total_size += components(field) * points_per_field
         return total_size
 
     def get_state(self, dealias=False):
@@ -332,13 +339,9 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         points_per_field = int(np.prod(grid_shape))
         cursor = 0
         for field in fields:
-            num_components = self.dim if len(field.tensorsig) > 0 else 1
-            size = num_components * points_per_field
-            if num_components > 1:
-                reshape_to = (num_components,) + grid_shape
-            else:
-                reshape_to = grid_shape
-            data = state_vector[cursor:cursor+size].reshape(reshape_to)
+            size = components(field) * points_per_field
+            shape = tuple(system.dim for system in field.tensorsig) + grid_shape   # components first
+            data = state_vector[cursor:cursor+size].reshape(shape)
             field.load_from_global_grid_data(data)
             cursor += size
 
@@ -541,42 +544,42 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         return (x_out - x) / delta_T
 
     def x_derivative(self, x):
-        """The derivative d/dx of all fields of the state x, as a state vector. In a curved domain:
-        d/dphi of the components, the change of the state when it is turned."""
-        if self.is_curved:
-            return self._angle_derivative(x)
+        """The derivative along the first direction of all fields of the state x, as a state vector.
+        Along an angle: the change of the components when the state is turned."""
         return self._space_derivative(x, 'x')
 
     def y_derivative(self, x):
-        """The derivative d/dy of all fields of the state x, as a state vector (3-D only)."""
+        """As x_derivative, along the second direction (3-D only)."""
         return self._space_derivative(x, 'y')
 
     def z_derivative(self, x):
-        """The derivative d/dz of all fields of the state x, as a state vector."""
+        """As x_derivative, along the last direction."""
         return self._space_derivative(x, 'z')
 
-    def _space_derivative(self, x, direction):
+    def _space_derivative(self, x, letter):
         """The derivative of all fields of the state x along 'x', 'y' or 'z', as a state vector."""
+        direction = self.direction(letter)
+        if direction.kind in ('latitude', 'radius'):
+            raise ValueError(f"No derivative along {direction.name}: a shift along it is not possible.")
         self.set_state(x)
         data_slices = []
         for field in self.fields:
-            derivative = de.Differentiate(field, self.coords[direction]).evaluate()
-            derivative.change_scales(1.0)
-            gdata = derivative.allgather_data('g').real
+            if direction.kind == 'angle':
+                gdata = fourier_on_grid(self._grid_data(field), lambda m: 1j*m, direction.axis)
+            else:
+                derivative = de.Differentiate(field, direction.basis.coord).evaluate()
+                derivative.change_scales(1.0)
+                gdata = derivative.allgather_data('g').real
             data_slices.append(gdata.ravel())
         return np.concatenate(data_slices)
 
-    def _angle_derivative(self, x):
-        """d/dphi of the components of all fields of the state x, as a state vector."""
-        self.set_state(x)
-        return np.concatenate([
-            fourier_on_grid(self._grid_data(field), lambda m: 1j*m, axis=-self.dim).ravel()
-            for field in self.fields])
-
-    @staticmethod
-    def _volume_average(operand):
+    def _volume_average(self, operand):
         """Volume average of a scalar expression, as a float on all ranks."""
-        avg = de.Average(operand).evaluate()
+        basis = self.bases[-1]
+        if isinstance(basis.coordsys, de.SphericalCoordinates):   # Dedalus has no Average in a shell or ball
+            avg = (de.Integrate(operand)/basis.volume).evaluate()
+        else:
+            avg = de.Average(operand).evaluate()
         avg.change_scales(1)
         return float(avg.allgather_data('g').real.ravel()[0])
 
@@ -651,6 +654,9 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         decreasing real part, and the modes as the columns of a matrix, each a state vector (real
         part on the grid, as get_state()). The model's state fields are overwritten.
         """
+        if self.is_curved:
+            raise NotImplementedError("solve_evp works in boxes only. Use the solver option stability_method="
+                                      "'arnoldi' or 'two-grid'.")
         comm = self.dist.comm
         if self.dist.dtype != np.complex128:      # real fields: the EVP is solved on a complex copy
             return self._complex_copy().solve_evp(
@@ -867,7 +873,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
             axes = self.grid_axes(dealias=True)
             (xname, xaxis), (zname, zaxis) = axes[0], axes[-1]
             if self.dim == 3:
-                data_g = data_g[:,0,:]
+                data_g = data_g[:, self._shown_slice(data_g), :]
             if self.preview_fig is None:   # first call: open the window
                 plt.ion()                  # interactive mode: the program does not wait for the window
                 self.preview_fig, self.preview_ax = plt.subplots(figsize=(4,3))
@@ -885,6 +891,10 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
                 self.preview_fig.canvas.draw()
                 self.preview_fig.canvas.flush_events()
 
+    def _shown_slice(self, data):
+        """Index of the slice shown in 3-D: the first y, or the equator of a shell or ball."""
+        return data.shape[1]//2 if self.direction('y').kind == 'latitude' else 0
+
     def show_state(self):
         """Plot the last field (e.g. salinity in double-diffusive convection, temperature in
         Rayleigh-Benard convection) and wait until the window is closed. In 3-D it shows the slice at
@@ -892,7 +902,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         data_g = self.fields[-1].allgather_data('g').real
         if self.dist.comm.rank == 0:
             if self.dim == 3:
-                data_g = data_g[:,0,:]
+                data_g = data_g[:, self._shown_slice(data_g), :]
             axes = self.grid_axes(dealias=True)
             (xname, xaxis), (zname, zaxis) = axes[0], axes[-1]
             fig, ax = plt.subplots(figsize=(4,3))

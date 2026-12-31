@@ -443,11 +443,9 @@ class ECSSolver:
         Lx d/dx for the shift ax (which moves the state by ax*Lx), and the same for ay and az."""
         if name == 'Tp':
             return self.model.t_derivative(x, self.eps_t)
-        bounds = self.model.bounds
-        derivative, length = {'ax': (self.model.x_derivative, bounds[0]),
-                              'ay': (self.model.y_derivative, bounds[1]),
-                              'az': (self.model.z_derivative, bounds[-1])}[name]
-        return length*derivative(x)
+        derivative = {'ax': self.model.x_derivative, 'ay': self.model.y_derivative,
+                      'az': self.model.z_derivative}[name]
+        return self.model.direction(name[1]).length*derivative(x)
 
     def _map_derivative(self, name, x0, Gx):
         """Derivative of G(x0) with respect to the parameter `name`; Gx is G(x0).

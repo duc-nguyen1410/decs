@@ -21,7 +21,7 @@ $$u(x,y,z) \to s\,u(s_x x + a_x,\ s_y y + a_y,\ s_z z + a_z).$$
 |---|---|
 | `s` | global parity. It is stored but not currently applied |
 | `sx`, `sy`, `sz` | -1: reflection in this direction, 1: none |
-| `ax`, `ay`, `az` | shift, as a fraction of the box |
+| `ax`, `ay`, `az` | shift, as a fraction of the box; along an angle, a turn, as a fraction of a full one ([Domains](domains.md)) |
 | `rz` | optional (default 0): number of $90^\circ$ rotations about $z$, see [below](#rotations-about-z-and-helical-screw-states) |
 
 Examples:

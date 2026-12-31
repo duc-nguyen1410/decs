@@ -9,7 +9,7 @@ This page lists the flows that DECS can compute, with their equations, parameter
 | [`ThermohalineShear`](#thermohaline-shear-instability-thermohalineshear) | diffusive layering with a background shear, periodic box | `physics/thermohaline_shear.py` | validated |
 | [`BoundedQuasiStaticMagnetoConvection`](#magnetoconvection-boundedquasistaticmagnetoconvection) | convection in a magnetic field, between walls | `physics/magneto.py` | validated |
 | [`PlaneCouette`](plane_couette.md) | flow between two moving walls | `physics/plane_couette.py` | validated |
-| [`TaylorCouette`](#taylor-couette-flow-taylorcouette) | flow between two turning circles (2-D) | `physics/taylor_couette.py` | in work: 2-D checked against exact solutions |
+| [`TaylorCouette`](#taylor-couette-flow-taylorcouette) | flow between two turning cylinders | `physics/taylor_couette.py` | validated |
 
 ## Creating a model
 
@@ -222,9 +222,13 @@ model = BoundedQuasiStaticMagnetoConvection(params=params, sizes=(64, 32), bound
 
 ## Taylor-Couette flow `TaylorCouette`
 
-A fluid between two circles that turn about the same centre. This is the round version of plane Couette flow and the first model of DECS that is not in a box. For now it is 2-D: the flow does not vary along the axis.
+A fluid between two cylinders that turn about the same axis. This is the round version of plane Couette flow. In 2-D the flow does not vary along the axis: a fluid between two circles. In 3-D the cylinders are periodic along the axis.
 
-The laminar flow goes along the circles with the speed $V(r)=Ar+B/r$, which equals $Re_i$ at the inner and $Re_o$ at the outer circle. The state $\boldsymbol{u}=(u_\phi,u_r)$ is the deviation from it. In units of the gap width $d$, the time $d^2/\nu$ and the speed $\nu/d$, with $\boldsymbol{V}=V\mathbf{e}_\phi$:
+![Taylor vortices between the cylinders](media/taylor_vortices.png)
+
+*Taylor vortices at* $Re_i=150$, $\eta=0.5$, *two wavelengths. (a) Speed around the axis, with the vortices as white lines. (b) Speed outwards.*
+
+The laminar flow goes along the circles with the speed $V(r)=Ar+B/r$, which equals $Re_i$ at the inner and $Re_o$ at the outer cylinder. The state $\boldsymbol{u}$ is the deviation from it. In units of the gap width $d$, the time $d^2/\nu$ and the speed $\nu/d$, with $\boldsymbol{V}=V\mathbf{e}_\phi$:
 
 ```math
 \begin{aligned}
@@ -233,27 +237,41 @@ The laminar flow goes along the circles with the speed $V(r)=Ar+B/r$, which equa
 \end{aligned}
 ```
 
-**Parameters:** the Reynolds numbers `Re_i` and `Re_o` (speed of the circle times $d/\nu$; opposite signs if the circles turn in opposite directions) and the radius ratio `eta` $=r_i/r_o$. `eta` fixes the grid and cannot be changed by `set_param`.
+**Parameters:** the Reynolds numbers `Re_i` and `Re_o` (speed of the cylinder times $d/\nu$; opposite signs if they turn in opposite directions) and the radius ratio `eta` $=r_i/r_o$. `eta` fixes the grid and cannot be changed by `set_param`.
 
-**Boundary conditions:** $\boldsymbol{u}=0$ at both circles.
+**Boundary conditions:** $\boldsymbol{u}=0$ at both cylinders, periodic along the axis.
 
 ```python
+import numpy as np
 from physics import TaylorCouette
 
-model = TaylorCouette({'Re_i': 60.0, 'Re_o': 0.0, 'eta': 0.5, 'init_dt': 1e-3},
-                      sizes=(32, 16))      # 32 angles, 16 radii
+params = {'Re_i': 106.066, 'Re_o': 0.0, 'eta': 0.5, 'init_dt': 2e-3}
+model = TaylorCouette(params, sizes=(32, 16))                       # 2-D: 32 angles, 16 radii
+model = TaylorCouette(params, sizes=(24, 32, 16),                   # 3-D: 24 points along the axis first
+                      bounds=(2*np.pi/3.1631, 2*np.pi, 1.0))        # length along the axis, full turn, gap
 ```
 
-**What is different in a curved domain:**
+**Directions.** The solver's names x, y, z stand for the first, second and last direction ([Domains](domains.md)):
 
-| | In a box | Between two circles |
+| | 2-D | 3-D |
 |---|---|---|
-| Directions of the grid | x, z | the angle phi, the radius r |
-| `Symmetry(ax=0.25)` | shift by a quarter of the length | a quarter turn |
-| `Symmetry(sx=-1)` | mirror in x | mirror in phi |
-| `Rxsearch=True` | travelling wave | wave that turns about the centre |
-| `cx` in the output | speed | angular velocity |
+| grid | phi, r | z, phi, r |
+| turn about the axis | `ax`, `Rxsearch` | `ay`, `Rysearch` |
+| shift along the axis | | `ax`, `Rxsearch` |
+| length along the axis | | `set_param('Lx', ...)` |
 
 Not available there: `solve_evp` (`stability_method='evp'`) and `advdiff_precond`.
 
-**Checks** (`tests/test_taylor_couette.py`): the decay of a flow along the circles, exact with Bessel functions, also as growth rates from Arnoldi; the two-grid method gives the same rates; circles that turn together give the flow between circles at rest, only turned. A search for a turning wave has not been tested yet.
+**Checks** (`tests/test_taylor_couette.py`). In 2-D, against exact solutions: the decay of a flow along the circles, and circles that turn together. In 3-D, with the outer cylinder at rest, against published numbers, all taken from the tables of [Willis and Barenghi 2002](https://arxiv.org/abs/astro-ph/0207560):
+
+| Quantity | Published | DECS |
+|---|---|---|
+| growth rate of the vortices, $\eta=1/1.444$, wavenumber 3.13, $Re_i=80$ | 0.430108693 (Barenghi 1991) | 0.4301087 |
+| speed out of the inner cylinder at mid-gap, $\eta=0.5$, wavenumber 3.1631, $Re_i=72.4569$ | 4.23363 (Jones 1985) | 4.23364 |
+| the same, $Re_i=106.066$ | 17.9705 | 17.9705 |
+| the same, $Re_i=150$ | 33.6805 | 33.6809 |
+| speed of wavy vortices, $\eta=0.868$, $Re_i=3.98\times115.1$, axial wavelength 2.40, six waves; as a fraction of the angular velocity of the inner cylinder | 0.3443 ± 0.0001 (Marcus 1984), measured 0.3440 ± 0.0008 (King et al. 1984) | 0.3432, 0.3444, 0.3444 on 16x48x12, 24x72x16, 32x96x20 points |
+
+![Wavy vortices between the cylinders](media/wavy_vortices.png)
+
+*Wavy vortices of the last row: speed outwards in the middle of the gap, three wavelengths. The pattern turns about the axis without changing its shape.*

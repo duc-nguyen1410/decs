@@ -61,6 +61,8 @@ class AdvDiffPreconditioner:
         if not model.slow_scalars:
             raise ValueError(f"advdiff_precond is not available for {type(model).__name__}: the model names "
                              "no slowly diffusing scalars (slow_scalars).")
+        if model.is_curved:
+            raise ValueError("advdiff_precond works in boxes only.")
         self.model, self.dt, self.reuse = model, dt, reuse
         self.sizes, self.lengths = tuple(model.sizes), tuple(model.bounds)
         self.dim, self.n = model.dim, int(np.prod(model.sizes))  # n: number of grid points
