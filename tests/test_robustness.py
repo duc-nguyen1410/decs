@@ -11,29 +11,21 @@ from ecs_core import Continuation, ECSSolver, MultiShootECSSolver, krylov
 from ecs_core.arnoldi import arnoldi
 from ecs_core.output import search_values
 
-DD = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'Ri': 1.0, 'Lambda': 2.0, 'stress-free': True}
+DD = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0}
 THS = {'Pe': 10.0, 'Pr': 10.0, 'tau': 0.01, 'Lambda': 2.0, 'Ri': 10.0, 'infinite-Pr': True}
 MC = {'Ra': 2.0, 'Pr': 1.0, 'Q': 100.0, 'scale_Ra_c': True, 'stress-free': True}
-SM = {**MC, 'kx': 2.0, 'ky': 0.0}
 
 
 def small_model(name, params):
-    sizes, bounds = ((16,), (1.0,)) if 'SingleMode' in name else ((16, 16), (1.0, 1.0))
-    walls = {'bounded': True} if 'Bounded' in name or 'Wall' in name else {}
-    model = getattr(physics, name)({**params, 'init_dt': 1e-3, 'ext': '.nc'}, sizes, bounds, **walls)
+    model = getattr(physics, name)({**params, 'init_dt': 1e-3, 'ext': '.nc'}, (16, 16), (1.0, 1.0), bounded='Bounded' in name)
     model.use_CFL = False
     return model
 
 
 @pytest.mark.parametrize('name, params, parameter, value', [
-    ('ShearedDiffusiveConvection', DD, 'Ri', 3.0), ('ShearedDiffusiveConvection', DD, 'Lambda', 3.0),
-    ('WallShearedDiffusiveConvection', DD, 'Ri', 3.0),
     ('ThermohalineShear', THS, 'Ri', 20.0), ('ThermohalineShear', THS, 'Pr', 5.0),
     ('ThermohalineShear', THS, 'Pe', 20.0), ('ThermohalineShear', THS, 'Lambda', 3.0),
-    ('BoundedQuasiStaticMagnetoConvection', MC, 'Q', 1000.0),
-    ('BoundedQuasiStaticMagnetoConvection_SingleMode', SM, 'Q', 1000.0),
-    ('BoundedQuasiStaticMagnetoConvection_SingleMode', SM, 'kx', 4.0),
-    ('BoundedQuasiStaticMagnetoConvection_SingleMode', SM, 'ky', 3.0)])
+    ('BoundedQuasiStaticMagnetoConvection', MC, 'Q', 1000.0)])
 def test_changed_parameter_gives_the_model_built_with_it(name, params, parameter, value):
     """Quantities computed from the parameters (background flow, critical Ra, ...) must follow."""
     new = small_model(name, {**params, parameter: value})

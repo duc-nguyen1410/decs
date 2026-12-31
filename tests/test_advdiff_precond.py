@@ -125,14 +125,15 @@ def test_difference_matrices():
 @pytest.mark.parametrize('sizes', [(16, 12), (8, 8, 12)])
 def test_orbit_basis_between_walls(sizes):
     pytest.importorskip("dedalus.public")
-    from physics import BoundedSaltFinger
+    from physics import BoundedQuasiStaticMagnetoConvection
     dim, n = len(sizes), int(np.prod(sizes))
-    model = BoundedSaltFinger({**PARAMS, 'Ri': 1.0}, sizes=sizes, bounds=(1.0,)*dim, bounded=True)
+    model = BoundedQuasiStaticMagnetoConvection({'Ra': 1e4, 'Pr': 1.0, 'Q': 100.0, 'init_dt': 1e-3},
+                                                sizes=sizes, bounds=(1.0,)*dim, bounded=True)
     group = SymmetryGroup(Symmetry(sx=-1), Symmetry(sz=-1, ax=0.5))
     E, _ = orbit_basis(sizes, group, bounded=True)
     x = model.step_map(np.random.default_rng(0).standard_normal(model.size()), 1e-3)
-    s = x[(dim + 1)*n:]
-    assert np.linalg.norm(E @ (E.T @ s) - group.impose(model, x)[(dim + 1)*n:]) < 1e-11*np.linalg.norm(s)
+    s = x[-n:]                                                  # the temperature comes last
+    assert np.linalg.norm(E @ (E.T @ s) - group.impose(model, x)[-n:]) < 1e-11*np.linalg.norm(s)
 
 
 def test_temperature_of_convection_between_walls():
@@ -172,18 +173,18 @@ def test_temperature_of_convection_between_walls():
 def test_walls_anywhere():
     """The matrices do not depend on where z starts: walls at 0 and 1, or at -1/2 and 1/2."""
     import dedalus.public as de
-    from physics import BoundedSaltFinger
+    from physics import BoundedQuasiStaticMagnetoConvection
 
-    class Shifted(BoundedSaltFinger):
+    class Shifted(BoundedQuasiStaticMagnetoConvection):
         def create_domain(self):
             super().create_domain()
             self.z_basis = de.ChebyshevT(self.coords['z'], size=self.sizes[-1], bounds=(-0.5, 0.5),
                                          dealias=self.dealias)
             self.bases = (*self.bases[:-1], self.z_basis)
 
-    P = [AdvDiffPreconditioner(kind({**PARAMS, 'Ri': 1.0}, sizes=(8, 12), bounds=(1.0, 1.0), bounded=True), 1.0,
+    P = [AdvDiffPreconditioner(kind({'Ra': 1e4, 'Pr': 1.0, 'Q': 100.0, 'init_dt': 1e-3}, sizes=(8, 12), bounds=(1.0, 1.0), bounded=True), 1.0,
                                 SymmetryGroup())
-         for kind in (BoundedSaltFinger, Shifted)]
+         for kind in (BoundedQuasiStaticMagnetoConvection, Shifted)]
     assert np.allclose(P[0].dz, P[1].dz, atol=1e-9)
     for A, B in zip(*(p._box_differences()[-1] for p in P)):
         assert np.allclose(A.toarray(), B.toarray(), atol=1e-9)

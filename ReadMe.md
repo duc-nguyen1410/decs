@@ -191,9 +191,7 @@ The solver classes come from `ecs_core`, the models from `physics`, and all othe
 | `SaltFinger` | validated | salt-finger convection, fully periodic |
 | `SaltFingerFraser` | validated | salt-finger convection in the units of Fraser et al. (2025), with their reduced models LPN, IFSC and MIFSC; checked against `SaltFinger` |
 | `ThermohalineShear` | validated | thermohaline-shear instability (Radko 2019) |
-| `BoundedSaltFinger`, `DiffusiveConvection`, `ShearedDiffusiveConvection`, `WallShearedDiffusiveConvection` | not validated | other double-diffusive problems |
 | `BoundedQuasiStaticMagnetoConvection` | validated | quasi-static magnetoconvection; 2-D simulations checked against Bader & Zhu (2023) |
-| `BoundedQuasiStaticMagnetoConvection_SingleMode` | not validated | its single-mode reduction |
 
 All models are imported from the package, e.g. `from physics import SaltFinger`.
 

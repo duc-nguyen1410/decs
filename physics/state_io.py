@@ -5,7 +5,7 @@ A file holds the grid values of every field and the grid itself:
 
     te, sa, ...    a scalar field, under its own name
     u_0, u_1, ...  the components of a vector field: (u, w) in 2-D, (u, v, w) in 3-D
-    <name>_imag    the imaginary part of a complex field (only the single-mode model has them)
+    <name>_imag    the imaginary part of a complex field (of a model that sets self.complex_fields)
     x, y, z        the grid points
     dim            2 or 3 (called dim_attr in .nc files)
 
@@ -55,7 +55,7 @@ class StateIO:
     def _gather_fields(self, dealias):
         """The complete grid values of all fields, as a list of (name in the file, data, is vector).
         The shape of data is [x, y, z], with the component in front for a vector."""
-        # Fields listed in self.complex_fields (complex amplitudes, e.g. the single-mode model)
+        # Fields listed in self.complex_fields (complex amplitudes of waves)
         # also store their imaginary part
         complex_fields = getattr(self, 'complex_fields', ())
         gathered = []
