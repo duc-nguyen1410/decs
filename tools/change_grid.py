@@ -14,7 +14,10 @@ new one. A 2-D state can be extended to 3-D: it then does not vary in y, and its
 
 The result is a good guess, not a solution: converge it again on the new grid.
 """
+from types import SimpleNamespace
+
 import numpy as np
+import dedalus.public as de
 
 
 def _mode_keys(basis, L):
@@ -28,6 +31,17 @@ def _mode_keys(basis, L):
         keys.append((m, seen.get(m, 0)))
         seen[m] = seen.get(m, 0) + 1
     return keys
+
+
+def _directions(model):
+    """The directions of the grid, as a list of (name, basis with the coefficients, length)."""
+    if not model.is_curved:
+        return [(basis.coord.name, basis, L) for basis, L in zip(model.bases, model.bounds)]
+    if len(model.bases) > 1 or not isinstance(model.bases[0], de.AnnulusBasis):
+        raise NotImplementedError("change_grid works in boxes and between two circles only")
+    basis, = model.bases
+    radial = SimpleNamespace(size=basis.shape[1])     # polynomials in r, named by their degree
+    return [('phi', basis.azimuth_basis, 2*np.pi), ('r', radial, None)]
 
 
 def _index_map(keys_old, keys_new, nyquist=None):
@@ -51,18 +65,16 @@ def change_grid(model_old, model_new):
         raise ValueError("cannot change a 3-D state to 2-D")
 
     # which coefficients to copy, direction by direction
-    names_old = [b.coord.name for b in model_old.bases]
+    directions_old = {name: (basis, L) for name, basis, L in _directions(model_old)}
     maps = []
-    for b_new, L_new in zip(model_new.bases, model_new.bounds):
+    for name, b_new, L_new in _directions(model_new):
         keys_new = _mode_keys(b_new, L_new)
-        name = b_new.coord.name
-        if name in names_old:
-            i = names_old.index(name)
-            b_old = model_old.bases[i]
+        if name in directions_old:
+            b_old, L_old = directions_old[name]
             # the Nyquist mode of the coarser Fourier grid has no counterpart on the finer one
             nyquist = (min(b_old.size, b_new.size)//2
                        if hasattr(b_new, 'wavenumbers') and b_old.size != b_new.size else None)
-            maps.append(_index_map(_mode_keys(b_old, model_old.bounds[i]), keys_new, nyquist))
+            maps.append(_index_map(_mode_keys(b_old, L_old), keys_new, nyquist))
         else:                                    # y added to a 2-D state: ky = 0 only
             maps.append(_index_map([(0, 0)], keys_new))
     idx_old = np.ix_(*[m[0] for m in maps])

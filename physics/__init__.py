@@ -21,9 +21,10 @@ from .salt_finger_fraser import SaltFingerFraser
 from .thermohaline_shear import ThermohalineShear
 from .magneto import BoundedQuasiStaticMagnetoConvection
 from .plane_couette import PlaneCouette
+from .taylor_couette import TaylorCouette
 
 __all__ = [
     'FluidModel', 'Symmetry', 'SymmetryGroup', 'DoubleDiffusion',
     'SaltFinger', 'SaltFingerFraser', 'ThermohalineShear',
-    'BoundedQuasiStaticMagnetoConvection', 'PlaneCouette',
+    'BoundedQuasiStaticMagnetoConvection', 'PlaneCouette', 'TaylorCouette',
 ]

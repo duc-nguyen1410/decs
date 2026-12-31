@@ -256,7 +256,12 @@ class SymmetryOps:
 
     # ---- shifts ----
     def translation_ax(self, field, ax:float):
-        """Shift field by dx = ax*Lx in the periodic x-direction: f(x) becomes f(x + dx)."""
+        """Shift field by dx = ax*Lx in the periodic x-direction: f(x) becomes f(x + dx).
+        In a curved domain: turn it by the part ax of a full turn, f(phi) becomes f(phi + 2 pi ax)."""
+        if self.is_curved:
+            turned = fourier_on_grid(self._grid_data(field), lambda m: np.exp(2j*np.pi*ax*m), axis=-self.dim)
+            field.load_from_global_grid_data(turned)
+            return
         kx = self.bases[0].wavenumbers
         dx = ax*self.bounds[0]
         field_coeff = _shift_fourier(field.allgather_data('c'), kx, dx, axis=-self.dim)
@@ -283,15 +288,20 @@ class SymmetryOps:
     # ---- reflections ----
     # A mirror moves the points and also turns the velocity component across the mirror around.
     def reflection_x(self, field):
-        """Mirror x -> -x: u changes sign; scalars do not, except the pseudoscalars."""
-        coeff = field.allgather_data('c')
-        kx = self.bases[0].wavenumbers
-        coeff_ref = _reflect_fourier(coeff, kx, axis=-self.dim)
+        """Mirror x -> -x: u changes sign; scalars do not, except the pseudoscalars.
+        In a curved domain: phi -> -phi, and the component along phi changes sign."""
+        if self.is_curved:
+            coeff_ref = _reflect_on_grid(self._grid_data(field), axis=-self.dim)
+        else:
+            coeff_ref = _reflect_fourier(field.allgather_data('c'), self.bases[0].wavenumbers, axis=-self.dim)
         if len(field.tensorsig) > 0:   # the velocity
             coeff_ref[0] *= -1
         elif field.name in self.pseudoscalars:
             coeff_ref *= -1
-        field.load_from_global_coeff_data(coeff_ref)
+        if self.is_curved:
+            field.load_from_global_grid_data(coeff_ref)
+        else:
+            field.load_from_global_coeff_data(coeff_ref)
 
     def reflection_y(self, field):
         """Mirror y -> -y: v changes sign; scalars do not, except the pseudoscalars.
@@ -310,6 +320,8 @@ class SymmetryOps:
     def reflection_z(self, field):
         """Mirror z -> -z (between walls: about the midplane). w changes sign, and so do the scalars,
         except the pseudoscalars: upside down, a warm rising flow is a cold sinking one."""
+        if self.bounded and self.is_curved:
+            raise ValueError("sz = -1 is not a symmetry here: the inner and the outer circle differ.")
         if self.bounded:
             # The Chebyshev polynomials of z are even or odd about the midplane:
             # T_n(-z) = (-1)^n T_n(z). So every second coefficient changes sign.
@@ -434,6 +446,21 @@ def _shift_fourier(coeff, k, d, axis):
     out[..., 0::2] = a*cos - b*sin
     out[..., 1::2] = a*sin + b*cos
     return np.moveaxis(out, -1, axis)
+
+
+# In a curved domain Dedalus orders the coefficients in another way, so mirrors and turns work on the
+# grid values. The angle phi = 2 pi j/N has the wavenumbers 0, 1, 2, ...
+
+def fourier_on_grid(values, factor, axis):
+    """Multiply every wave exp(i m phi) of real grid values by factor(m), along the angle `axis`."""
+    m = np.arange(values.shape[axis]//2 + 1)
+    waves = np.fft.rfft(values, axis=axis)
+    return np.fft.irfft(waves*factor(m).reshape(_axis_shape(waves, axis)), values.shape[axis], axis=axis)
+
+
+def _reflect_on_grid(values, axis):
+    """Grid values of f(-phi): the point j goes to N - j, and the point 0 stays."""
+    return np.roll(np.flip(values, axis=axis), 1, axis=axis)
 
 
 def _reflection_perm(k, tol=1e-12):

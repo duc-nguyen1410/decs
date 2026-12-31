@@ -24,6 +24,7 @@ physics/                    physical models (Dedalus problems)
   salt_finger_fraser.py     SaltFingerFraser: units of Fraser et al. (2025), models full/LPN/IFSC/MIFSC
   thermohaline_shear.py     ThermohalineShear
   magneto.py                BoundedQuasiStaticMagnetoConvection
+  taylor_couette.py         TaylorCouette, the first curved domain
 ecs_core/                   ECS solver
   newton.py                 ECSSolver: Newton-Krylov hookstep solver
   multishoot.py             MultiShootECSSolver: multiple shooting for PO / RPO

@@ -52,7 +52,7 @@ import dedalus.public as de
 from mpi4py import MPI
 import gc
 import matplotlib.pyplot as plt
-from .symmetry import SymmetryOps
+from .symmetry import SymmetryOps, fourier_on_grid
 from .state_io import StateIO
 import os
 import time
@@ -272,8 +272,24 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
 
     def get_grid_shape(self, dealias=False):
         """Number of grid points, (Nx, Nz) or (Nx, Ny, Nz); with dealias=True those of the finer grid."""
-        return tuple(basis.global_grid(self.dist, scale=self.dealias if dealias else 1).shape[i]
-                     for i, basis in enumerate(self.bases))
+        return tuple(points.size for _, points in self.grid_axes(dealias))
+
+    def grid_axes(self, dealias=False):
+        """The grid points of every direction, as a list of (name, points): x, (y,) z in a box, phi and
+        r between two circles. With dealias=True those of the finer grid."""
+        scale = self.dealias if dealias else 1
+        axes = []
+        for basis in self.bases:
+            # a curved basis covers two directions at once
+            names = [basis.coord.name] if basis.dim == 1 else basis.coordsys.names
+            axes += zip(names, basis.global_grids(self.dist, (scale,)*basis.dim))
+        return axes
+
+    @property
+    def is_curved(self):
+        """True for a domain that is not a box: then one basis covers more than one direction, and the
+        first direction is an angle."""
+        return len(self.bases) < self.dim
 
     def size(self, dealias=False):
         """Length of the state vector: grid points times components, summed over all fields."""
@@ -525,7 +541,10 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         return (x_out - x) / delta_T
 
     def x_derivative(self, x):
-        """The derivative d/dx of all fields of the state x, as a state vector."""
+        """The derivative d/dx of all fields of the state x, as a state vector. In a curved domain:
+        d/dphi of the components, the change of the state when it is turned."""
+        if self.is_curved:
+            return self._angle_derivative(x)
         return self._space_derivative(x, 'x')
 
     def y_derivative(self, x):
@@ -546,6 +565,13 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
             gdata = derivative.allgather_data('g').real
             data_slices.append(gdata.ravel())
         return np.concatenate(data_slices)
+
+    def _angle_derivative(self, x):
+        """d/dphi of the components of all fields of the state x, as a state vector."""
+        self.set_state(x)
+        return np.concatenate([
+            fourier_on_grid(self._grid_data(field), lambda m: 1j*m, axis=-self.dim).ravel()
+            for field in self.fields])
 
     @staticmethod
     def _volume_average(operand):
@@ -838,8 +864,8 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         if field.tensorsig:
             data_g = data_g[-1]
         if self.dist.comm.rank == 0:
-            xaxis = self.bases[0].global_grid(self.dist, scale=self.dealias)
-            zaxis = self.bases[-1].global_grid(self.dist, scale=self.dealias)
+            axes = self.grid_axes(dealias=True)
+            (xname, xaxis), (zname, zaxis) = axes[0], axes[-1]
             if self.dim == 3:
                 data_g = data_g[:,0,:]
             if self.preview_fig is None:   # first call: open the window
@@ -847,8 +873,8 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
                 self.preview_fig, self.preview_ax = plt.subplots(figsize=(4,3))
                 self.preview_im = self.preview_ax.pcolormesh(xaxis.ravel(), zaxis.ravel(), data_g.T,
                                                              cmap='RdBu_r', shading='auto')
-                self.preview_ax.set_xlabel('x')
-                self.preview_ax.set_ylabel('z')
+                self.preview_ax.set_xlabel(xname)
+                self.preview_ax.set_ylabel(zname)
                 self.preview_fig.colorbar(self.preview_im)
                 self.preview_fig.canvas.draw()
                 self.preview_fig.canvas.flush_events()
@@ -867,12 +893,12 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         if self.dist.comm.rank == 0:
             if self.dim == 3:
                 data_g = data_g[:,0,:]
-            xaxis = self.bases[0].global_grid(self.dist, scale=self.dealias)
-            zaxis = self.bases[-1].global_grid(self.dist, scale=self.dealias)
+            axes = self.grid_axes(dealias=True)
+            (xname, xaxis), (zname, zaxis) = axes[0], axes[-1]
             fig, ax = plt.subplots(figsize=(4,3))
             im = ax.pcolormesh(xaxis.ravel(), zaxis.ravel(), data_g.T,
                                cmap='RdBu_r', shading='auto')
-            ax.set_xlabel('x')
-            ax.set_ylabel('z')
+            ax.set_xlabel(xname)
+            ax.set_ylabel(zname)
             fig.colorbar(im)
             plt.show(block=True)

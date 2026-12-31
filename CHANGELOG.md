@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.0 (in work)
+
+- First curved domain: `TaylorCouette`, the flow between two turning circles (2-D). Newton, Arnoldi stability, symmetries, files and `change_grid` work there; `Symmetry(ax=...)` and `Rxsearch` then mean a turn. See [Curved domains](docs/models.md#curved-domains).
+
 ## 0.2.0 (2026-12-31)
 
 DECS now covers more flows, solves faster and can be installed with pip. All documentation is also on the website, [duc-nguyen1410.github.io/decs](https://duc-nguyen1410.github.io/decs/).

@@ -9,6 +9,7 @@ This page lists the flows that DECS can compute, with their equations, parameter
 | [`ThermohalineShear`](#thermohaline-shear-instability-thermohalineshear) | diffusive layering with a background shear, periodic box | `physics/thermohaline_shear.py` | validated |
 | [`BoundedQuasiStaticMagnetoConvection`](#magnetoconvection-boundedquasistaticmagnetoconvection) | convection in a magnetic field, between walls | `physics/magneto.py` | validated |
 | [`PlaneCouette`](plane_couette.md) | flow between two moving walls | `physics/plane_couette.py` | validated |
+| [`TaylorCouette`](#taylor-couette-flow-taylorcouette) | flow between two turning circles (2-D) | `physics/taylor_couette.py` | in work: 2-D checked against exact solutions |
 
 ## Creating a model
 
@@ -216,3 +217,43 @@ from physics import BoundedQuasiStaticMagnetoConvection
 params = {'Ra': 2.0, 'Pr': 1.0, 'Q': 100.0, 'scale_Ra_c': True, 'stress-free': True, 'init_dt': 5e-3}
 model = BoundedQuasiStaticMagnetoConvection(params=params, sizes=(64, 32), bounds=(1.0, 1.0), bounded=True)
 ```
+
+# Curved domains
+
+## Taylor-Couette flow `TaylorCouette`
+
+A fluid between two circles that turn about the same centre. This is the round version of plane Couette flow and the first model of DECS that is not in a box. For now it is 2-D: the flow does not vary along the axis.
+
+The laminar flow goes along the circles with the speed $V(r)=Ar+B/r$, which equals $Re_i$ at the inner and $Re_o$ at the outer circle. The state $\boldsymbol{u}=(u_\phi,u_r)$ is the deviation from it. In units of the gap width $d$, the time $d^2/\nu$ and the speed $\nu/d$, with $\boldsymbol{V}=V\mathbf{e}_\phi$:
+
+```math
+\begin{aligned}
+    \nabla\cdot \boldsymbol{u} &= 0,\\
+    \partial_t \boldsymbol{u} + \boldsymbol{V}\cdot\nabla\boldsymbol{u} + \boldsymbol{u}\cdot\nabla\boldsymbol{V} + \boldsymbol{u}\cdot\nabla\boldsymbol{u} &= -\nabla p + \nabla^2\boldsymbol{u} .
+\end{aligned}
+```
+
+**Parameters:** the Reynolds numbers `Re_i` and `Re_o` (speed of the circle times $d/\nu$; opposite signs if the circles turn in opposite directions) and the radius ratio `eta` $=r_i/r_o$. `eta` fixes the grid and cannot be changed by `set_param`.
+
+**Boundary conditions:** $\boldsymbol{u}=0$ at both circles.
+
+```python
+from physics import TaylorCouette
+
+model = TaylorCouette({'Re_i': 60.0, 'Re_o': 0.0, 'eta': 0.5, 'init_dt': 1e-3},
+                      sizes=(32, 16))      # 32 angles, 16 radii
+```
+
+**What is different in a curved domain:**
+
+| | In a box | Between two circles |
+|---|---|---|
+| Directions of the grid | x, z | the angle phi, the radius r |
+| `Symmetry(ax=0.25)` | shift by a quarter of the length | a quarter turn |
+| `Symmetry(sx=-1)` | mirror in x | mirror in phi |
+| `Rxsearch=True` | travelling wave | wave that turns about the centre |
+| `cx` in the output | speed | angular velocity |
+
+Not available there: `solve_evp` (`stability_method='evp'`) and `advdiff_precond`.
+
+**Checks** (`tests/test_taylor_couette.py`): the decay of a flow along the circles, exact with Bessel functions, also as growth rates from Arnoldi; the two-grid method gives the same rates; circles that turn together give the flow between circles at rest, only turned. A search for a turning wave has not been tested yet.

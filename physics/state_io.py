@@ -11,8 +11,9 @@ A file holds the grid values of every field and the grid itself:
 
 The two types store the axes in opposite order. A .h5 file keeps the order of Dedalus, [x, y, z].
 A .nc file uses [z, y, x], the standard of NetCDF that programs such as ParaView expect.
+Between two circles the axes are phi and r instead of x and z, and the components (u_phi, u_r).
 
-StateIO is a part of FluidModel (base.py) and uses its fields, bases, dist, dim and ext.
+StateIO is a part of FluidModel (base.py) and uses its fields, grid_axes, dist, dim and ext.
 """
 import os
 import logging
@@ -68,11 +69,6 @@ class StateIO:
                 gathered.append((field.name + '_imag', data.imag, is_vector))
         return gathered
 
-    def _grid_axes(self, dealias):
-        """The grid points of each axis, as a list of (axis name, points)."""
-        return [(basis.coord.name, basis.global_grid(self.dist, scale=self.dealias if dealias else 1))
-                for basis in self.bases]
-
     def _write_h5(self, filename, gathered, dealias):
         """Write a .h5 file, with the axes in the order [x, y, z]."""
         with h5py.File(filename, mode='w') as f:
@@ -82,7 +78,7 @@ class StateIO:
                         f.create_dataset(f'{name}_{i}', data=data[i])
                 else:
                     f.create_dataset(name, data=data)
-            for axis, points in self._grid_axes(dealias):
+            for axis, points in self.grid_axes(dealias):
                 f.create_dataset(axis, data=points)
             f.attrs['dim'] = self.dim
 
@@ -95,7 +91,7 @@ class StateIO:
 
         with nc.Dataset(filename, mode='w', format='NETCDF4') as ds:
             ds.dim_attr = self.dim
-            axes = self._grid_axes(dealias)[::-1]
+            axes = self.grid_axes(dealias)[::-1]
             axis_names = tuple(axis for axis, _ in axes)
             for axis, points in axes:
                 ds.createDimension(axis, points.size)
