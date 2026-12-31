@@ -376,8 +376,13 @@ class ECSSolver:
         return [name for name, on in flags if on]
 
     def pack_xi(self, x, Tp, ax=0.0, ay=0.0, az=0.0):
-        """(x, Tp, ax, ay, az) -> xi. Only the searched parameters are added to x."""
+        """(x, Tp, ax, ay, az) -> xi. Only the searched parameters are added to x. The others come from the
+        options or from the last call of solve; a different value given here is not used."""
         values = {'Tp': Tp, 'ax': ax, 'ay': ay, 'az': az}
+        for name, value in values.items():
+            if value and name not in self._searched() and value != getattr(self, name):
+                logger.warning(f"pack_xi: {name} = {value} is not used, because {name} is not searched. "
+                               f"The solver works with {name} = {getattr(self, name)}. Set it with the option '{name}'.")
         return np.array(list(x) + [values[name] for name in self._searched()])
 
     def unpack_xi(self, xi):

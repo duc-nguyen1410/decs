@@ -13,7 +13,16 @@ solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True
 xi, success, residual, norm, properties = solver.solve(x0, Tp=0.2)
 ```
 
-For a solution `xi` that you have already, call `solver.stability(xi)`. Both write into the folder `my_run/stability/`. Read the results with:
+For a solution that you have already, for example the laminar flow, give the length of the runs with the option `Tp`:
+
+```python
+solver = ECSSolver(model, {'Tp': 5.0, 'Neigen': 40, 'odir': 'my_run/'})
+solver.stability(solver.pack_xi(x, 5.0))
+```
+
+**Do not forget the option `Tp`.** The solver uses it, or the value of the last `solve`, and not the second argument of `pack_xi` (it warns if they differ). The default 0.2 is short: Arnoldi then needs many more vectors.
+
+Both ways write into the folder `my_run/stability/`. Read the results with:
 
 ```python
 import scipy.io

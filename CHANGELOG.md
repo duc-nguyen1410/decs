@@ -3,7 +3,11 @@
 ## 0.3.0 (in work)
 
 - Models in every domain of Dedalus: boxes, disks, pipes, spheres, shells and balls. A model only creates its bases; Newton, Arnoldi and two-grid stability, symmetries, files and `change_grid` work there. Along an angle, a shift such as `Symmetry(ax=...)` is a turn. See [Domains](docs/domains.md).
-- New model `TaylorCouette`: the flow between two turning cylinders, in 2-D and 3-D, compared with published results. See [Taylor-Couette flow](docs/models.md#taylor-couette-flow-taylorcouette).
+- New model `TaylorCouette`: the flow between two turning cylinders, in 2-D and 3-D, compared with published results. See [the example](docs/taylor_couette.md).
+- New models `PipeFlow`, `SphereFlow`, `ShellConvection` and `BallConvection`, each with a page that goes from the equations to the comparison with published results: [pipe](docs/pipe_flow.md), [sphere](docs/sphere_flow.md), [shell and ball](docs/rotating_convection.md).
+
+- Fixed: `stokes_precond_dt` with a searched shift gave a wrong wave, which the flow map then rejected, if a model had linear terms on the right-hand side of its equations. No model of 0.2.0 has such terms. Models with a constant force are now allowed too, also in `stability_method='stokes'`.
+- `pack_xi` warns when a run length or shift that you give is not used. The solver takes these values from its options or from the last `solve`, so `solver.stability(solver.pack_xi(x, 5.0))` silently used the default 0.2.
 
 ## 0.2.0 (2026-12-31)
 

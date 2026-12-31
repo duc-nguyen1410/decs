@@ -171,3 +171,14 @@ def test_shift_derivative_with_a_symmetry(cube, sigma, method):
         # the residual is x - G and the Jacobian is that of G - x
         expected = -(solver._evaluate(xi + h*v)[0] - solver._evaluate(xi - h*v)[0])/(2*h)
         assert np.linalg.norm(multiply(v) - expected) < 1e-4*np.linalg.norm(model.x_derivative(x))
+
+
+def test_pack_xi_warns_about_values_that_are_not_used(cube, caplog):
+    """The run length comes from the options, not from pack_xi, unless it is searched."""
+    model, x = cube
+    solver = ECSSolver(model, {'Tp': 0.5})
+    with caplog.at_level('WARNING', logger='ecs_core.newton'):
+        solver.pack_xi(x, 0.5)
+        assert not caplog.records
+        solver.pack_xi(x, 5.0)
+    assert "Tp = 5.0 is not used" in caplog.text
