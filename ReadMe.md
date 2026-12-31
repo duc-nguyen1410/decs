@@ -50,7 +50,7 @@ DECS is plain Python, so there is nothing to compile.
 
 1. Install [Dedalus v3](https://dedalus-project.org/), for example with conda, following the Dedalus instructions. This also installs `numpy`, `scipy`, `h5py`, `mpi4py` and `matplotlib`.
 2. Install `netCDF4`, needed for the stored states of the examples and for `.nc` output.
-3. Get the code: `git clone --filter=blob:none https://github.com/duc-nguyen1410/decs.git` (the filter leaves out old large files)
+3. Get the code: `git clone https://github.com/duc-nguyen1410/decs.git`
 4. Run scripts from this folder. The scripts in `examples/` find the code themselves.
 
 **Use DECS from any folder (optional).** Install Dedalus first. If you only want to use DECS, one command is enough, without step 3:
