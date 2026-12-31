@@ -1,0 +1,1591 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Exact coherent structures in fluid dynamics, with Dedalus">
+      
+      
+      
+        <link rel="canonical" href="https://duc-nguyen1410.github.io/decs/stability.html">
+      
+      
+        <link rel="prev" href="continuation.html">
+      
+      
+        <link rel="next" href="preconditioning.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Stability - DECS</title>
+      
+    
+    
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="stylesheets/extra.css">
+    
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#stability-analysis" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="index.html" title="DECS" class="md-header__button md-logo" aria-label="DECS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33m0-6h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2V6h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0C17.22 5.53 18.61 6 20 6m0 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            DECS
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Stability
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/duc-nguyen1410/decs" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    duc-nguyen1410/decs
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="index.html" title="DECS" class="md-nav__button md-logo" aria-label="DECS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33m0-6h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2V6h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0C17.22 5.53 18.61 6 20 6m0 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33"/></svg>
+
+    </a>
+    DECS
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/duc-nguyen1410/decs" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    duc-nguyen1410/decs
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="how_newton_works.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How DECS finds a solution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guide.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which options to use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="models.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Find solutions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Find solutions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ecs_solver.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The solver
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="symmetries.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Symmetries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="finding_po_rpo.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Periodic orbits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="continuation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stability
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="stability.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#quick-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-output-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The output files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which method
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#arnoldi-arnoldi-default" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Arnoldi ('arnoldi', default)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Arnoldi (&#39;arnoldi&#39;, default)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fewer-arnoldi-iterations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fewer Arnoldi iterations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#memory-under-mpi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory under MPI
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#two-grid-preconditioning-two-grid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two-grid preconditioning ('two-grid')
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stokes-preconditioned-eigenvalue-solver-stokes-experimental" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stokes-preconditioned eigenvalue solver ('stokes', experimental)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#eigenvalue-problem-evp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Eigenvalue problem ('evp')
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#new-branches-from-unstable-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New branches from unstable modes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="preconditioning.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Faster solves
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own model
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Your own model
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="new_problem.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add a new problem
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="plane_couette.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Complete example: plane Couette flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="development.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code layout and tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#quick-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-output-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The output files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which method
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#arnoldi-arnoldi-default" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Arnoldi ('arnoldi', default)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Arnoldi (&#39;arnoldi&#39;, default)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fewer-arnoldi-iterations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fewer Arnoldi iterations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#memory-under-mpi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory under MPI
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#two-grid-preconditioning-two-grid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two-grid preconditioning ('two-grid')
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stokes-preconditioned-eigenvalue-solver-stokes-experimental" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stokes-preconditioned eigenvalue solver ('stokes', experimental)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#eigenvalue-problem-evp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Eigenvalue problem ('evp')
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#new-branches-from-unstable-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        New branches from unstable modes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="stability-analysis">Stability analysis<a class="headerlink" href="#stability-analysis" title="Permanent link">&para;</a></h1>
+<p>Is a solution stable? This page is for everyone who has a converged solution and wants the growth rates of small disturbances: first how to get and read them with the default settings, then the other methods.</p>
+<h2 id="quick-start">Quick start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
+<p>A small disturbance of a solution grows or decays like <span class="arithmatex">\(e^{\lambda t}\)</span>. The number <span class="arithmatex">\(\lambda\)</span> is its <strong>growth rate</strong>. If the real part of any <span class="arithmatex">\(\lambda\)</span> is positive, the solution is unstable. If <span class="arithmatex">\(\lambda\)</span> has an imaginary part, the disturbance also oscillates.</p>
+<p>Set <code>computeStability</code> and DECS computes the growth rates of every solution that it finds:</p>
+<div class="highlight"><pre><span></span><code><span class="n">solver</span> <span class="o">=</span> <span class="n">ECSSolver</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="p">{</span><span class="s1">'computeStability'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'projectNeutralDrift'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'odir'</span><span class="p">:</span> <span class="s1">'my_run/'</span><span class="p">})</span>
+<span class="n">xi</span><span class="p">,</span> <span class="n">success</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">norm</span><span class="p">,</span> <span class="n">properties</span> <span class="o">=</span> <span class="n">solver</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">x0</span><span class="p">,</span> <span class="n">Tp</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+</code></pre></div>
+<p>For a solution <code>xi</code> that you have already, call <code>solver.stability(xi)</code>. Both write into the folder <code>my_run/stability/</code>. Read the results with:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">scipy.io</span>
+<span class="n">growth_rates</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">mmread</span><span class="p">(</span><span class="s1">'my_run/stability/growthrate.mtx'</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>      <span class="c1"># most unstable first</span>
+<span class="n">residuals</span> <span class="o">=</span> <span class="n">scipy</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">mmread</span><span class="p">(</span><span class="s1">'my_run/stability/residual.mtx'</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>           <span class="c1"># their errors</span>
+<span class="n">model</span><span class="o">.</span><span class="n">load_state</span><span class="p">(</span><span class="s1">'my_run/stability/unstable_mode_0'</span><span class="p">)</span>                           <span class="c1"># the most unstable mode, if there is one</span>
+</code></pre></div>
+<h2 id="the-output-files">The output files<a class="headerlink" href="#the-output-files" title="Permanent link">&para;</a></h2>
+<p>All lists start with the most unstable mode.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>growthrate.mtx</code></td>
+<td>growth rates <span class="arithmatex">\(\lambda\)</span></td>
+</tr>
+<tr>
+<td><code>eigenvalues.mtx</code></td>
+<td>multipliers <span class="arithmatex">\(\mu = e^{\lambda T}\)</span>: the factor by which a mode grows during <span class="arithmatex">\(T = T_p\)</span></td>
+</tr>
+<tr>
+<td><code>residual.mtx</code></td>
+<td>size of the error <span class="arithmatex">\(\mathcal{D}G\,u - \mu u\)</span> of each mode <span class="arithmatex">\(u\)</span> (not for <code>'evp'</code>)</td>
+</tr>
+<tr>
+<td><code>unstable_mode_&lt;i&gt;</code></td>
+<td>the unstable modes as states (real part); at most <code>Nsave_modes</code> of them (default 5, <code>None</code>: all)</td>
+</tr>
+<tr>
+<td><code>unstable_mode_&lt;i&gt;_imag</code></td>
+<td>the imaginary part, for a complex mode</td>
+</tr>
+<tr>
+<td><code>arnoldi_history.csv</code></td>
+<td>progress of <code>'arnoldi'</code>, see <a href="#arnoldi-arnoldi-default">below</a></td>
+</tr>
+<tr>
+<td><code>coarse_history.csv</code></td>
+<td>progress of <code>'two-grid'</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Check the errors.</strong> Only the leading modes are accurate, the last ones in the list are rough estimates. Compare <code>residual.mtx</code> with <span class="arithmatex">\(|\mu|\)</span> before you use a mode.</p>
+<p><strong>Neutral modes.</strong> A shifted solution is a solution too. A disturbance that only shifts it neither grows nor decays, so <span class="arithmatex">\(\lambda \approx 0\)</span>. For an orbit, the same holds for the motion along the orbit. <code>projectNeutralDrift=True</code> removes these known modes from the analysis.</p>
+<p><strong>What else to know</strong></p>
+<ul>
+<li>If the residual over <span class="arithmatex">\(T_p\)</span> is not below <code>1e-6</code>, the analysis is skipped with a warning in the log. <code>solver.stability(xi, residual_tol=1e-5)</code> raises this limit. A traveling wave accepted by the one-step method is always analysed.</li>
+<li>The symmetry imposed on the solution (every generator of a <code>SymmetryGroup</code>) is not applied to the disturbances, so modes that break the symmetry are reported too.</li>
+</ul>
+<h2 id="which-method">Which method<a class="headerlink" href="#which-method" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th><code>stability_method</code></th>
+<th>Use it for</th>
+<th>Solutions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#arnoldi-arnoldi-default"><code>'arnoldi'</code></a> (default)</td>
+<td>everything, first</td>
+<td>all</td>
+</tr>
+<tr>
+<td><a href="#two-grid-preconditioning-two-grid"><code>'two-grid'</code></a></td>
+<td>many slow modes, where Arnoldi needs very many simulations</td>
+<td>all</td>
+</tr>
+<tr>
+<td><a href="#stokes-preconditioned-eigenvalue-solver-stokes-experimental"><code>'stokes'</code></a></td>
+<td>experiments only</td>
+<td>2-D equilibria</td>
+</tr>
+<tr>
+<td><a href="#eigenvalue-problem-evp"><code>'evp'</code></a></td>
+<td>tests on small grids, cross-checks of Arnoldi</td>
+<td>equilibria, traveling waves</td>
+</tr>
+</tbody>
+</table>
+<h2 id="arnoldi-arnoldi-default">Arnoldi (<code>'arnoldi'</code>, default)<a class="headerlink" href="#arnoldi-arnoldi-default" title="Permanent link">&para;</a></h2>
+<p><strong>Idea.</strong> Disturb the solution a little, let the flow run for <span class="arithmatex">\(T\)</span>, and see what became of the disturbance. This is a matrix-vector product with the linearised flow map <span class="arithmatex">\(\mathcal{D}G\)</span>. The eigenvalues of <span class="arithmatex">\(\mathcal{D}G\)</span> are the Floquet multipliers <span class="arithmatex">\(\mu\)</span>, and</p>
+<div class="arithmatex">\[\lambda = \ln(\mu)/T .\]</div>
+<p>Arnoldi iteration finds the largest <span class="arithmatex">\(\mu\)</span> from such products only, each one a simulation. The matrix is never stored.</p>
+<p>It works for every solution type and runs in parallel. For periodic and relative periodic orbits, only <code>'arnoldi'</code> and <code>'two-grid'</code> can be used.</p>
+<div class="highlight"><pre><span></span><code><span class="n">solver</span> <span class="o">=</span> <span class="n">ECSSolver</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="p">{</span><span class="s1">'computeStability'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'projectNeutralDrift'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                           <span class="s1">'Neigen'</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span> <span class="s1">'arnoldi_tol'</span><span class="p">:</span> <span class="mf">1e-6</span><span class="p">,</span> <span class="s1">'arnoldi_nconv'</span><span class="p">:</span> <span class="mi">5</span><span class="p">})</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Neigen</code></td>
+<td>maximum number of Arnoldi vectors, i.e. of simulations</td>
+<td>50</td>
+</tr>
+<tr>
+<td><code>arnoldi_tol</code></td>
+<td>stop earlier, once the leading modes are this accurate</td>
+<td><code>None</code> (never)</td>
+</tr>
+<tr>
+<td><code>arnoldi_nconv</code></td>
+<td>number of these leading modes</td>
+<td>5</td>
+</tr>
+<tr>
+<td><code>stability_guess</code></td>
+<td>states close to the wanted modes, to start from</td>
+<td><code>None</code> (random start)</td>
+</tr>
+<tr>
+<td><code>arnoldi_warm_start</code></td>
+<td>in a continuation: start from the modes of the previous point</td>
+<td><code>False</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Limit.</strong> Arnoldi only resolves the leading multipliers well. When many modes decay very slowly (e.g. salinity with small <span class="arithmatex">\(\tau/Pe\)</span>), their multipliers cluster near 1, and <code>Neigen</code> vectors may not resolve them. Check <code>residual.mtx</code>, or cross-check with the EVP.</p>
+<p><strong>Progress file.</strong> After every Arnoldi iteration, rank 0 (the first process) adds a row to <code>stability/arnoldi_history.csv</code>: the step, then for each of the <code>arnoldi_nconv</code> leading modes its growth rate (<code>lambda_real_i</code>, <code>lambda_imag_i</code>) and relative residual (<code>residual_i</code>). You can read it during a long run to follow convergence. It also keeps the latest estimates if the job is stopped before the final <code>.mtx</code> files are written. It is not enough to restart Arnoldi, which would also need the basis.</p>
+<h3 id="fewer-arnoldi-iterations">Fewer Arnoldi iterations<a class="headerlink" href="#fewer-arnoldi-iterations" title="Permanent link">&para;</a></h3>
+<p><strong>Stop early.</strong> With <code>arnoldi_tol</code> (e.g. <code>1e-6</code>), Arnoldi checks after each iteration the relative residuals <span class="arithmatex">\(|h_{k+1,k}\,y_k|/|\mu|\)</span> of the <code>arnoldi_nconv</code> leading modes. It stops once they are all below the tolerance, so <code>Neigen</code> is only the maximum. The Jacobian is a finite difference, which limits the residual to roughly <code>eps_x</code>: a tolerance much below about <code>1e-8</code> is never reached.</p>
+<p><strong>Start close.</strong> A start vector close to the wanted modes saves more iterations. Give the modes in <code>stability_guess</code>, or set <code>arnoldi_warm_start=True</code> in a continuation.</p>
+<ul>
+<li>The saving depends on how accurate the guess is, because Arnoldi still has to reduce the remaining error to <code>arnoldi_tol</code>. A guess accurate to <span class="arithmatex">\(10^{-4}\)</span> with a tolerance of <span class="arithmatex">\(10^{-8}\)</span> saves roughly half the iterations. A guess accurate to only <span class="arithmatex">\(10^{-2}\)</span> saves much less.</li>
+<li>A small random part (<span class="arithmatex">\(10^{-4}\)</span>) is added to the guess, so that modes missing from it can still appear.</li>
+<li>Keep <code>arnoldi_nconv</code> above the number of unstable modes, so that weakly stable modes that may become unstable are in the guess.</li>
+</ul>
+<p>Modes from a coarser grid can be used after interpolation:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">change_grid</span>
+<span class="n">coarse</span> <span class="o">=</span> <span class="n">SaltFinger</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">32</span><span class="p">),</span> <span class="n">bounds</span><span class="o">=</span><span class="n">bounds</span><span class="p">,</span> <span class="n">build</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">fine</span> <span class="o">=</span> <span class="n">SaltFinger</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="n">model</span><span class="o">.</span><span class="n">sizes</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="n">bounds</span><span class="p">,</span> <span class="n">build</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>  <span class="c1"># change_grid writes into it</span>
+<span class="n">guess</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>                        <span class="c1"># unstable_mode_&lt;i&gt; of a coarse stability analysis</span>
+    <span class="n">coarse</span><span class="o">.</span><span class="n">load_state</span><span class="p">(</span><span class="sa">f</span><span class="s1">'coarse/stability/unstable_mode_</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+    <span class="n">guess</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">change_grid</span><span class="p">(</span><span class="n">coarse</span><span class="p">,</span> <span class="n">fine</span><span class="p">))</span>
+<span class="n">solver</span><span class="o">.</span><span class="n">stability_guess</span> <span class="o">=</span> <span class="n">guess</span>
+</code></pre></div>
+<h3 id="memory-under-mpi">Memory under MPI<a class="headerlink" href="#memory-under-mpi" title="Permanent link">&para;</a></h3>
+<p>The Arnoldi basis (<code>Neigen + 1</code> vectors) and the GMRES basis (<code>krylov_dim + 1</code> vectors) are stored on rank 0 only. They cost <span class="arithmatex">\(8 N (k+1)\)</span> bytes there for <span class="arithmatex">\(k\)</span> vectors and nothing on the other ranks, whatever their number. <span class="arithmatex">\(N\)</span> is the length of the state vector: <span class="arithmatex">\(N = 5 \cdot 128 \cdot 64 \cdot 48 \approx 2\times10^6\)</span> gives 1.6 GB for <code>Neigen = 100</code>.</p>
+<ul>
+<li>Rank 0 also does the orthogonalisation, the hookstep (the GMRES step limited by the trust radius) and the small eigenvalue problem.</li>
+<li>For each product with the Jacobian or <span class="arithmatex">\(\mathcal{D}G\)</span>, rank 0 broadcasts the vector, every rank runs the time stepper on it, and the result comes back.</li>
+<li>Decisions that change the control flow (GMRES stopping, trust-region shrinking, a closed Krylov subspace) are taken on rank 0 and broadcast.</li>
+<li>The Arnoldi start vector is drawn on rank 0 (<code>np.random.seed</code> reproduces it) and broadcast, so every rank perturbs with the same vector.</li>
+<li>Only the modes that are saved (<code>Nsave_modes</code>) are formed.</li>
+<li>Newton and continuation still keep a few full state vectors (the current iterate, residual and map, the branch history) on every rank.</li>
+</ul>
+<h2 id="two-grid-preconditioning-two-grid">Two-grid preconditioning (<code>'two-grid'</code>)<a class="headerlink" href="#two-grid-preconditioning-two-grid" title="Permanent link">&para;</a></h2>
+<p><strong>Idea.</strong> Slow modes are mostly large-scale, so a coarser grid of the same model describes them nearly as well. The modes are first computed on the coarse grid, moved to the fine grid, and then corrected there (Davidson iteration). Each iteration takes one simulation on the fine grid (two for a complex mode) to measure the residual <span class="arithmatex">\(\mathcal{D}G\,u-\mu u\)</span>, and solves for the correction on the coarse grid, because small scales mostly decay within one flow map.</p>
+<p>Use it when slow modes cluster near <span class="arithmatex">\(\mu = 1\)</span> and Arnoldi needs many simulations. <a href="preconditioning.html#4-two-grid-preconditioning-of-the-stability-stability_methodtwo-grid">Faster Newton and stability solves</a> explains the method in detail.</p>
+<div class="highlight"><pre><span></span><code><span class="n">solver</span> <span class="o">=</span> <span class="n">ECSSolver</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="p">{</span><span class="s1">'computeStability'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'projectNeutralDrift'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                           <span class="s1">'stability_method'</span><span class="p">:</span> <span class="s1">'two-grid'</span><span class="p">,</span> <span class="s1">'coarse_sizes'</span><span class="p">:</span> <span class="mi">1</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span>
+                           <span class="s1">'Neigen'</span><span class="p">:</span> <span class="mi">40</span><span class="p">,</span> <span class="s1">'arnoldi_tol'</span><span class="p">:</span> <span class="mf">1e-5</span><span class="p">,</span> <span class="s1">'arnoldi_nconv'</span><span class="p">:</span> <span class="mi">3</span><span class="p">})</span>
+</code></pre></div>
+<ul>
+<li><strong>Applies to</strong> every model and solution type: it uses only the return map (flow, shift and period).</li>
+<li><strong>Options.</strong> <code>Neigen</code> is the maximum number of fine-grid vectors (rank 0 stores two per vector: the vector and its image), <code>arnoldi_nconv</code> the number of leading modes that must converge and <code>arnoldi_tol</code> their relative residual (<code>None</code>: <code>1e-5</code>). Progress is in <code>stability/coarse_history.csv</code>. A warning is logged if the modes have not converged.</li>
+<li><strong>The coarse grid affects the cost, not the rates:</strong> residuals are those of the fine grid. A mode that the coarse grid does not resolve at all can be missed, so cross-check important points with <code>'arnoldi'</code>.</li>
+<li><strong>Not always faster.</strong> If the leading modes are well separated, or the fine grid is already small, plain Arnoldi is faster.</li>
+<li>Only the <code>arnoldi_nconv</code> leading modes are converged; check <code>residual.mtx</code> before using the others.</li>
+</ul>
+<h2 id="stokes-preconditioned-eigenvalue-solver-stokes-experimental">Stokes-preconditioned eigenvalue solver (<code>'stokes'</code>, experimental)<a class="headerlink" href="#stokes-preconditioned-eigenvalue-solver-stokes-experimental" title="Permanent link">&para;</a></h2>
+<p><strong>Idea.</strong> The leading modes of a coarse grid, steady or oscillating, are refined on the full grid with single implicit time steps instead of simulations. One or two simulations per mode check the result. It is for 2-D equilibria on one process.</p>
+<p><strong>Not recommended in general:</strong> a mode that the coarse grid misses is not found, and 3-D cases converge too slowly (they are refused). Confirm important points with <code>'arnoldi'</code> or <code>'two-grid'</code>. See <a href="preconditioning.html#5-stokes-preconditioned-eigenvalue-solver-stability_methodstokes-experimental">Faster Newton and stability solves</a>.</p>
+<h2 id="eigenvalue-problem-evp">Eigenvalue problem (<code>'evp'</code>)<a class="headerlink" href="#eigenvalue-problem-evp" title="Permanent link">&para;</a></h2>
+<p><strong>Idea.</strong> For a steady solution the growth rates are also the eigenvalues of the linearised equations themselves. They can be computed directly, without any simulation. The price is memory: the matrix has to be stored.</p>
+<blockquote>
+<p><strong>Use the EVP on low-resolution grids only (up to about 48², 64² at most), for testing and for cross-checking Arnoldi.</strong> To check a high-resolution solution, interpolate it to 32²–48², reconverge it there, and compare the EVP with Arnoldi at that grid (see the table below).</p>
+</blockquote>
+<p>For an equilibrium, or a traveling wave in the frame that moves with it, the equations are</p>
+<div class="arithmatex">\[\sigma\, \mathcal{M} q + \mathcal{L}(x_{eq})\, q = 0, \qquad q \propto e^{\sigma t},\]</div>
+<p>solved with a Dedalus eigenvalue problem (EVP). There is no time-stepping or finite-difference error, and shift-invert can find eigenvalues anywhere in the spectrum. For a traveling wave the frame velocity is <span class="arithmatex">\(c = a L / T\)</span> for each searched shift <span class="arithmatex">\(a\)</span>. The EVP is available for <code>SaltFinger</code> and <code>ThermohalineShear</code> (any of their options). You can also call it directly:</p>
+<div class="highlight"><pre><span></span><code><span class="n">growth_rates</span><span class="p">,</span> <span class="n">modes</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">solve_evp</span><span class="p">(</span><span class="n">x_eq</span><span class="p">,</span> <span class="n">N</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="mf">6.0</span><span class="p">)</span>        <span class="c1"># equilibrium</span>
+<span class="n">growth_rates</span><span class="p">,</span> <span class="n">modes</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">solve_evp</span><span class="p">(</span><span class="n">x_tw</span><span class="p">,</span> <span class="n">N</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">frame_velocity</span><span class="o">=</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>   <span class="c1"># traveling wave</span>
+</code></pre></div>
+<p>How the EVP is solved depends on the solution <span class="arithmatex">\(x_{eq}\)</span>, also called the base state:</p>
+<table>
+<thead>
+<tr>
+<th>Base state</th>
+<th>EVP</th>
+<th>MPI</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>independent of <span class="arithmatex">\(x\)</span> (rest state, laminar shear)</td>
+<td>one small EVP per horizontal wavenumber, solved densely (all eigenvalues)</td>
+<td>yes, wavenumbers are spread over the processes</td>
+<td>cheap</td>
+</tr>
+<tr>
+<td>varies in <span class="arithmatex">\(x\)</span> (most ECS)</td>
+<td>one coupled EVP for all modes</td>
+<td>works in an MPI run, but <strong>rank 0 does all the work</strong>: Dedalus cannot couple directions that are split across processes, so rank 0 solves it on a single-process copy of the model and broadcasts the result while the other ranks wait</td>
+<td>large: dense up to <code>dense_limit</code> (2000) unknowns, otherwise a sparse search for the <code>N</code> eigenvalues nearest <code>evp_target</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Which eigenvalues.</strong> For a coupled EVP, the sparse search finds the <code>N</code> (<code>Neigen</code>) eigenvalues <strong>nearest <code>evp_target</code></strong> and returns them sorted by growth rate. Keep the default <code>evp_target = 0</code>:</p>
+<ul>
+<li>The leading modes of an ECS lie close to 0 relative to the bulk of the spectrum, which extends to large negative growth rates. With <code>Neigen = 60</code> at 32², the 60 eigenvalues nearest 0 reach down to <span class="arithmatex">\(\mathrm{Re}\,\lambda \approx -48\)</span> and contain all the leading modes that Arnoldi finds.</li>
+<li>A target far from the cluster converges much more slowly: with 60 modes at 32², <code>evp_target = 0</code> took 39 s, while 0.5 and 6 did not finish within 300 s.</li>
+</ul>
+<p><strong>Neutral modes.</strong> An ECS that is periodic in <span class="arithmatex">\(x\)</span> (and <span class="arithmatex">\(z\)</span>) has neutral shift modes <span class="arithmatex">\(\partial_x \mathbf{x}_{eq}\)</span>, <span class="arithmatex">\(\partial_z \mathbf{x}_{eq}\)</span> with <span class="arithmatex">\(\lambda \approx 0\)</span>. With <code>projectNeutralDrift=True</code>, each EVP mode is compared with these directions. A mode is dropped (and logged) if more than 90 % of its norm lies in their span, and a few extra modes are searched so that <code>Neigen</code> modes are still returned. Directly: <code>model.solve_evp(x_eq, N, exclude=[...], exclude_overlap=0.9)</code>.</p>
+<p><strong>Memory.</strong> A base state that varies in <span class="arithmatex">\(x\)</span> couples almost every mode, so the factorised matrix is nearly dense. With <span class="arithmatex">\(n \approx 5 N_x N_z\)</span> unknowns in 2-D, it takes about <span class="arithmatex">\(16 n^2\)</span> bytes, which grows like <span class="arithmatex">\((N_x N_z)^2\)</span>:</p>
+<table>
+<thead>
+<tr>
+<th>Grid</th>
+<th>unknowns <span class="arithmatex">\(n\)</span></th>
+<th>peak memory</th>
+<th>time (<code>Neigen = 60</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>32²</td>
+<td>5 125</td>
+<td>0.7 GB (measured)</td>
+<td>64 s</td>
+</tr>
+<tr>
+<td>48²</td>
+<td>11 525</td>
+<td>2.2 GB (measured)</td>
+<td>266 s</td>
+</tr>
+<tr>
+<td>64²</td>
+<td>~20 500</td>
+<td>~7 GB (estimate)</td>
+<td>~15 min</td>
+</tr>
+<tr>
+<td>128²</td>
+<td>~82 000</td>
+<td>~100 GB (estimate)</td>
+<td>infeasible</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Before building anything, <code>solve_evp</code> estimates the memory. It raises <code>EVPTooLargeError</code> (a <code>MemoryError</code>) if the estimate exceeds <code>max_memory</code> (default: 80 % of the memory available).</li>
+<li>Inside <code>ECSSolver</code>, <code>stability_method='evp'</code> then logs a warning and falls back to Arnoldi, so a long Newton run still gets its stability results. A parallel Newton run can therefore keep <code>stability_method='evp'</code>.</li>
+<li>The extra processes don't speed up the coupled EVP, though, and rank 0 also holds an extra copy of the model and the EVP matrices. For large problems you may prefer a separate single-process job on the saved solution (<code>model.load_state(...)</code>, then <code>model.solve_evp(model.get_state(), ...)</code>).</li>
+</ul>
+<p><strong>Agreement with Arnoldi.</strong> The EVP evaluates the nonlinear terms as exact spectral products with the base state. The time stepper (and so Newton and Arnoldi) uses dealiased products on the grid. A converged ECS is therefore exactly steady for the time stepper but only approximately for the EVP, and the two methods agree to the spatial resolution error. Example, <code>SaltFinger</code> WF equilibrium (<span class="arithmatex">\(Ra=10^5\)</span>, <span class="arithmatex">\(L_x=0.6\)</span>):</p>
+<table>
+<thead>
+<tr>
+<th>Grid</th>
+<th>EVP leading <span class="arithmatex">\(\lambda\)</span></th>
+<th>Arnoldi leading <span class="arithmatex">\(\lambda\)</span></th>
+<th>EVP shift (neutral) mode</th>
+<th>coupled EVP time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>32²</td>
+<td>5.38919</td>
+<td>5.38891</td>
+<td>0.0034</td>
+<td>25 s</td>
+</tr>
+<tr>
+<td>48²</td>
+<td>5.38855</td>
+<td>5.38853</td>
+<td>0.00006</td>
+<td>191 s</td>
+</tr>
+</tbody>
+</table>
+<p>A shift mode noticeably away from 0 indicates an under-resolved base state.</p>
+<h2 id="new-branches-from-unstable-modes">New branches from unstable modes<a class="headerlink" href="#new-branches-from-unstable-modes" title="Permanent link">&para;</a></h2>
+<p><strong>Idea.</strong> Where the growth rate of a mode crosses zero, new solutions are created (a bifurcation). An unstable mode <span class="arithmatex">\(v\)</span> of a converged solution <span class="arithmatex">\(x\)</span> points towards them, so <span class="arithmatex">\(x\)</span> plus a little of <span class="arithmatex">\(v\)</span> is a good first guess for Newton.</p>
+<table>
+<thead>
+<tr>
+<th>Growth rate</th>
+<th>Bifurcation</th>
+<th>New solutions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>real</td>
+<td>steady</td>
+<td>equilibria (traveling waves if <span class="arithmatex">\(x\)</span> is a traveling wave)</td>
+</tr>
+<tr>
+<td>complex, <span class="arithmatex">\(\lambda = \lambda_r \pm i\omega\)</span></td>
+<td>Hopf</td>
+<td>periodic orbits with <span class="arithmatex">\(T_p \approx 2\pi/\omega\)</span> (relative periodic orbits if <span class="arithmatex">\(x\)</span> is a traveling wave)</td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://github.com/duc-nguyen1410/decs/blob/main/tools/branches.py">branches.py</a> builds the guesses and runs Newton from them, for any model:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_unstable_modes</span><span class="p">,</span> <span class="n">branch_guesses</span><span class="p">,</span> <span class="n">unstable_manifold_guesses</span><span class="p">,</span> <span class="n">search_branches</span>
+<span class="n">modes</span> <span class="o">=</span> <span class="n">load_unstable_modes</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="s1">'EQ/stability'</span><span class="p">)</span>                   <span class="c1"># [(lambda, v)], v complex</span>
+<span class="n">guesses</span> <span class="o">=</span> <span class="n">branch_guesses</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">modes</span><span class="p">,</span> <span class="n">eps</span><span class="o">=</span><span class="p">(</span><span class="mf">1e-2</span><span class="p">,</span> <span class="mf">1e-1</span><span class="p">),</span> <span class="n">n_phases</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">odir</span><span class="o">=</span><span class="s1">'branches/'</span><span class="p">)</span>
+<span class="n">guesses</span> <span class="o">+=</span> <span class="n">unstable_manifold_guesses</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">modes</span><span class="p">,</span> <span class="n">eps</span><span class="o">=</span><span class="mf">1e-3</span><span class="p">,</span> <span class="n">T</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>  <span class="c1"># optional, see below</span>
+<span class="n">results</span> <span class="o">=</span> <span class="n">search_branches</span><span class="p">(</span><span class="n">solver</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">guesses</span><span class="p">,</span> <span class="n">odir</span><span class="o">=</span><span class="s1">'branches/'</span><span class="p">)</span>        <span class="c1"># branches/branches.csv</span>
+</code></pre></div>
+<ul>
+<li><strong>Guesses</strong> are <span class="arithmatex">\(x + \varepsilon\lVert x\rVert\, w/\lVert w\rVert\)</span> with <span class="arithmatex">\(w = \mathrm{Re}(v e^{i\phi})\)</span>: both signs for a real mode, <code>n_phases</code> phases for a complex one. Each guess records its <code>kind</code> (<code>eq</code>, <code>tw</code>, <code>po</code>, <code>rpo</code>), <code>Tp</code> and the symmetries of <span class="arithmatex">\(x\)</span> the perturbation keeps and breaks (<code>keeps</code>, <code>breaks</code>, from <code>find_symmetries</code>).</li>
+<li><strong>Symmetries.</strong> Imposing a kept symmetry in Newton (<code>solver.sigma</code>) removes neutral directions. A broken reflection allows a drift along the reflected direction, so search the shift as well, e.g. <code>solve_kwargs={'eq': dict(Tp=0.2, Rxsearch=True)}</code>.</li>
+<li><strong>Near the bifurcation</strong> (small <span class="arithmatex">\(\lambda\)</span>) the new branch is close to <span class="arithmatex">\(x\)</span> and Newton from these guesses reaches it. Far from it, follow the unstable manifold instead: <code>unstable_manifold_guesses</code> integrates <span class="arithmatex">\(x + \varepsilon w\)</span> for a time <code>T</code> and returns the slowest states of each trajectory, after it has left <span class="arithmatex">\(x\)</span> (a drift there makes it a <code>tw</code> guess with that drift as the starting shift).</li>
+<li><strong><code>search_branches</code></strong> runs <code>solver.solve</code> from every guess in <code>odir/guess_&lt;k&gt;/</code> (solve arguments by kind, overridable with <code>solve_kwargs</code>) and labels each converged result <code>original</code> (within <code>new_tol</code> of <span class="arithmatex">\(x\)</span> up to shifts and reflections, <code>symmetry_distance</code>), <code>new</code>, or <code>same as &lt;k&gt;</code>.</li>
+<li><strong>Complex modes need both parts.</strong> The stability analysis saves the imaginary part of a complex mode as <code>unstable_mode_&lt;i&gt;_imag</code>; runs from before that only have the real part, so their phases reduce to <span class="arithmatex">\(\pm\mathrm{Re}\,v\)</span>. The older <code>eigen_unstable.h5</code> files (complex, on the dealiased grid) are read too.</li>
+<li><strong>Modes from <code>projectNeutralDrift=True</code> lack their shift component</strong>: Arnoldi then works with the translation directions <span class="arithmatex">\(\partial_x x, \partial_z x\)</span> projected out, so a saved mode is the true eigenvector minus its (non-growing) shift part. Checked on WF at 48²: <span class="arithmatex">\(x + \varepsilon w\)</span> evolves as <span class="arithmatex">\(\mathrm{Re}(v e^{\lambda t})\)</span> plus a constant shift to <span class="arithmatex">\(10^{-5}\)</span> (steady mode) and <span class="arithmatex">\(4\times10^{-3}\)</span> (Hopf mode), but without the shift directions the Hopf mode leaves 96 % of the deviation unexplained. For guesses this is harmless (the missing part only shifts the guess); a large shift part, as in WF's Hopf mode (z), means the bifurcating solution may drift in that direction.</li>
+</ul>
+<p>Example: <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_branches.py">find_branches.py</a> on WF (one steady mode, <span class="arithmatex">\(\lambda = 5.39\)</span>, which breaks WF's point reflection; one Hopf pair, <span class="arithmatex">\(\lambda = 0.82 \pm 9.87i\)</span>, <span class="arithmatex">\(T_p \approx 0.64\)</span>).</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="continuation.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Continuation">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Continuation
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="preconditioning.html" class="md-footer__link md-footer__link--next" aria-label="Next: Faster solves">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Faster solves
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.sections", "navigation.top", "navigation.footer", "content.code.copy", "search.highlight"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="javascripts/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

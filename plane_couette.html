@@ -1,0 +1,2407 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Exact coherent structures in fluid dynamics, with Dedalus">
+      
+      
+      
+        <link rel="canonical" href="https://duc-nguyen1410.github.io/decs/plane_couette.html">
+      
+      
+        <link rel="prev" href="new_problem.html">
+      
+      
+        <link rel="next" href="development.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Complete example: plane Couette flow - DECS</title>
+      
+    
+    
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="stylesheets/extra.css">
+    
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#a-complete-example-from-a-new-model-to-its-validation" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="index.html" title="DECS" class="md-header__button md-logo" aria-label="DECS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33m0-6h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2V6h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0C17.22 5.53 18.61 6 20 6m0 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            DECS
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Complete example: plane Couette flow
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/duc-nguyen1410/decs" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    duc-nguyen1410/decs
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="index.html" title="DECS" class="md-nav__button md-logo" aria-label="DECS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33m0-6h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2V6h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0C17.22 5.53 18.61 6 20 6m0 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33"/></svg>
+
+    </a>
+    DECS
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/duc-nguyen1410/decs" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    duc-nguyen1410/decs
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="how_newton_works.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How DECS finds a solution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guide.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which options to use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="models.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Find solutions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Find solutions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ecs_solver.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The solver
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="symmetries.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Symmetries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="finding_po_rpo.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Periodic orbits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="continuation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="stability.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="preconditioning.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Faster solves
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own model
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Your own model
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="new_problem.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add a new problem
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Complete example: plane Couette flow
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="plane_couette.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Complete example: plane Couette flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-write-down-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Write down the problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-write-the-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Write the model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Write the model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#__init__-check-the-input-then-create-the-domain-and-the-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        __init__: check the input, then create the domain and the fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#create_domain-coordinates-and-basis-functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        create_domain: coordinates and basis functions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#build_fields-the-unknowns-and-the-state-vector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        build_fields: the unknowns, and the state vector
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#build_ivp_problem-the-equations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        build_ivp_problem: the equations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get_flow_properties-the-numbers-to-compare" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_flow_properties: the numbers to compare
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional functions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#register-the-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Register the model
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-test-the-model-before-you-search" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Test the model before you search
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-give-the-symmetries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Give the symmetries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-find-a-solution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Find a solution
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-compare-with-the-literature" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Compare with the literature
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-compare-the-stability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Compare the stability
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-follow-the-solutions-in-re" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Follow the solutions in Re
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-check-the-grid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Check the grid
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-solver-technique-is-fastest-here" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which solver technique is fastest here?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checklist-for-your-own-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checklist for your own model
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="development.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code layout and tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-write-down-the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Write down the problem
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-write-the-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Write the model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Write the model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#__init__-check-the-input-then-create-the-domain-and-the-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        __init__: check the input, then create the domain and the fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#create_domain-coordinates-and-basis-functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        create_domain: coordinates and basis functions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#build_fields-the-unknowns-and-the-state-vector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        build_fields: the unknowns, and the state vector
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#build_ivp_problem-the-equations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        build_ivp_problem: the equations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get_flow_properties-the-numbers-to-compare" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_flow_properties: the numbers to compare
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional functions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#register-the-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Register the model
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-test-the-model-before-you-search" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Test the model before you search
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-give-the-symmetries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Give the symmetries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-find-a-solution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Find a solution
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-compare-with-the-literature" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Compare with the literature
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-compare-the-stability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Compare the stability
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-follow-the-solutions-in-re" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Follow the solutions in Re
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-check-the-grid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Check the grid
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-solver-technique-is-fastest-here" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which solver technique is fastest here?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checklist-for-your-own-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checklist for your own model
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="a-complete-example-from-a-new-model-to-its-validation">A complete example: from a new model to its validation<a class="headerlink" href="#a-complete-example-from-a-new-model-to-its-validation" title="Permanent link">&para;</a></h1>
+<p>This page builds one model from nothing and checks it against published results. Follow the same steps for your own flow.</p>
+<p>The flow is <strong>plane Couette flow</strong>: a fluid between two walls that move in opposite directions. It is the standard test in this field, because its equilibria have been published with many digits.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What you do</th>
+<th>How you know it is right</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#1-write-down-the-problem">1</a></td>
+<td>write down the equations, units and boundary conditions</td>
+<td>they are those of the paper</td>
+</tr>
+<tr>
+<td><a href="#2-write-the-model">2</a></td>
+<td>write the model class</td>
+<td>it builds without an error</td>
+</tr>
+<tr>
+<td><a href="#3-test-the-model-before-you-search">3</a></td>
+<td>test it on flows with a known answer</td>
+<td>the tests pass</td>
+</tr>
+<tr>
+<td><a href="#4-give-the-symmetries">4</a></td>
+<td>give the symmetries of the solutions</td>
+<td>the flow keeps them</td>
+</tr>
+<tr>
+<td><a href="#5-find-a-solution">5</a></td>
+<td>find a solution with Newton's method</td>
+<td>Newton converges</td>
+</tr>
+<tr>
+<td><a href="#6-compare-with-the-literature">6</a></td>
+<td>compare numbers with the literature</td>
+<td>the digits agree</td>
+</tr>
+<tr>
+<td><a href="#7-compare-the-stability">7</a></td>
+<td>compare growth rates</td>
+<td>the digits agree</td>
+</tr>
+<tr>
+<td><a href="#8-follow-the-solutions-in-re">8</a></td>
+<td>follow the solutions while Re changes</td>
+<td>the branches start where they should</td>
+</tr>
+<tr>
+<td><a href="#9-check-the-grid">9</a></td>
+<td>repeat on a finer grid</td>
+<td>the numbers do not change much</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Files</strong></p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/physics/plane_couette.py"><code>physics/plane_couette.py</code></a></td>
+<td>the model</td>
+</tr>
+<tr>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/tests/test_plane_couette.py"><code>tests/test_plane_couette.py</code></a></td>
+<td>the tests of step 3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/plane_couette.py"><code>examples/plane_couette.py</code></a></td>
+<td>steps 4 to 6 in one script, without any start file</td>
+</tr>
+</tbody>
+</table>
+<p><strong>References</strong></p>
+<ul>
+<li><strong>GHC 2009</strong>: J. F. Gibson, J. Halcrow and P. Cvitanović, <em>Equilibrium and travelling-wave solutions of plane Couette flow</em>, J. Fluid Mech. 638, 243–266 (2009), <a href="https://doi.org/10.1017/S0022112009990863">doi:10.1017/S0022112009990863</a>, <a href="https://arxiv.org/abs/0808.3375">arXiv:0808.3375</a>. The equilibria EQ1 to EQ13.</li>
+<li><strong>Halcrow 2008</strong>: J. Halcrow, <em>Charting the state space of plane Couette flow</em>, PhD thesis, Georgia Institute of Technology (2008). Growth rates, and where the branches start.</li>
+<li><strong>Channelflow</strong>, <a href="https://www.channelflow.ch">channelflow.ch</a>: the code used in both. Its database of solutions was on channelflow.org.</li>
+</ul>
+<h2 id="1-write-down-the-problem">1. Write down the problem<a class="headerlink" href="#1-write-down-the-problem" title="Permanent link">&para;</a></h2>
+<p>Before any code, write down four things. Most errors in a new model come from units and definitions, not from the program.</p>
+<p><strong>Equations.</strong> The laminar flow is <span class="arithmatex">\(\bar u(z) = z\)</span> along <span class="arithmatex">\(x\)</span>. The unknown <span class="arithmatex">\(\mathbf u\)</span> is the <em>deviation</em> from it:</p>
+<div class="arithmatex">\[\nabla\cdot\mathbf u = 0, \qquad
+\partial_t \mathbf u + \bar u\,\partial_x \mathbf u + w\,\mathbf e_x + \mathbf u\cdot\nabla\mathbf u = -\nabla p + \frac{1}{Re}\nabla^2\mathbf u .\]</div>
+<p>We use the deviation because it is zero at the walls, and because <span class="arithmatex">\(\mathbf u = 0\)</span> is then the laminar flow.</p>
+<p><strong>Units.</strong> Length: half the distance between the walls. Speed: that of a wall. So the height is 2, and <span class="arithmatex">\(Re =\)</span> wall speed × half the distance / viscosity.</p>
+<p><strong>Boundary conditions.</strong> <span class="arithmatex">\(\mathbf u = 0\)</span> at both walls, periodic in <span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(y\)</span>, no mean pressure gradient.</p>
+<p><strong>Directions.</strong> In DECS, <span class="arithmatex">\(z\)</span> always points from wall to wall. Papers on this flow use <span class="arithmatex">\(y\)</span> for that. So:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>along the flow</th>
+<th>between the walls</th>
+<th>across the flow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>paper</td>
+<td><span class="arithmatex">\(x\)</span></td>
+<td><span class="arithmatex">\(y\)</span> from −1 to 1</td>
+<td><span class="arithmatex">\(z\)</span></td>
+</tr>
+<tr>
+<td>DECS</td>
+<td><span class="arithmatex">\(x\)</span></td>
+<td><span class="arithmatex">\(z\)</span> from −1 to 1</td>
+<td><span class="arithmatex">\(y\)</span></td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-write-the-model">2. Write the model<a class="headerlink" href="#2-write-the-model" title="Permanent link">&para;</a></h2>
+<p>A model is a class in <code>physics/</code>. <a href="new_problem.html">Adding a new problem</a> describes two ways. This flow has no temperature or salinity, so we take the second one and build on <code>FluidModel</code>. The class needs five functions.</p>
+<h3 id="__init__-check-the-input-then-create-the-domain-and-the-fields"><code>__init__</code>: check the input, then create the domain and the fields<a class="headerlink" href="#__init__-check-the-input-then-create-the-domain-and-the-fields" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">PlaneCouette</span><span class="p">(</span><span class="n">FluidModel</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="p">,</span> <span class="n">bounds</span><span class="p">,</span> <span class="n">bounded</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">dealias</span><span class="o">=</span><span class="mi">3</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">bounded</span> <span class="ow">or</span> <span class="n">bounds</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"PlaneCouette needs bounded=True and the height Lz = 2."</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="p">,</span> <span class="n">bounds</span><span class="p">,</span> <span class="n">bounded</span><span class="p">,</span> <span class="n">dealias</span><span class="p">,</span> <span class="n">comm</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">create_domain</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">build_fields</span><span class="p">()</span>
+</code></pre></div>
+<p>The equations are built by themselves afterwards; do not do it here. The check stops a wrong height at once, instead of giving a wrong result later.</p>
+<h3 id="create_domain-coordinates-and-basis-functions"><code>create_domain</code>: coordinates and basis functions<a class="headerlink" href="#create_domain-coordinates-and-basis-functions" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>    <span class="k">def</span><span class="w"> </span><span class="nf">create_domain</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'x'</span><span class="p">,</span> <span class="s1">'z'</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dim</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="p">(</span><span class="s1">'x'</span><span class="p">,</span> <span class="s1">'y'</span><span class="p">,</span> <span class="s1">'z'</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dist</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>      <span class="c1"># only once: every new distributor leaks MPI communicators</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">coords</span> <span class="o">=</span> <span class="n">de</span><span class="o">.</span><span class="n">CartesianCoordinates</span><span class="p">(</span><span class="o">*</span><span class="n">names</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dist</span> <span class="o">=</span> <span class="n">de</span><span class="o">.</span><span class="n">Distributor</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">coords</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">comm</span><span class="p">)</span>
+        <span class="n">kinds</span> <span class="o">=</span> <span class="p">[</span><span class="n">de</span><span class="o">.</span><span class="n">RealFourier</span><span class="p">]</span><span class="o">*</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dim</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="n">de</span><span class="o">.</span><span class="n">ChebyshevT</span><span class="p">]</span>
+        <span class="n">ends</span> <span class="o">=</span> <span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="n">L</span><span class="p">)</span> <span class="k">for</span> <span class="n">L</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bounds</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span> <span class="o">+</span> <span class="p">[(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bases</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">kind</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">coords</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">size</span><span class="o">=</span><span class="n">N</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="n">end</span><span class="p">,</span> <span class="n">dealias</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dealias</span><span class="p">)</span>
+                           <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">N</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">kinds</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sizes</span><span class="p">,</span> <span class="n">ends</span><span class="p">))</span>
+</code></pre></div>
+<p>Fourier waves in the periodic directions, Chebyshev polynomials between the walls. <code>self.bounds</code> holds the <em>lengths</em> of the box. Where each direction starts is your choice: the other models of DECS start at 0, here <span class="arithmatex">\(z\)</span> runs from −1 to 1, so that all formulas look like those of the paper. The solver, the symmetries and the stability tools work with both.</p>
+<p><code>create_domain</code> runs again when the size of the box changes, but <code>self.dist</code> must be created only once.</p>
+<h3 id="build_fields-the-unknowns-and-the-state-vector"><code>build_fields</code>: the unknowns, and the state vector<a class="headerlink" href="#build_fields-the-unknowns-and-the-state-vector" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>    <span class="k">def</span><span class="w"> </span><span class="nf">build_fields</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dist</span><span class="o">.</span><span class="n">Field</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'p'</span><span class="p">,</span> <span class="n">bases</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">bases</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">u</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dist</span><span class="o">.</span><span class="n">VectorField</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">coords</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s1">'u'</span><span class="p">,</span> <span class="n">bases</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">bases</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fields</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">u</span><span class="p">]</span>
+</code></pre></div>
+<p><code>self.fields</code> is the <strong>state vector</strong>: what you must know to continue the flow. The velocity comes first. The pressure is not part of it, because it follows from the velocity.</p>
+<h3 id="build_ivp_problem-the-equations"><code>build_ivp_problem</code>: the equations<a class="headerlink" href="#build_ivp_problem-the-equations" title="Permanent link">&para;</a></h3>
+<p>This is the main part. The lines with the equations look almost like the paper:</p>
+<div class="highlight"><pre><span></span><code>        <span class="bp">self</span><span class="o">.</span><span class="n">ivp_problem</span> <span class="o">=</span> <span class="n">de</span><span class="o">.</span><span class="n">IVP</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">p</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">u</span><span class="p">,</span> <span class="n">tau_p</span><span class="p">,</span> <span class="n">tau_u1</span><span class="p">,</span> <span class="n">tau_u2</span><span class="p">],</span> <span class="n">namespace</span><span class="o">=</span><span class="n">ns</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ivp_problem</span><span class="o">.</span><span class="n">add_equation</span><span class="p">(</span><span class="s2">"trace(grad_u) + tau_p = 0"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ivp_problem</span><span class="o">.</span><span class="n">add_equation</span><span class="p">(</span><span class="s2">"integ(p) = 0"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ivp_problem</span><span class="o">.</span><span class="n">add_equation</span><span class="p">(</span><span class="s2">"dt(u) + baru*dx(u) + w*ex + grad(p) - (1/Re)*lap_u + lift(tau_u2) = - u@grad(u)"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ivp_problem</span><span class="o">.</span><span class="n">add_equation</span><span class="p">(</span><span class="s2">"u(z='left') = 0"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ivp_problem</span><span class="o">.</span><span class="n">add_equation</span><span class="p">(</span><span class="s2">"u(z='right') = 0"</span><span class="p">)</span>
+</code></pre></div>
+<p>Four things to know:</p>
+<ul>
+<li><strong>Left and right side.</strong> The linear terms are on the left (implicit: stable also for large time steps), the nonlinear term is on the right (explicit).</li>
+<li><strong>Tau terms</strong> (<code>tau_u1</code>, <code>tau_u2</code>, <code>tau_p</code>). Each boundary condition is one more equation, so it needs one more unknown. Here: two walls, so two vector unknowns; and one number for <code>integ(p) = 0</code>, which fixes the free constant of the pressure.</li>
+<li><strong><code>grad(u)</code> on the right, not <code>grad_u</code>.</strong> <code>grad_u</code> contains a tau term. The tau terms are not in the state vector. If they enter the explicit terms, a time step depends on what was computed before, and Newton's method stalls.</li>
+<li><strong>Parameters are fields.</strong> <code>self.Re_param</code> is a field with the value of <code>Re</code>. <code>set_param('Re', 350)</code> then changes it in place, which continuation needs. If your model computes something else from a parameter, such as a background flow, list that parameter in <code>rebuild_params</code>. Here <span class="arithmatex">\(\bar u\)</span> does not depend on <code>Re</code>, so there is nothing to list.</li>
+</ul>
+<p>Also set <code>self.shear_velocity = baru*ex</code>. DECS adds this background flow when it chooses the time step.</p>
+<h3 id="get_flow_properties-the-numbers-to-compare"><code>get_flow_properties</code>: the numbers to compare<a class="headerlink" href="#get_flow_properties-the-numbers-to-compare" title="Permanent link">&para;</a></h3>
+<p>Use the definitions <strong>of the paper you compare with</strong>. GHC 2009 uses the total flow <span class="arithmatex">\(\mathbf U = \bar u\,\mathbf e_x + \mathbf u\)</span> and scales <span class="arithmatex">\(D\)</span> and <span class="arithmatex">\(I\)</span> so that the laminar flow has the value 1:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Definition</th>
+<th>Laminar flow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>norm</code></td>
+<td><span class="arithmatex">\(\langle\lvert\mathbf u\rvert^2\rangle^{1/2}\)</span>, deviation only</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>E</code></td>
+<td><span class="arithmatex">\(\tfrac12\langle\lvert\mathbf U\rvert^2\rangle\)</span>, energy of the total flow</td>
+<td>1/6</td>
+</tr>
+<tr>
+<td><code>D</code></td>
+<td><span class="arithmatex">\(\langle\lvert\nabla\times\mathbf U\rvert^2\rangle\)</span>, dissipation</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>I</code></td>
+<td>mean of <span class="arithmatex">\(\partial_z U\)</span> at the two walls, energy input</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p><span class="arithmatex">\(\langle\cdot\rangle\)</span> is the volume average. These numbers obey <span class="arithmatex">\(dE/dt = (I - D)/Re\)</span>, so <strong>an equilibrium has <span class="arithmatex">\(I = D\)</span></strong>. This gives a free check in every later step.</p>
+<h3 id="optional-functions">Optional functions<a class="headerlink" href="#optional-functions" title="Permanent link">&para;</a></h3>
+<p>This model needs none of them:</p>
+<table>
+<thead>
+<tr>
+<th>Function or property</th>
+<th>Write it if</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>set_snapshots</code>, <code>set_flowproperties</code>, <code>set_meanprofiles</code></td>
+<td>you want output files from long simulations, or <a href="finding_po_rpo.html#export-an-orbit">the history of a periodic orbit or traveling wave</a> for your own post-processing</td>
+</tr>
+<tr>
+<td><code>build_evp_problem</code></td>
+<td>you want growth rates from an eigenvalue problem (small 2-D grids)</td>
+</tr>
+<tr>
+<td><code>slow_scalars</code></td>
+<td>a scalar diffuses slowly, for <code>advdiff_precond</code></td>
+</tr>
+<tr>
+<td><code>rebuild_params</code></td>
+<td>the model computes something from a parameter</td>
+</tr>
+<tr>
+<td><code>z_shift_symmetry = False</code></td>
+<td>the box is periodic in <span class="arithmatex">\(z\)</span>, but the equations depend on <span class="arithmatex">\(z\)</span></td>
+</tr>
+</tbody>
+</table>
+<h3 id="register-the-model">Register the model<a class="headerlink" href="#register-the-model" title="Permanent link">&para;</a></h3>
+<p>In <a href="https://github.com/duc-nguyen1410/decs/blob/main/physics/__init__.py"><code>physics/__init__.py</code></a>, import the class and add its name to <code>__all__</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">.plane_couette</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlaneCouette</span>
+</code></pre></div>
+<h2 id="3-test-the-model-before-you-search">3. Test the model before you search<a class="headerlink" href="#3-test-the-model-before-you-search" title="Permanent link">&para;</a></h2>
+<p>Do not start with Newton's method. If the model is wrong, Newton can still converge, to a solution of the wrong equations. First test flows with a known answer. Each of these tests takes a few seconds and finds a different kind of error:</p>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Known answer</th>
+<th>Finds errors in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>laminar flow, <span class="arithmatex">\(\mathbf u = 0\)</span></td>
+<td>norm 0, <span class="arithmatex">\(E = 1/6\)</span>, <span class="arithmatex">\(D = I = 1\)</span></td>
+<td>the definitions</td>
+</tr>
+<tr>
+<td>flow along the walls that depends on <span class="arithmatex">\(z\)</span> only, <span class="arithmatex">\(\sin \pi z\)</span></td>
+<td>decays like <span class="arithmatex">\(e^{-\pi^2 t/Re}\)</span></td>
+<td>viscosity, units, walls</td>
+</tr>
+<tr>
+<td>any smooth 3-D flow</td>
+<td><span class="arithmatex">\(dE/dt = (I - D)/Re\)</span></td>
+<td>the shear and nonlinear terms</td>
+</tr>
+<tr>
+<td>the symmetries of step 4</td>
+<td>flow of the mirrored state = mirrored flow</td>
+<td>signs, directions</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>tests/test_plane_couette.py
+</code></pre></div>
+<p><strong>Use a smooth, resolved flow in the energy test.</strong> Our first version started from random noise on a coarse grid. The two sides then differed by 0.25 %. With a smooth flow and 33 points between the walls they agree to 2 parts in <span class="arithmatex">\(10^9\)</span>. So the error was in the test, not in the model. When a test fails by a little, find the reason; do not just accept a larger error.</p>
+<h2 id="4-give-the-symmetries">4. Give the symmetries<a class="headerlink" href="#4-give-the-symmetries" title="Permanent link">&para;</a></h2>
+<p>Most known equilibria of this flow have symmetries. Using them makes the search easier: there are fewer directions in which the flow can escape.</p>
+<table>
+<thead>
+<tr>
+<th>GHC 2009, in the axes of the paper</th>
+<th>In DECS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="arithmatex">\(s_1\)</span>: <span class="arithmatex">\([u, v, w](x, y, z) \to [u, v, -w](x + L_x/2,\; y,\; -z)\)</span></td>
+<td><code>Symmetry(sy=-1, ax=0.5)</code></td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(s_2\)</span>: <span class="arithmatex">\([u, v, w](x, y, z) \to [-u, -v, w](-x + L_x/2,\; -y,\; z + L_z/2)\)</span></td>
+<td><code>Symmetry(sx=-1, sz=-1, ax=0.5, ay=0.5)</code></td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(s_3 = s_1 s_2\)</span></td>
+<td><code>Symmetry(sx=-1, sy=-1, sz=-1, ay=0.5)</code></td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(\tau_{xz}\)</span>: half a box in <span class="arithmatex">\(x\)</span> and across</td>
+<td><code>Symmetry(ax=0.5, ay=0.5)</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>sx</code>, <code>sy</code>, <code>sz</code> are mirrors, <code>ax</code>, <code>ay</code> are shifts as a fraction of the box. Remember that <span class="arithmatex">\(y\)</span> and <span class="arithmatex">\(z\)</span> are exchanged. Combine several symmetries in a group:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Symmetry</span><span class="p">,</span> <span class="n">SymmetryGroup</span>
+<span class="n">S</span> <span class="o">=</span> <span class="n">SymmetryGroup</span><span class="p">(</span><span class="n">Symmetry</span><span class="p">(</span><span class="n">sy</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="mf">0.5</span><span class="p">),</span> <span class="n">Symmetry</span><span class="p">(</span><span class="n">sx</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">sz</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">ay</span><span class="o">=</span><span class="mf">0.5</span><span class="p">))</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Solutions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="arithmatex">\(s_1, s_2\)</span></td>
+<td>EQ1 to EQ6</td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(s_1, s_2, \tau_{xz}\)</span></td>
+<td>EQ7, EQ8</td>
+</tr>
+<tr>
+<td><span class="arithmatex">\(s_3\)</span></td>
+<td>EQ9, EQ10</td>
+</tr>
+</tbody>
+</table>
+<p>See <a href="symmetries.html">Symmetries</a> if you do not know the symmetries of your solution.</p>
+<h2 id="5-find-a-solution">5. Find a solution<a class="headerlink" href="#5-find-a-solution" title="Permanent link">&para;</a></h2>
+<p>Newton's method needs a first guess. There are two common sources:</p>
+<ul>
+<li><strong>A turbulent flow.</strong> Run the flow and give some of its states to Newton. This needs no data from others. GHC 2009 made 28 such searches, from states 25 time units apart.</li>
+<li><strong>A known solution</strong>, from a coarser grid, another parameter value or another code. Move it to your grid and converge it again. If it comes from another code, check three things: the order of the directions, the points between the walls, and whether the field is the total flow or the deviation.</li>
+</ul>
+<p><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/plane_couette.py"><code>examples/plane_couette.py</code></a> uses the first way:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>examples
+python<span class="w"> </span>plane_couette.py
+</code></pre></div>
+<p>It makes a random flow with the symmetries <span class="arithmatex">\(s_1, s_2\)</span>, runs it for 50 time units and calls the solver:</p>
+<div class="highlight"><pre><span></span><code><span class="n">solver</span> <span class="o">=</span> <span class="n">ECSSolver</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="p">{</span><span class="s1">'stokes_precond_dt'</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">,</span> <span class="s1">'stokes_krylov_dim'</span><span class="p">:</span> <span class="mi">500</span><span class="p">,</span> <span class="s1">'max_iter'</span><span class="p">:</span> <span class="mi">30</span><span class="p">,</span> <span class="s1">'tol'</span><span class="p">:</span> <span class="mf">1e-8</span><span class="p">,</span>
+                           <span class="s1">'trust_radius'</span><span class="p">:</span> <span class="mf">0.2</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">state</span><span class="p">),</span> <span class="s1">'odir'</span><span class="p">:</span> <span class="s1">'test_plane_couette/'</span><span class="p">})</span>
+<span class="n">solver</span><span class="o">.</span><span class="n">sigma</span> <span class="o">=</span> <span class="n">group</span>
+<span class="n">xi</span><span class="p">,</span> <span class="n">success</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">norm</span><span class="p">,</span> <span class="n">properties</span> <span class="o">=</span> <span class="n">solver</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">Tp</span><span class="o">=</span><span class="mf">5.0</span><span class="p">)</span>
+</code></pre></div>
+<p><strong>How we chose the options</strong></p>
+<ul>
+<li><strong><code>stokes_precond_dt</code></strong>: Newton uses one large implicit time step instead of a run of the flow, so it is much cheaper. We tried 2, 10 and 50 from the same turbulent state. The value 2 reduced the residual best. Try a few values for your own flow.</li>
+<li><strong><code>stokes_krylov_dim</code></strong>: with the default of 200 vectors, GMRES stopped too early at the third Newton step and the solver went back to the slower flow map. 500 to 600 was enough here.</li>
+<li><strong><code>trust_radius</code></strong>: the longest first correction. Far from a solution, use a part of the size of the state (here 20 %).</li>
+<li><strong><code>Tp</code></strong>: for an equilibrium any time will do. It is only used for the last check with the normal flow.</li>
+</ul>
+<p><strong>Do not expect every search to work.</strong> Many end in the laminar flow, because the turbulence in such a small box dies out. Use several random starts and many states.</p>
+<p>Our own searches, from turbulent flows with the three symmetry groups at different times. "Too slow" means that GMRES did not reach its tolerance with 500 vectors, and the search did not finish in the time we gave it:</p>
+<!-- SEARCHES -->
+<table>
+<thead>
+<tr>
+<th>Result of the search</th>
+<th>Searches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EQ1</td>
+<td>5</td>
+</tr>
+<tr>
+<td>EQ3</td>
+<td>2</td>
+</tr>
+<tr>
+<td>EQ7</td>
+<td>3</td>
+</tr>
+<tr>
+<td>laminar flow</td>
+<td>7</td>
+</tr>
+<tr>
+<td>stopped: too slow</td>
+<td>5</td>
+</tr>
+<tr>
+<td><strong>all searches</strong></td>
+<td>22</td>
+</tr>
+</tbody>
+</table>
+<!-- /SEARCHES -->
+
+<h2 id="6-compare-with-the-literature">6. Compare with the literature<a class="headerlink" href="#6-compare-with-the-literature" title="Permanent link">&para;</a></h2>
+<p>We took the ten fields EQ1 to EQ10 of the Channelflow database, on its grid of 32 × 35 × 32 points, and asked two questions.</p>
+<p><strong>1. Is the solution of the other code also a solution in ours?</strong> Run each field for one time unit, without any solving. An exact equilibrium does not change. This is the strongest test: it checks every term of the equations at once.</p>
+<p><strong>2. What does our Newton solver find from there?</strong> Converge the field with DECS and compare the numbers.</p>
+<!-- TABLE -->
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Re</th>
+<th>change of the field in one time unit</th>
+<th>D of the field</th>
+<th>D, DECS solution</th>
+<th>D, paper</th>
+<th>norm, DECS solution</th>
+<th>norm, paper</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EQ1</td>
+<td>400</td>
+<td>2e-06</td>
+<td>1.4293</td>
+<td>1.4293</td>
+<td>1.429</td>
+<td>0.2091</td>
+<td>0.2091</td>
+</tr>
+<tr>
+<td>EQ2</td>
+<td>400</td>
+<td>2e-05</td>
+<td>3.0437</td>
+<td>3.0437</td>
+<td>3.044</td>
+<td>0.3858</td>
+<td>0.3858</td>
+</tr>
+<tr>
+<td>EQ3</td>
+<td>400</td>
+<td>1e-04</td>
+<td>1.3177</td>
+<td>1.3177</td>
+<td>1.318</td>
+<td>0.1259</td>
+<td>0.1259</td>
+</tr>
+<tr>
+<td>EQ4</td>
+<td>400</td>
+<td>5e-05</td>
+<td>1.4537</td>
+<td>1.4537</td>
+<td>1.454</td>
+<td>0.1681</td>
+<td>0.1681</td>
+</tr>
+<tr>
+<td>EQ5</td>
+<td>400</td>
+<td>1e-03</td>
+<td>2.0201</td>
+<td>2.0193</td>
+<td>2.020</td>
+<td>0.2186</td>
+<td>0.2186</td>
+</tr>
+<tr>
+<td>EQ6</td>
+<td>330</td>
+<td>1e-03</td>
+<td>2.8185</td>
+<td>2.7628</td>
+<td>2.818</td>
+<td>0.2717</td>
+<td>0.2751</td>
+</tr>
+<tr>
+<td>EQ7</td>
+<td>400</td>
+<td>4e-04</td>
+<td>1.2523</td>
+<td>1.2521</td>
+<td>1.252</td>
+<td>0.0936</td>
+<td>0.0935</td>
+</tr>
+<tr>
+<td>EQ8</td>
+<td>270</td>
+<td>1e-04</td>
+<td>3.6719</td>
+<td>3.6719</td>
+<td>–</td>
+<td>0.3466</td>
+<td>–</td>
+</tr>
+<tr>
+<td>EQ9</td>
+<td>400</td>
+<td>1e-04</td>
+<td>1.4048</td>
+<td>1.4047</td>
+<td>1.404</td>
+<td>0.1565</td>
+<td>0.1565</td>
+</tr>
+<tr>
+<td>EQ10</td>
+<td>400</td>
+<td>3e-05</td>
+<td>2.3721</td>
+<td>2.3721</td>
+<td>2.373</td>
+<td>0.3285</td>
+<td>0.3285</td>
+</tr>
+</tbody>
+</table>
+<!-- /TABLE -->
+
+<p>The <em>change of the field</em> is relative to its size. "..." means that the run is not finished. The database holds EQ6 at Re = 330 and EQ8 at Re = 270; the paper does not list EQ8 at this Re.</p>
+<p><img alt="The ten equilibria" src="media/couette_equilibria.png" /></p>
+<p><em>Deviation of the velocity along x in the plane half-way between the walls. Red: faster than the laminar flow, blue: slower.</em></p>
+<h2 id="7-compare-the-stability">7. Compare the stability<a class="headerlink" href="#7-compare-the-stability" title="Permanent link">&para;</a></h2>
+<p>A growth rate describes how fast a small disturbance grows. It tests the linearised flow, so it can find errors that the comparison of D misses. We use Arnoldi iteration (<a href="stability.html">Stability</a>) with runs of 8 time units.</p>
+<p>The letters give the symmetry of the disturbance under <span class="arithmatex">\(s_1\)</span>, <span class="arithmatex">\(s_2\)</span>, <span class="arithmatex">\(s_3\)</span>: S for symmetric, A for antisymmetric. (EQ9 and EQ10 have only <span class="arithmatex">\(s_3\)</span>.) Compare each mode with the published mode <strong>of the same symmetry</strong>, not only by its place in the list.</p>
+<!-- STABILITY -->
+<table>
+<thead>
+<tr>
+<th></th>
+<th>symmetry</th>
+<th>DECS</th>
+<th>Halcrow 2008</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EQ1</td>
+<td>SSS</td>
+<td>0.05012</td>
+<td>0.05012</td>
+</tr>
+<tr>
+<td></td>
+<td>ASA</td>
+<td>-0.00200</td>
+<td>-0.00201</td>
+</tr>
+<tr>
+<td></td>
+<td>AAS</td>
+<td>-0.00660</td>
+<td>-0.00660</td>
+</tr>
+<tr>
+<td></td>
+<td>SAA</td>
+<td>-0.00693</td>
+<td>-0.00693</td>
+</tr>
+<tr>
+<td>EQ2</td>
+<td>AAS</td>
+<td>0.05558</td>
+<td>0.05558</td>
+</tr>
+<tr>
+<td></td>
+<td>SSS</td>
+<td>0.03253 ± 0.10704i</td>
+<td>0.03253 ± 0.10704i</td>
+</tr>
+<tr>
+<td></td>
+<td>SAA</td>
+<td>0.01606 ± 0.03924i</td>
+<td>0.01606 ± 0.03924i</td>
+</tr>
+<tr>
+<td></td>
+<td>SAA</td>
+<td>0.01530 ± 0.34413i</td>
+<td>0.01529 ± 0.28418i (folded)</td>
+</tr>
+<tr>
+<td>EQ3</td>
+<td>SSS</td>
+<td>0.03398 ± 0.01798i</td>
+<td>0.03398 ± 0.01796i</td>
+</tr>
+<tr>
+<td></td>
+<td>SAA</td>
+<td>0.00923</td>
+<td>0.00918</td>
+</tr>
+<tr>
+<td></td>
+<td>ASA</td>
+<td>0.00886</td>
+<td>0.00886</td>
+</tr>
+<tr>
+<td></td>
+<td>ASA</td>
+<td>-0.00388</td>
+<td>-0.00388</td>
+</tr>
+<tr>
+<td>EQ4</td>
+<td>ASA</td>
+<td>0.03065</td>
+<td>0.03065</td>
+</tr>
+<tr>
+<td></td>
+<td>SSS</td>
+<td>0.02620 ± 0.05638i</td>
+<td>0.02620 ± 0.05638i</td>
+</tr>
+<tr>
+<td></td>
+<td>SSS</td>
+<td>0.01837</td>
+<td>0.01837</td>
+</tr>
+<tr>
+<td></td>
+<td>SAA</td>
+<td>0.01742</td>
+<td>0.01741</td>
+</tr>
+<tr>
+<td>EQ5</td>
+<td>SSS</td>
+<td>0.07196 ± 0.04082i</td>
+<td>0.07212 ± 0.04075i</td>
+</tr>
+<tr>
+<td></td>
+<td>SAA</td>
+<td>0.06217</td>
+<td>0.06210</td>
+</tr>
+<tr>
+<td></td>
+<td>ASA</td>
+<td>0.06155</td>
+<td>0.06162</td>
+</tr>
+<tr>
+<td></td>
+<td>SSS</td>
+<td>0.02128 ± 0.07324i</td>
+<td>0.02073 ± 0.07355i</td>
+</tr>
+<tr>
+<td>EQ6</td>
+<td>SSS</td>
+<td>0.12311</td>
+<td>0.12722</td>
+</tr>
+<tr>
+<td></td>
+<td>SAA</td>
+<td>0.08011</td>
+<td>0.08462</td>
+</tr>
+<tr>
+<td></td>
+<td>ASA</td>
+<td>0.08320</td>
+<td>0.08337</td>
+</tr>
+<tr>
+<td></td>
+<td>SAA</td>
+<td>0.06094 ± 0.25360i</td>
+<td>0.06342 ± 0.25525i</td>
+</tr>
+<tr>
+<td>EQ7</td>
+<td>SSS</td>
+<td>0.07071</td>
+<td>0.07072</td>
+</tr>
+<tr>
+<td></td>
+<td>ASA</td>
+<td>0.00658</td>
+<td>0.00661</td>
+</tr>
+<tr>
+<td></td>
+<td>SAA</td>
+<td>0.00267</td>
+<td>0.00304</td>
+</tr>
+<tr>
+<td></td>
+<td>SSS</td>
+<td>-0.00473 ± 0.02665i</td>
+<td>-0.00488 ± 0.02635i</td>
+</tr>
+<tr>
+<td>EQ8</td>
+<td>SSS</td>
+<td>0.08183 ± 0.41757i</td>
+<td>0.08182 ± 0.21076i (folded)</td>
+</tr>
+<tr>
+<td></td>
+<td>SAA</td>
+<td>0.07879 ± 0.28978i</td>
+<td>0.07879 ± 0.28977i</td>
+</tr>
+<tr>
+<td></td>
+<td>ASA</td>
+<td>0.06782</td>
+<td>0.06782</td>
+</tr>
+<tr>
+<td></td>
+<td>AAS</td>
+<td>0.06253 ± 0.43502i</td>
+<td>0.06252 ± 0.19330i (folded)</td>
+</tr>
+<tr>
+<td>EQ9</td>
+<td>S</td>
+<td>0.02630 ± 0.04209i</td>
+<td>0.02630 ± 0.04209i</td>
+</tr>
+<tr>
+<td></td>
+<td>A</td>
+<td>0.02529</td>
+<td>0.02530</td>
+</tr>
+<tr>
+<td></td>
+<td>S</td>
+<td>0.01934</td>
+<td>0.01934</td>
+</tr>
+<tr>
+<td></td>
+<td>A</td>
+<td>0.01030</td>
+<td>0.01031</td>
+</tr>
+<tr>
+<td>EQ10</td>
+<td>S</td>
+<td>0.12350 ± 0.07685i</td>
+<td>0.12348 ± 0.07687i</td>
+</tr>
+<tr>
+<td></td>
+<td>A</td>
+<td>0.11502 ± 0.08569i</td>
+<td>0.11502 ± 0.08568i</td>
+</tr>
+<tr>
+<td></td>
+<td>A</td>
+<td>0.07449</td>
+<td>0.07437</td>
+</tr>
+<tr>
+<td></td>
+<td>S</td>
+<td>0.05572 ± 0.08149i</td>
+<td>0.05571 ± 0.08149i</td>
+</tr>
+</tbody>
+</table>
+<!-- /STABILITY -->
+
+<p><img alt="Growth rates and frequencies" src="media/couette_spectra.png" /></p>
+<p>Each circle is one mode of DECS, each cross a published one. Modes to the right of the grey line grow. The mode at zero is no real disturbance: it only moves the solution sideways.</p>
+<p><strong>Fast oscillations need a short flow time.</strong> Arnoldi sees a mode only at the start and at the end of a time <span class="arithmatex">\(T\)</span>. A frequency above <span class="arithmatex">\(\pi/T\)</span> then looks like a smaller one, as a wheel in a film seems to turn slowly. The growth rate stays right. The leading mode of EQ8 shows this:</p>
+<table>
+<thead>
+<tr>
+<th>EQ8, leading mode</th>
+<th>flow time</th>
+<th>largest visible frequency <span class="arithmatex">\(\pi/T\)</span></th>
+<th>frequency found</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Halcrow 2008</td>
+<td>10 (our conclusion)</td>
+<td>0.314</td>
+<td>0.2108</td>
+</tr>
+<tr>
+<td>DECS</td>
+<td>8</td>
+<td>0.393</td>
+<td>0.3678</td>
+</tr>
+<tr>
+<td>DECS</td>
+<td>4</td>
+<td>0.785</td>
+<td><strong>0.4176</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Only 0.4176 explains all three numbers: <span class="arithmatex">\(2\pi/8 - 0.4176 = 0.3678\)</span> and <span class="arithmatex">\(2\pi/10 - 0.4176 = 0.2108\)</span>. The table above gives such modes with the corrected frequency, and marks the published value as <em>folded</em>. For your own flow, repeat the stability with half the flow time if a frequency comes close to <span class="arithmatex">\(\pi/T\)</span>.</p>
+<p>One value does not agree well: the third growth rate of EQ7 is 0.00267, the published one 0.00304. We have not found the reason yet.</p>
+<h2 id="8-follow-the-solutions-in-re">8. Follow the solutions in Re<a class="headerlink" href="#8-follow-the-solutions-in-re" title="Permanent link">&para;</a></h2>
+<p>A solution exists only above a certain Reynolds number. There, two solutions start together, an upper and a lower branch. <a href="continuation.html">Continuation</a> follows a solution to this point: it changes Re in small steps and starts each Newton solve from the solutions before.</p>
+<p><img alt="Dissipation D of the solutions as Re changes" src="media/couette_branches.png" /></p>
+<p>The lines are the solutions of DECS. The two solutions of a pair form one line, which turns back where they start. The circles are the published values, and the dashed lines the published Re where a pair of solutions starts.</p>
+<p>The lowest Re that DECS reached, compared with the published start:</p>
+<!-- BRANCHES -->
+<table>
+<thead>
+<tr>
+<th>solution</th>
+<th>lowest Re in DECS</th>
+<th>published start</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EQ1</td>
+<td>218.1</td>
+<td>218.5</td>
+</tr>
+<tr>
+<td>EQ2</td>
+<td>218.3</td>
+<td>218.5</td>
+</tr>
+<tr>
+<td>EQ3</td>
+<td>364.2</td>
+<td>364</td>
+</tr>
+<tr>
+<td>EQ4</td>
+<td>363.8</td>
+<td>364</td>
+</tr>
+<tr>
+<td>EQ5</td>
+<td>327.2</td>
+<td>326</td>
+</tr>
+<tr>
+<td>EQ6</td>
+<td>327.3</td>
+<td>326</td>
+</tr>
+<tr>
+<td>EQ7</td>
+<td>234.4</td>
+<td>235</td>
+</tr>
+<tr>
+<td>EQ8</td>
+<td>234.3</td>
+<td>235</td>
+</tr>
+<tr>
+<td>EQ10</td>
+<td>349.8</td>
+<td>348</td>
+</tr>
+</tbody>
+</table>
+<!-- /BRANCHES -->
+
+<p>The last points lie close to the start, not exactly on it: there the two solutions of a pair are almost equal, and Newton's method finds it hard to tell them apart. DECS can end a little below the published value, because both numbers depend on the grid.</p>
+<p><strong>Where our lines end early.</strong> Upwards we followed EQ8 only to Re = 362: at larger Re, Newton's method did not converge on this grid. EQ10 stopped at Re = 349.8, a little before its start; we did not follow its partner EQ11.</p>
+<p><strong>EQ9 starts in another way.</strong> It does not appear with a partner, but splits off from EQ4 and loses the symmetries <span class="arithmatex">\(s_1\)</span> and <span class="arithmatex">\(s_2\)</span>. We can see this in the solutions themselves:</p>
+<table>
+<thead>
+<tr>
+<th>Re</th>
+<th>how much EQ9 changes under <span class="arithmatex">\(s_1\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>378.7</td>
+<td>30 %</td>
+</tr>
+<tr>
+<td>370.6</td>
+<td>10 %</td>
+</tr>
+<tr>
+<td>365.9</td>
+<td>2 × 10⁻⁷ %: the run has arrived on EQ4</td>
+</tr>
+</tbody>
+</table>
+<p>Close to such a point, the square of this change falls to zero along a straight line. This gives a start at Re ≈ 369.6. The published value is 370.</p>
+<h2 id="9-check-the-grid">9. Check the grid<a class="headerlink" href="#9-check-the-grid" title="Permanent link">&para;</a></h2>
+<p>EQ6 is the most demanding case: its D differs from the published value by 2 %. So we converged it again on a finer grid:</p>
+<table>
+<thead>
+<tr>
+<th>EQ6 at Re = 330</th>
+<th>D</th>
+<th>I</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DECS, 32 × 32 × 35</td>
+<td>2.7628</td>
+<td>2.7628</td>
+</tr>
+<tr>
+<td>DECS, 48 × 48 × 49</td>
+<td>2.7619</td>
+<td>2.7619</td>
+</tr>
+<tr>
+<td>Channelflow field and paper, about 32³</td>
+<td>2.818</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>The value of DECS changes by only 0.03 %. So the coarse grid of DECS is not the reason for the difference. We have not found the reason yet.</p>
+<p>EQ7 at Re = 400 does not change either: D = 1.2521 on both grids. On the finer grid <span class="arithmatex">\(I\)</span> and <span class="arithmatex">\(D\)</span> agree to 1 part in <span class="arithmatex">\(10^6\)</span>, on the coarse grid only to 1 part in <span class="arithmatex">\(10^4\)</span>.</p>
+<h2 id="which-solver-technique-is-fastest-here">Which solver technique is fastest here?<a class="headerlink" href="#which-solver-technique-is-fastest-here" title="Permanent link">&para;</a></h2>
+<!-- TECHNIQUES -->
+<table>
+<thead>
+<tr>
+<th>Newton, EQ1 from Re 400 to 350 (16 × 16 × 25)</th>
+<th>time steps</th>
+<th>runs of the flow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>flow map</td>
+<td>27,200</td>
+<td>85</td>
+</tr>
+<tr>
+<td>flow map + Krylov recycling</td>
+<td>27,200</td>
+<td>85</td>
+</tr>
+<tr>
+<td>Stokes preconditioning</td>
+<td>1,119</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<!-- /TECHNIQUES -->
+
+<p>Time steps are a fair measure, because they do not depend on how busy the computer is. Advection–diffusion preconditioning is not in the table: it needs a slowly diffusing scalar, which this flow does not have. The <code>'stokes'</code> eigenvalue solver is for 2-D cases only.</p>
+<h2 id="checklist-for-your-own-model">Checklist for your own model<a class="headerlink" href="#checklist-for-your-own-model" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Equations, units, boundary conditions and directions are written in the docstring of the class.</li>
+<li>The state vector <code>self.fields</code> holds everything that is needed to continue the flow, the velocity first.</li>
+<li>No tau term appears on the right side of an equation.</li>
+<li>Every parameter that continuation may change is a field <code>&lt;name&gt;_param</code>, or is listed in <code>rebuild_params</code>.</li>
+<li><code>get_flow_properties</code> uses the definitions of the reference.</li>
+<li>The rest state, one decaying flow and one balance (energy, heat, ...) are tested.</li>
+<li>The symmetries are tested: flow of the turned state = turned flow.</li>
+<li>At least one published solution is reproduced: its numbers, its growth rates, and how it changes with a parameter.</li>
+<li>The result is repeated on a finer grid.</li>
+<li>The tests are in <code>tests/</code>, so that later changes cannot break the model unnoticed.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="new_problem.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Add a new problem">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Add a new problem
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="development.html" class="md-footer__link md-footer__link--next" aria-label="Next: Code layout and tests">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Code layout and tests
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.sections", "navigation.top", "navigation.footer", "content.code.copy", "search.highlight"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="javascripts/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

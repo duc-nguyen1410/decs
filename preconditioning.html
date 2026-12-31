@@ -1,0 +1,2174 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Exact coherent structures in fluid dynamics, with Dedalus">
+      
+      
+      
+        <link rel="canonical" href="https://duc-nguyen1410.github.io/decs/preconditioning.html">
+      
+      
+        <link rel="prev" href="stability.html">
+      
+      
+        <link rel="next" href="tools.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Faster solves - DECS</title>
+      
+    
+    
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="stylesheets/extra.css">
+    
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#faster-newton-and-stability-solves" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="index.html" title="DECS" class="md-header__button md-logo" aria-label="DECS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33m0-6h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2V6h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0C17.22 5.53 18.61 6 20 6m0 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            DECS
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Faster solves
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/duc-nguyen1410/decs" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    duc-nguyen1410/decs
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="index.html" title="DECS" class="md-nav__button md-logo" aria-label="DECS" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33m0-6h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2V6h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0C17.22 5.53 18.61 6 20 6m0 12h2v2h-2c-1.38 0-2.74-.35-4-1-2.5 1.3-5.5 1.3-8 0-1.26.65-2.63 1-4 1H2v-2h2c1.39 0 2.78-.47 4-1.33 2.44 1.71 5.56 1.71 8 0 1.22.86 2.61 1.33 4 1.33"/></svg>
+
+    </a>
+    DECS
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/duc-nguyen1410/decs" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    duc-nguyen1410/decs
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="how_newton_works.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How DECS finds a solution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guide.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which options to use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="models.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Find solutions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Find solutions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ecs_solver.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The solver
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="symmetries.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Symmetries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="finding_po_rpo.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Periodic orbits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="continuation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Continuation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="stability.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Faster solves
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="preconditioning.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Faster solves
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#first-impose-every-symmetry-of-the-solution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        First: impose every symmetry of the solution
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-stokes-preconditioning-stokes_precond_dt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Stokes preconditioning (stokes_precond_dt)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Stokes preconditioning (stokes_precond_dt)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#traveling-waves" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traveling waves
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#why-it-stalls-when-something-diffuses-slowly" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why it stalls when something diffuses slowly
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-advectiondiffusion-preconditioning-advdiff_precond" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Advection–diffusion preconditioning (advdiff_precond)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Advection–diffusion preconditioning (advdiff_precond)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#measured-with-salinity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measured with salinity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-3-d-impose-all-symmetries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In 3-D, impose all symmetries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-slow-scalars-and-walls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other slow scalars, and walls
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-krylov-subspace-recycling-krylov_recycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Krylov subspace recycling (krylov_recycle)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-two-grid-preconditioning-of-the-stability-stability_methodtwo-grid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Two-grid preconditioning of the stability (stability_method='two-grid')
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Two-grid preconditioning of the stability (stability_method=&#39;two-grid&#39;)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-a-continuation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In a continuation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits-of-the-method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits of the method
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-stokes-preconditioned-eigenvalue-solver-stability_methodstokes-experimental" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Stokes-preconditioned eigenvalue solver (stability_method='stokes', experimental)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Stokes-preconditioned eigenvalue solver (stability_method=&#39;stokes&#39;, experimental)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-it-is-not-recommended-in-general" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why it is not recommended in general
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="tools.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your own model
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Your own model
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="new_problem.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add a new problem
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="plane_couette.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Complete example: plane Couette flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="development.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code layout and tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#first-impose-every-symmetry-of-the-solution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        First: impose every symmetry of the solution
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-stokes-preconditioning-stokes_precond_dt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Stokes preconditioning (stokes_precond_dt)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Stokes preconditioning (stokes_precond_dt)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#traveling-waves" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traveling waves
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#why-it-stalls-when-something-diffuses-slowly" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why it stalls when something diffuses slowly
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-advectiondiffusion-preconditioning-advdiff_precond" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Advection–diffusion preconditioning (advdiff_precond)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Advection–diffusion preconditioning (advdiff_precond)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#measured-with-salinity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measured with salinity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-3-d-impose-all-symmetries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In 3-D, impose all symmetries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-slow-scalars-and-walls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other slow scalars, and walls
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-krylov-subspace-recycling-krylov_recycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Krylov subspace recycling (krylov_recycle)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-two-grid-preconditioning-of-the-stability-stability_methodtwo-grid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Two-grid preconditioning of the stability (stability_method='two-grid')
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Two-grid preconditioning of the stability (stability_method=&#39;two-grid&#39;)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-a-continuation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In a continuation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits-of-the-method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits of the method
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-stokes-preconditioned-eigenvalue-solver-stability_methodstokes-experimental" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Stokes-preconditioned eigenvalue solver (stability_method='stokes', experimental)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Stokes-preconditioned eigenvalue solver (stability_method=&#39;stokes&#39;, experimental)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-it-is-not-recommended-in-general" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why it is not recommended in general
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="faster-newton-and-stability-solves">Faster Newton and stability solves<a class="headerlink" href="#faster-newton-and-stability-solves" title="Permanent link">&para;</a></h1>
+<p>This page explains how to make a slow Newton or stability run faster. It is for users whose runs take too long, and for readers who want to know why the methods work and how much they gain. For short advice on which to use, see the <a href="guide.html">guide</a>. If you have not met the solver yet, read <a href="how_newton_works.html">How DECS finds a solution</a> first.</p>
+<p><strong>What costs time.</strong> Almost all the time of a DECS run goes into simulations. One GMRES vector (Newton) or one Arnoldi vector (stability) needs one time integration over <span class="arithmatex">\(T_p\)</span> on the full grid, called a <strong>flow map</strong>. A solve that needs 80 vectors costs 80 time integrations, however small the Newton step is.</p>
+<p>Five options reduce the number, or the cost, of these flow maps. All are off by default.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Option</th>
+<th>Earlier name</th>
+<th>Speeds up</th>
+<th>Works for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#1-stokes-preconditioning-stokes_precond_dt">Stokes preconditioning</a></td>
+<td><code>stokes_precond_dt</code></td>
+<td><code>steady_dt</code></td>
+<td>Newton</td>
+<td>equilibria and traveling waves</td>
+</tr>
+<tr>
+<td><a href="#2-advectiondiffusion-preconditioning-advdiff_precond">Advection–diffusion preconditioning</a></td>
+<td><code>advdiff_precond</code> (with <code>stokes_precond_dt</code>)</td>
+<td><code>salt_solve</code></td>
+<td>Newton</td>
+<td>the same, with a slowly diffusing scalar: salinity (salt fingers, needed for thermohaline shear), temperature at high <span class="arithmatex">\(Pr\)</span></td>
+</tr>
+<tr>
+<td><a href="#3-krylov-subspace-recycling-krylov_recycle">Krylov subspace recycling</a></td>
+<td><code>krylov_recycle</code></td>
+<td><code>krylov_reuse</code></td>
+<td>Newton</td>
+<td>every solution type and model</td>
+</tr>
+<tr>
+<td><a href="#4-two-grid-preconditioning-of-the-stability-stability_methodtwo-grid">Two-grid preconditioning</a></td>
+<td><code>stability_method='two-grid'</code></td>
+<td><code>'coarse'</code></td>
+<td>stability</td>
+<td>every solution type and model</td>
+</tr>
+<tr>
+<td><a href="#5-stokes-preconditioned-eigenvalue-solver-stability_methodstokes-experimental">Stokes-preconditioned eigenvalue solver</a></td>
+<td><code>stability_method='stokes'</code></td>
+<td><code>'steady'</code></td>
+<td>stability</td>
+<td>2-D equilibria; experimental</td>
+</tr>
+</tbody>
+</table>
+<p>The earlier names of the options still work (also <code>steady_krylov_dim</code>, now <code>stokes_krylov_dim</code>).</p>
+<p><strong>Preconditioning in plain words.</strong> GMRES solves a linear system <span class="arithmatex">\(A\,y = b\)</span> by trying one direction (vector) after another. It needs many when <span class="arithmatex">\(A\)</span> mixes very different scales. Suppose we have a cheap approximation <span class="arithmatex">\(M^{-1} \approx A^{-1}\)</span>. Then GMRES can solve <span class="arithmatex">\(A M^{-1} z = b\)</span>, <span class="arithmatex">\(y = M^{-1} z\)</span> instead. This needs fewer vectors, because <span class="arithmatex">\(A M^{-1}\)</span> is close to the identity. The approximation changes the number of vectors, not the solution.</p>
+<p><strong>Notation.</strong> <span class="arithmatex">\(x\)</span> is the state, <span class="arithmatex">\(G(x)\)</span> the return map (flow over <span class="arithmatex">\(T_p\)</span>, then shift and imposed symmetries), <span class="arithmatex">\(DG\)</span> its derivative at <span class="arithmatex">\(x\)</span>, <span class="arithmatex">\(r = x - G(x)\)</span> the residual.</p>
+<h2 id="first-impose-every-symmetry-of-the-solution">First: impose every symmetry of the solution<a class="headerlink" href="#first-impose-every-symmetry-of-the-solution" title="Permanent link">&para;</a></h2>
+<p><strong>Idea.</strong> The equations allow slow patterns that the solution does not contain, because its symmetries forbid them. If a symmetry is not imposed, round-off and unconverged steps put a little of these patterns into the state. GMRES has to remove them, which takes many vectors because they are slow. With the symmetry imposed they cannot appear.</p>
+<p>This costs nothing and saves GMRES vectors with <code>stokes_precond_dt</code> (measured below). With the flow map it changes little: in the first two Newton steps of the salt-finger equilibrium, 55 vectors instead of 57.</p>
+<p><strong>How to.</strong> One symmetry is often not all. Each 2-D solution in the table below has a group of at least four, usually <span class="arithmatex">\((x,z)\to(-x,-z)\)</span> and a reflection combined with a half-box shift. <code>find_symmetries</code> lists them for a converged solution, and a list in <code>solver.sigma</code> imposes them together:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">tools.symmetry_search</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_symmetries</span>
+<span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">find_symmetries</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s1">'distance'</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">1e-6</span><span class="p">]</span>   <span class="c1"># x: a converged solution</span>
+<span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span> <span class="nb">print</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s1">'symmetry'</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s1">'distance'</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s1">'center'</span><span class="p">])</span>
+<span class="n">solver</span><span class="o">.</span><span class="n">sigma</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s1">'symmetry'</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">found</span><span class="p">]</span>                            <span class="c1"># becomes a SymmetryGroup</span>
+</code></pre></div>
+<p>They must commute (give the same result in any order), otherwise they are rejected. If a reflection has a shift other than 0 or 1/2, first move the state by <code>center</code> (<a href="symmetries.html#finding-the-symmetry-of-a-solution">Finding the symmetry of a solution</a>). If some still do not commute, keep the largest set that does.</p>
+<p><strong>Measured.</strong> GMRES vectors of a whole Newton solve with <code>stokes_precond_dt</code> (continuation step of 5 %, magnetoconvection 2 %; <code>gmres_rel_tol</code> 1e-3, tolerance 1e-9):</p>
+<table>
+<thead>
+<tr>
+<th>2-D solution</th>
+<th>No symmetry</th>
+<th>One</th>
+<th>All that commute</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Salt finger, equilibrium, 64×64</td>
+<td>511</td>
+<td>362</td>
+<td>280</td>
+</tr>
+<tr>
+<td>Salt finger, equilibrium, 128×128</td>
+<td>–</td>
+<td>362</td>
+<td>280</td>
+</tr>
+<tr>
+<td>Fraser's salt-finger model, the same equilibrium, 64×64</td>
+<td>593</td>
+<td>430</td>
+<td>341</td>
+</tr>
+<tr>
+<td>Salt finger, traveling wave, 64×64</td>
+<td>–</td>
+<td>201</td>
+<td>124</td>
+</tr>
+<tr>
+<td>Magnetoconvection, equilibrium, 64×64</td>
+<td>210</td>
+<td>238</td>
+<td>181</td>
+</tr>
+</tbody>
+</table>
+<p>The bounded salt-finger and the sheared diffusive-convection models have not been tested (no saved solution).</p>
+<p><strong>Limits.</strong> Newton then finds only solutions with these symmetries. So check them on a converged solution first, and drop one to look for a branch that breaks it. The stability analysis is not affected: it never applies the imposed symmetry to perturbations, so symmetry-breaking modes are still found.</p>
+<p><strong>Detail.</strong> With <code>stokes_precond_dt</code> a single <code>Symmetry</code> is imposed as a projection too, like a <code>SymmetryGroup</code>. Applied once, as with the flow map, it leaves the round-off in, which cost 452 instead of 333 vectors for the salt-finger equilibrium at 32×32.</p>
+<h2 id="1-stokes-preconditioning-stokes_precond_dt">1. Stokes preconditioning (<code>stokes_precond_dt</code>)<a class="headerlink" href="#1-stokes-preconditioning-stokes_precond_dt" title="Permanent link">&para;</a></h2>
+<p><strong>Idea.</strong> An equilibrium does not move, so it does not move in <em>any</em> time step either, not even in one that is much too large to be accurate in time. The flow map over <span class="arithmatex">\(T_p\)</span> (hundreds of steps) can then be replaced by a single first-order step of size <span class="arithmatex">\(\Delta t\)</span>. A GMRES vector costs one time step instead of a simulation.</p>
+<ul>
+<li><strong>It helps</strong> for equilibria and traveling waves when the stiff part of the problem is linear: diffusion, pressure, buoyancy.</li>
+<li><strong>It does not help</strong> when the solution's own flow carries a field much faster than the field diffuses, as for salinity in thermohaline shear. GMRES then stalls (<a href="#why-it-stalls-when-something-diffuses-slowly">why</a>), and <a href="#2-advectiondiffusion-preconditioning-advdiff_precond">section 2</a> is the remedy.</li>
+<li><strong>It cannot be used</strong> with a searched period, because orbits are not fixed points of one large step.</li>
+</ul>
+<p><strong>Equations.</strong> Write the model as <span class="arithmatex">\(M\,\partial_t x = -L x + N(x)\)</span>, with <span class="arithmatex">\(L\)</span> the linear terms treated implicitly and <span class="arithmatex">\(N\)</span> the terms treated explicitly. One step gives</p>
+<div class="arithmatex">\[x^{+} - x = (M + \Delta t\, L)^{-1}\, \Delta t\, \left[N(x) - L x\right].\]</div>
+<p>The bracket is the steady residual, so <span class="arithmatex">\(x^{+} = x\)</span> exactly when <span class="arithmatex">\(x\)</span> is an equilibrium. The factor in front is the inverse of the linear (Stokes) operator, applied by Dedalus at the cost of one time step: this is Tuckerman's Stokes preconditioning.</p>
+<p><strong>Example</strong></p>
+<div class="highlight"><pre><span></span><code><span class="n">solver</span> <span class="o">=</span> <span class="n">ECSSolver</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="p">{</span><span class="s1">'stokes_precond_dt'</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s1">'stokes_krylov_dim'</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span> <span class="s1">'gmres_rel_tol'</span><span class="p">:</span> <span class="mf">1e-3</span><span class="p">})</span>
+</code></pre></div>
+<p><strong>What the solver does</strong></p>
+<ol>
+<li>Newton–GMRES on <span class="arithmatex">\(x^{+} - x = 0\)</span>, with at most <code>stokes_krylov_dim</code> vectors per step.</li>
+<li>When this residual is below <code>tol</code>, the usual residual over <span class="arithmatex">\(T_p\)</span> is computed. Only that one decides whether the solution is accepted.</li>
+<li>If GMRES does not reach its tolerance within <code>stokes_krylov_dim</code> vectors, or the residual over <span class="arithmatex">\(T_p\)</span> stops decreasing, the solve continues with the ordinary flow map and a warning is logged.</li>
+</ol>
+<p><strong>Measured</strong></p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>One step</th>
+<th>Flow map</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Salt finger, 128×128</td>
+<td>converged to 1e-10 in 62 s</td>
+<td>residual 6e-5 after 1634 s (stopped)</td>
+</tr>
+<tr>
+<td>Fraser's salt-finger model, 128×128</td>
+<td>converged to 1e-10 in 75 s</td>
+<td>not measured</td>
+</tr>
+<tr>
+<td>Thermohaline shear, 384×64</td>
+<td>not converged after 18 Newton steps</td>
+<td>converges</td>
+</tr>
+</tbody>
+</table>
+<h3 id="traveling-waves">Traveling waves<a class="headerlink" href="#traveling-waves" title="Permanent link">&para;</a></h3>
+<p><strong>Idea.</strong> A wave moves, so it is not a fixed point of one large step. Shifting the result does not repair this, because the step is not accurate in time: after one step from a converged wave and the best possible shift, the mismatch is 0.7 % for <span class="arithmatex">\(\Delta t = 0.01\)</span> and 42 % for <span class="arithmatex">\(\Delta t = 0.1\)</span> (salt finger, 64×64). In the frame moving with the wave, however, the wave stands still.</p>
+<p><strong>Equations.</strong> In this frame</p>
+<div class="arithmatex">\[0 = -L x + N(x) + M\,\frac{a L_z}{T_p}\,\partial_z x,\]</div>
+<p>with <span class="arithmatex">\(a\)</span> the shift over <span class="arithmatex">\(T_p\)</span> in units of the box length <span class="arithmatex">\(L_z\)</span>, i.e. the same unknown <code>az</code> as with the flow map (likewise <code>ax</code>, <code>ay</code>). One step then gets the additional term</p>
+<div class="arithmatex">\[\frac{a\,\Delta t}{T_p}\,(M + \Delta t\,L)^{-1} M\,(L_z\,\partial_z x).\]</div>
+<p>The equations of the model do not change. The solver obtains <span class="arithmatex">\((M + \Delta t\,L)^{-1} M\,g\)</span> by one step from the very small state <span class="arithmatex">\(\varepsilon g\)</span> (amplitude 1e-12), divided by <span class="arithmatex">\(\varepsilon\)</span>: the nonlinear terms are of order <span class="arithmatex">\(\varepsilon^2\)</span> and drop out. A GMRES vector therefore costs two steps instead of one. Imposed symmetries act on the result as before.</p>
+<p><strong>Use.</strong> Set <code>stokes_precond_dt</code> and call <code>solve</code> with <code>Rxsearch</code>, <code>Rysearch</code> or <code>Rzsearch</code> as usual. A poor guess of the shift is enough (0 worked in the test below), because the residual is linear in it.</p>
+<p><strong>When a wave is accepted.</strong> The flow map moves a wave with a time error of order <code>init_dt</code>², which the one-step solution does not have. The residual over <span class="arithmatex">\(T_p\)</span> of a converged wave therefore stops at this error, well above <code>tol</code>. The solver repeats the flow map with half the time step:</p>
+<ul>
+<li>If the residual falls to less than half (second order: a quarter), the wave is accepted, and the residual reported is that of the one-step equation.</li>
+<li>Otherwise the solve continues as for equilibria.</li>
+</ul>
+<p>The stability of an accepted wave has the same time error. For the wave of the table below on a 32×32 grid (<code>init_dt</code> 0.002), the unstable growth rates (1.29 to 1.52) agree to 0.03 % with those of the wave converged with the flow map, but one of the two neutral modes is −0.021 instead of 0 (−0.004 with half the time step). Reduce <code>init_dt</code> before judging a growth rate that is this small.</p>
+<p><strong>Measured</strong></p>
+<table>
+<thead>
+<tr>
+<th>Salt-finger wave (<code>examples/Lx0.6_TM1</code>, one process)</th>
+<th>Flow map</th>
+<th>One step, <span class="arithmatex">\(\Delta t = 1\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>64×64, same parameters</td>
+<td>30 vectors, 31 s</td>
+<td>177 vectors, 13 s</td>
+</tr>
+<tr>
+<td>64×64, continuation step <span class="arithmatex">\(R_\rho\)</span> 40 → 42</td>
+<td>75 vectors, 64 s</td>
+<td>252 vectors, 14 s</td>
+</tr>
+<tr>
+<td>128×128, continuation step <span class="arithmatex">\(R_\rho\)</span> 40 → 42</td>
+<td>96 vectors, 431 s</td>
+<td>325 vectors, 50 s</td>
+</tr>
+</tbody>
+</table>
+<p>The times include the acceptance check. <span class="arithmatex">\(\Delta t\)</span> = 0.1, 1 and 10 give the same wave to all digits shown (speed and norm). The shift of the flow map, −0.24470, differs from that of the one-step method, −0.24461, by the time error of the flow map at <code>init_dt</code> 2.3e-3.</p>
+<p><strong>Limit.</strong> Models with a constant forcing term are refused.</p>
+<h3 id="why-it-stalls-when-something-diffuses-slowly">Why it stalls when something diffuses slowly<a class="headerlink" href="#why-it-stalls-when-something-diffuses-slowly" title="Permanent link">&para;</a></h3>
+<p>The step inverts <span class="arithmatex">\(L\)</span>, but the transport by the flow of the solution, <span class="arithmatex">\(u\cdot\nabla\)</span>, stays in <span class="arithmatex">\(N\)</span>. For one wave of wavenumber <span class="arithmatex">\(k\)</span>, carried at speed <span class="arithmatex">\(u\)</span> and diffused with <span class="arithmatex">\(\kappa\)</span>, a large step gives the eigenvalue</p>
+<div class="arithmatex">\[-1 - i\,\frac{u}{\kappa k},\]</div>
+<p>while a perfect preconditioner would give <span class="arithmatex">\(-1\)</span>. The second term is the ratio of advection to diffusion. When it is large, the eigenvalues spread out and GMRES needs many vectors. (This is a picture for a uniform flow, not a proof for the full operator.)</p>
+<p>In thermohaline shear, the background shear is not the cause. It depends on <span class="arithmatex">\(z\)</span> only, so it does not couple the horizontal wavenumbers; it is part of <span class="arithmatex">\(L\)</span> and is inverted together with the diffusion. The flow <span class="arithmatex">\(u(x,z)\)</span> of the solution itself couples all wavenumbers and stays in <span class="arithmatex">\(N\)</span>.</p>
+<p>The table shows the linear system of one implicit step (<span class="arithmatex">\(\Delta t = 1\)</span>, at most 200 vectors) at one 2-D equilibrium of each model, on small grids (salt finger 64×64, thermohaline shear 128×32). The ratio is that of the rms advection to the rms diffusion of salinity, for a smooth perturbation and the total flow. Only the salt diffusivity is changed between cases of one model, the state is kept.</p>
+<table>
+<thead>
+<tr>
+<th>Linear system</th>
+<th>Advection / diffusion of salinity</th>
+<th>Vectors to relative residual 1e-2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Thermohaline shear, background shear only (no flow of the solution)</td>
+<td>–</td>
+<td>9</td>
+</tr>
+<tr>
+<td>Thermohaline shear, <span class="arithmatex">\(\tau = 1\)</span></td>
+<td>1.2</td>
+<td>8</td>
+</tr>
+<tr>
+<td>Thermohaline shear, <span class="arithmatex">\(\tau = 0.1\)</span></td>
+<td>1.9</td>
+<td>40</td>
+</tr>
+<tr>
+<td>Salt finger, <span class="arithmatex">\(\tau = 0.01\)</span></td>
+<td>3</td>
+<td>44</td>
+</tr>
+<tr>
+<td>Thermohaline shear, <span class="arithmatex">\(\tau = 0.01\)</span></td>
+<td>6.9</td>
+<td>not reached (0.10 after 200)</td>
+</tr>
+<tr>
+<td>Thermohaline shear, <span class="arithmatex">\(\tau = 0.01\)</span>, background shear switched off</td>
+<td>–</td>
+<td>not reached (0.022 after 200)</td>
+</tr>
+<tr>
+<td>Salt finger, <span class="arithmatex">\(\tau = 0.001\)</span></td>
+<td>12</td>
+<td>not reached (0.012 after 200)</td>
+</tr>
+</tbody>
+</table>
+<p>The ratio decides, not the model: salt fingers with a small enough <span class="arithmatex">\(\tau\)</span> stall as well. The flow map does not have this limit, because it follows the advection with small steps instead of inverting it. The test has not been repeated on production grids or in 3-D.</p>
+<h2 id="2-advectiondiffusion-preconditioning-advdiff_precond">2. Advection–diffusion preconditioning (<code>advdiff_precond</code>)<a class="headerlink" href="#2-advectiondiffusion-preconditioning-advdiff_precond" title="Permanent link">&para;</a></h2>
+<p><strong>Idea.</strong> Stokes preconditioning stalls because it ignores how the flow carries a slowly diffusing scalar, such as salt. This missing part is known, so we can invert it too. With <code>advdiff_precond=True</code>, every GMRES vector also passes through a solve of that scalar's equation <em>with</em> the flow of the current state.</p>
+<ul>
+<li><strong>It helps</strong> when a scalar diffuses more slowly than momentum: salinity, or temperature at high <span class="arithmatex">\(Pr\)</span>.</li>
+<li><strong>It does not help</strong> when the velocity is as slow as the scalar (temperature at <span class="arithmatex">\(Pr = 1\)</span>). At high <span class="arithmatex">\(Ra\)</span> it then makes things worse.</li>
+<li><strong>It costs</strong> a matrix factorisation per Newton step, and memory on rank 0 (the first process). In 3-D, <a href="#in-3-d-impose-all-symmetries">impose all symmetries</a>.</li>
+</ul>
+<p><strong>Equations.</strong> Let <span class="arithmatex">\(v\)</span> be the GMRES vector with velocity part <span class="arithmatex">\(v_u\)</span> and salinity part <span class="arithmatex">\(v_s\)</span>, <span class="arithmatex">\(U\)</span> the background flow, <span class="arithmatex">\(u\)</span> and <span class="arithmatex">\(s\)</span> the velocity and salinity of the current state. The preconditioner solves</p>
+<div class="arithmatex">\[\Delta t\,\left[\kappa\nabla^2 - (U+u)\cdot\nabla\right] z_s = \left[1 - \Delta t\,(\kappa\nabla^2 - U\cdot\nabla)\right] v_s - \Delta t\; v_u\cdot\nabla s ,\]</div>
+<p>and leaves the other fields alone (<span class="arithmatex">\(z = -v\)</span>). The left-hand side becomes a sparse matrix on the grid (third-order upwind differences), factorised once per Newton step. The differences are less accurate than the spectral model, but they only steer GMRES: the solution does not change.</p>
+<p><strong>Example</strong></p>
+<div class="highlight"><pre><span></span><code><span class="n">solver</span> <span class="o">=</span> <span class="n">ECSSolver</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="p">{</span><span class="s1">'stokes_precond_dt'</span><span class="p">:</span> <span class="mf">10.0</span><span class="p">,</span> <span class="s1">'advdiff_precond'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'gmres_rel_tol'</span><span class="p">:</span> <span class="mf">1e-3</span><span class="p">,</span> <span class="s1">'krylov_recycle'</span><span class="p">:</span> <span class="mi">400</span><span class="p">})</span>
+<span class="n">solver</span><span class="o">.</span><span class="n">sigma</span> <span class="o">=</span> <span class="p">[</span><span class="o">...</span><span class="p">]</span>        <span class="c1"># every symmetry of the solution, see above</span>
+</code></pre></div>
+<p><code>krylov_recycle</code> (<a href="#3-krylov-subspace-recycling-krylov_recycle">section 3</a>) can be added: the stored vectors treat the part of <span class="arithmatex">\(v\)</span> they cover, the advection–diffusion solve the rest. It helps for equilibria, not for the traveling wave. It needs memory on rank 0: the first 3-D run below peaked at 17 GB, nearly all of it for the GMRES vectors, so choose a smaller number on finer grids.</p>
+<h3 id="measured-with-salinity">Measured with salinity<a class="headerlink" href="#measured-with-salinity" title="Permanent link">&para;</a></h3>
+<p><strong>2-D.</strong> GMRES vectors of a whole Newton solve (parameter step of 5 %, all symmetries, tolerance 1e-9, one process):</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th><code>stokes_precond_dt</code> alone</th>
+<th>with <code>advdiff_precond</code></th>
+<th>and <code>krylov_recycle</code> 400</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Thermohaline shear, equilibrium, 96×24</td>
+<td>not finished in 90 s</td>
+<td>338 (25 s)</td>
+<td>173 (18 s)</td>
+</tr>
+<tr>
+<td>Thermohaline shear, equilibrium, 384×64</td>
+<td>not converged</td>
+<td>218 (103 s)</td>
+<td>166 (88 s)</td>
+</tr>
+<tr>
+<td>Salt finger, equilibrium, 64×64</td>
+<td>280 (25 s)</td>
+<td>72 (8 s)</td>
+<td>48 (6 s)</td>
+</tr>
+<tr>
+<td>Salt finger, equilibrium, 128×128</td>
+<td>280 (55 s)</td>
+<td>53 (17 s)</td>
+<td>36 (14 s)</td>
+</tr>
+<tr>
+<td>Salt finger, traveling wave, 64×64</td>
+<td>124 (37 s)</td>
+<td>75 (28 s)</td>
+<td>124 (30 s)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>3-D</strong> (thermohaline shear, 128×16×48, Ri 20.29 → 20.54, same start; other jobs were running on the machine):</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Processes</th>
+<th>Symmetries imposed</th>
+<th>Vectors</th>
+<th>Residual over <span class="arithmatex">\(T_p = 0.5\)</span></th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Flow map, <code>krylov_recycle</code></td>
+<td>8</td>
+<td>1</td>
+<td>215</td>
+<td>1.1e-10</td>
+<td>14,632 s</td>
+</tr>
+<tr>
+<td><code>stokes_precond_dt</code> 10, <code>advdiff_precond</code>, <code>krylov_recycle</code> 400, <code>gmres_rel_tol</code> 1e-2</td>
+<td>4</td>
+<td>8</td>
+<td>1246</td>
+<td>3.4e-11</td>
+<td>1,950 s</td>
+</tr>
+</tbody>
+</table>
+<p>The two solutions differ by 1.0e-9 relative to their norm (both centered in <span class="arithmatex">\(x\)</span> and projected on the eight symmetries).</p>
+<p><strong>Full 3-D grid</strong> (thermohaline shear, 128×64×48, 1,966,080 unknowns, Ri 21.685; cluster, 8 processes; both from the same 128×16×48 solution interpolated in <span class="arithmatex">\(y\)</span>, <code>gmres_rel_tol</code> 1e-2):</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Symmetries imposed</th>
+<th>Newton steps</th>
+<th>Residual over <span class="arithmatex">\(T_p = 0.5\)</span></th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Flow map, <code>krylov_recycle</code> 100</td>
+<td>1</td>
+<td>5</td>
+<td>1.2e-10</td>
+<td>12.2 h</td>
+</tr>
+<tr>
+<td><code>stokes_precond_dt</code> 10, <code>advdiff_precond</code>, <code>krylov_recycle</code> 400, <code>stokes_krylov_dim</code> 600</td>
+<td>8</td>
+<td>5</td>
+<td>1.0e-10</td>
+<td>4.0 h</td>
+</tr>
+</tbody>
+</table>
+<p>The one-step solve was 3 times faster, partly thanks to the symmetries, which it needs. It took 102.5 GB on rank 0. With <code>krylov_recycle</code> 100 and <code>stokes_krylov_dim</code> 300 it did not finish on its own: it fell back to the flow map and took 8.5 h. The one-step solutions agree with a third, independent flow-map solve to 5e-9 of their norm.</p>
+<h3 id="in-3-d-impose-all-symmetries">In 3-D, impose all symmetries<a class="headerlink" href="#in-3-d-impose-all-symmetries" title="Permanent link">&para;</a></h3>
+<p>They do two things:</p>
+<ol>
+<li><strong>Without them the solve stalls.</strong> With only the <span class="arithmatex">\(y\)</span> mirror of the 3-D equilibrium imposed, the residual stopped at 2e-7.</li>
+<li><strong>They reduce the factorisation</strong>, because the salinity is only needed at one grid point per symmetry orbit (the set of points that the symmetries map onto each other).</li>
+</ol>
+<p>With the eight symmetries of that equilibrium:</p>
+<table>
+<thead>
+<tr>
+<th>Grid</th>
+<th>Unknowns</th>
+<th>Factorisation</th>
+<th>Factors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>128×16×48</td>
+<td>13,823 of 98,304</td>
+<td>4 s</td>
+<td>0.17 GB</td>
+</tr>
+<tr>
+<td>128×64×48</td>
+<td>50,687 of 393,216</td>
+<td>93 s</td>
+<td>1.7 GB</td>
+</tr>
+</tbody>
+</table>
+<p>Without symmetries, 64×32×24 (49,152 unknowns) already takes 67 s and 1.4 GB, and the time grows with about the square of the number of unknowns. The factorisation and its use run on rank 0 only; more processes speed up the time steps, not this part.</p>
+<h3 id="other-slow-scalars-and-walls">Other slow scalars, and walls<a class="headerlink" href="#other-slow-scalars-and-walls" title="Permanent link">&para;</a></h3>
+<p>The same solve works for any scalar that the flow carries and that diffuses slowly, in a periodic box or between walls in <span class="arithmatex">\(z\)</span> (Chebyshev; DECS takes the matching differences from the model, there is nothing to set). The model names its slow scalars and their diffusivities: salinity in the double-diffusive models, temperature in <code>BoundedQuasiStaticMagnetoConvection</code>. For your own model see <a href="new_problem.html#slowly-diffusing-scalars">New problems</a>.</p>
+<p><strong>Measured in 2-D.</strong> Steady rolls of Rayleigh–Bénard convection between walls (<code>BoundedQuasiStaticMagnetoConvection</code> with <span class="arithmatex">\(Q = 0\)</span>, <span class="arithmatex">\(L_x = 2\sqrt2\)</span>), temperature as the slow scalar. GMRES vectors of a whole Newton solve, each roll started from the one at the next lower <span class="arithmatex">\(Ra\)</span>:</p>
+<table>
+<thead>
+<tr>
+<th><span class="arithmatex">\(Pr\)</span>, walls, grid</th>
+<th><span class="arithmatex">\(Ra\)</span></th>
+<th><code>stokes_precond_dt</code> alone</th>
+<th>with <code>advdiff_precond</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100, stress-free, 64×32</td>
+<td><span class="arithmatex">\(10^4\)</span></td>
+<td>123</td>
+<td>49</td>
+</tr>
+<tr>
+<td>100, stress-free, 64×32</td>
+<td><span class="arithmatex">\(10^5\)</span></td>
+<td>467</td>
+<td>255</td>
+</tr>
+<tr>
+<td>7, no-slip, 64×48</td>
+<td><span class="arithmatex">\(10^4\)</span></td>
+<td>76</td>
+<td>35</td>
+</tr>
+<tr>
+<td>7, no-slip, 64×48</td>
+<td><span class="arithmatex">\(5\times10^4\)</span></td>
+<td>171</td>
+<td>93</td>
+</tr>
+<tr>
+<td>1, stress-free, 64×32</td>
+<td><span class="arithmatex">\(10^4\)</span></td>
+<td>140</td>
+<td>117</td>
+</tr>
+<tr>
+<td>1, stress-free, 64×32</td>
+<td><span class="arithmatex">\(10^5\)</span></td>
+<td>524</td>
+<td>751</td>
+</tr>
+</tbody>
+</table>
+<p>The rolls with and without the solve agree to 1e-10. It pays when the scalar diffuses more slowly than momentum (high <span class="arithmatex">\(Pr\)</span>). At <span class="arithmatex">\(Pr = 1\)</span> the velocity is as slow as the temperature, and its advection is still left to GMRES.</p>
+<p><strong>Measured in 3-D.</strong> Steady square cells (<span class="arithmatex">\(L_x = L_y = 2\sqrt2\)</span>) with all their symmetries imposed (<code>stokes_precond_dt</code> 0.1 diffusion times, <code>gmres_rel_tol</code> 1e-3):</p>
+<table>
+<thead>
+<tr>
+<th><span class="arithmatex">\(Pr\)</span>, walls, grid</th>
+<th><span class="arithmatex">\(Ra\)</span></th>
+<th><code>stokes_precond_dt</code> alone</th>
+<th>with <code>advdiff_precond</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100, stress-free, 32×32×24</td>
+<td><span class="arithmatex">\(10^4\)</span></td>
+<td>235</td>
+<td>115</td>
+</tr>
+<tr>
+<td>100, stress-free, 32×32×24</td>
+<td><span class="arithmatex">\(2\times10^4\)</span></td>
+<td>539</td>
+<td>285</td>
+</tr>
+<tr>
+<td>7, stress-free, 32×32×24</td>
+<td><span class="arithmatex">\(10^4\)</span></td>
+<td>239</td>
+<td>123</td>
+</tr>
+<tr>
+<td>7, stress-free, 32×32×24</td>
+<td><span class="arithmatex">\(2\times10^4\)</span></td>
+<td>513</td>
+<td>317</td>
+</tr>
+<tr>
+<td>7, stress-free, 48×48×32</td>
+<td><span class="arithmatex">\(10^4\)</span></td>
+<td>239</td>
+<td>121</td>
+</tr>
+<tr>
+<td>7, no-slip, 32×32×24</td>
+<td><span class="arithmatex">\(1.05\times10^4\)</span></td>
+<td>112</td>
+<td>58</td>
+</tr>
+<tr>
+<td>1, stress-free, 32×32×24</td>
+<td><span class="arithmatex">\(10^4\)</span></td>
+<td>257</td>
+<td>239</td>
+</tr>
+<tr>
+<td>1, stress-free, 32×32×24</td>
+<td><span class="arithmatex">\(2\times10^4\)</span></td>
+<td>521</td>
+<td>589</td>
+</tr>
+</tbody>
+</table>
+<p>The cells with and without the solve agree to 4e-10. On these small grids the time gains less than the vectors: at <span class="arithmatex">\(Ra = 10^4\)</span>, two solves of each kind on a shared machine took 47–80 s without and 40–51 s with it at <span class="arithmatex">\(Pr = 7\)</span> and 100, and it gained nothing at <span class="arithmatex">\(Pr = 1\)</span>. With one mirror symmetry only (<span class="arithmatex">\(Pr = 7\)</span>, <span class="arithmatex">\(Ra = 10^4\)</span>), GMRES did not converge in 200 vectors without the solve; with it Newton converged, in 847 vectors.</p>
+<h3 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The model must name its slow scalars, and they must be zero on the walls.</li>
+<li>Between walls it has been tested on thermal convection only, in 3-D up to 48×48×32.</li>
+<li>The symmetries must map grid points to grid points: center the state so that their shifts are 0 or 1/2.</li>
+<li>In the double-diffusive models only salinity gets this solve; temperature diffuses fast enough in the cases tested.</li>
+</ul>
+<h2 id="3-krylov-subspace-recycling-krylov_recycle">3. Krylov subspace recycling (<code>krylov_recycle</code>)<a class="headerlink" href="#3-krylov-subspace-recycling-krylov_recycle" title="Permanent link">&para;</a></h2>
+<p><strong>Idea.</strong> During a Newton step, GMRES tries a set of directions and learns, by one flow map each, how the flow responds to them. Normally this knowledge is thrown away. But the next Newton step starts from almost the same state, so the responses are almost the same. We keep them and use them as a preconditioner. That costs memory, but no flow map.</p>
+<ul>
+<li><strong>It helps</strong> every solution type and model, from the second Newton step on.</li>
+<li><strong>It does not help</strong> in the first Newton step, or without a GMRES tolerance (see below).</li>
+</ul>
+<p><strong>Equations.</strong> For a direction <span class="arithmatex">\(z_i\)</span> the flow map gives the image <span class="arithmatex">\(w_i = J z_i\)</span> with <span class="arithmatex">\(J = DG - I\)</span>. Put the pairs in the columns of <span class="arithmatex">\(Z\)</span> and <span class="arithmatex">\(W = J Z\)</span>. The preconditioner is</p>
+<div class="arithmatex">\[M^{-1} v = Z\,W^{+} v \;-\; \left(v - W W^{+} v\right),\]</div>
+<p>where <span class="arithmatex">\(W^{+}\)</span> is the pseudo-inverse of <span class="arithmatex">\(W\)</span>. It splits <span class="arithmatex">\(v\)</span> into two parts:</p>
+<ul>
+<li><strong>the part inside the span of <span class="arithmatex">\(W\)</span></strong>, <span class="arithmatex">\(W W^{+} v\)</span>: a combination of known images, so the direction that produces it is known: <span class="arithmatex">\(Z W^{+} v\)</span>. This is <span class="arithmatex">\(J^{-1}\)</span>, up to the change of <span class="arithmatex">\(J\)</span> since the pairs were computed.</li>
+<li><strong>the rest</strong>: most other directions decay over <span class="arithmatex">\(T_p\)</span>, so <span class="arithmatex">\(DG \approx 0\)</span> and <span class="arithmatex">\(J \approx -I\)</span> there, whose inverse is <span class="arithmatex">\(-I\)</span>.</li>
+</ul>
+<p>The slow directions, which make GMRES need many vectors, are the ones it found in the previous steps and are in <span class="arithmatex">\(W\)</span>. The new solve has to find only what changed.</p>
+<p><strong>Example</strong></p>
+<div class="highlight"><pre><span></span><code><span class="n">solver</span> <span class="o">=</span> <span class="n">ECSSolver</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="p">{</span><span class="s1">'krylov_recycle'</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span> <span class="s1">'gmres_rel_tol'</span><span class="p">:</span> <span class="mf">1e-3</span><span class="p">,</span> <span class="s1">'krylov_dim'</span><span class="p">:</span> <span class="mi">80</span><span class="p">,</span> <span class="s1">'krylov_dim_min'</span><span class="p">:</span> <span class="mi">1</span><span class="p">})</span>
+</code></pre></div>
+<p><strong>Set <code>gmres_rel_tol</code></strong> and a small <code>krylov_dim_min</code>. Without a tolerance GMRES uses all <code>krylov_dim</code> vectors: the step is then more accurate, not cheaper.</p>
+<p><strong>What the solver does</strong></p>
+<ol>
+<li>First Newton step: ordinary GMRES. Its vectors and images are stored.</li>
+<li>Later steps: each new GMRES vector <span class="arithmatex">\(q\)</span> is replaced by <span class="arithmatex">\(M^{-1} q\)</span>, orthonormalised against the earlier ones, and one flow map gives its image under the <em>current</em> Jacobian (flexible GMRES).</li>
+<li>The new pairs are added. At most <code>krylov_recycle</code> pairs are kept, the latest ones.</li>
+</ol>
+<p>The residual that GMRES reports is that of the current Jacobian, so an outdated pair can cost extra vectors but cannot give a wrong step. The trust region works as before, because the step is still written in an orthonormal basis.</p>
+<p><strong>Measured</strong> (GMRES vectors in each Newton step, <code>gmres_rel_tol</code> 1e-3, 100 pairs; both runs of a case at the same time on the same machine, same solution to all digits printed):</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Without reuse</th>
+<th>With reuse</th>
+<th>Vectors</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Thermohaline shear, equilibrium, 192×32</td>
+<td>14, 17, 18, 19</td>
+<td>14, 12, 7, 8</td>
+<td>68 → 41</td>
+<td>491 → 322 s</td>
+</tr>
+<tr>
+<td>Salt finger, periodic orbit, 64×64</td>
+<td>9, 13, 12</td>
+<td>9, 7, 6</td>
+<td>34 → 22</td>
+<td>302 → 225 s</td>
+</tr>
+<tr>
+<td>Salt finger, traveling wave, 64×64</td>
+<td>11, 20</td>
+<td>11, 5</td>
+<td>31 → 16</td>
+<td>376 → 248 s</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Limits</strong></p>
+<ul>
+<li><strong>Memory.</strong> Rank 0 holds two GMRES bases instead of one, plus four vectors per pair during a solve. With <code>krylov_dim</code> 80 and 100 pairs this is about 560 vectors instead of 81: 8.8 GB instead of 1.3 GB for a 128×64×48 thermohaline-shear state.</li>
+<li>The pairs are discarded at the start of each <code>solve</code>, and are used with <code>stokes_precond_dt</code> only together with <code>advdiff_precond</code>.</li>
+</ul>
+<p><strong>Accuracy of the images.</strong> The images are finite differences, <span class="arithmatex">\(w = [G(x + \epsilon z) - G(x)]/\epsilon - z\)</span>, so their quality depends on the step: too small, and round-off dominates; too large, and curvature does. By default the step is <span class="arithmatex">\(10^{-7}\,\|x\|\)</span>, which had the smallest error in all three cases measured:</p>
+<table>
+<thead>
+<tr>
+<th>Relative error of <span class="arithmatex">\(DG\,v\)</span> for a step of</th>
+<th><span class="arithmatex">\(10^{-9}\,\Vert x\Vert\)</span></th>
+<th><span class="arithmatex">\(10^{-8}\,\Vert x\Vert\)</span></th>
+<th><span class="arithmatex">\(10^{-7}\,\Vert x\Vert\)</span></th>
+<th><span class="arithmatex">\(10^{-6}\,\Vert x\Vert\)</span></th>
+<th><span class="arithmatex">\(10^{-5}\,\Vert x\Vert\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Thermohaline shear, equilibrium, 192×32</td>
+<td>2.6e-5</td>
+<td>1.7e-6</td>
+<td>2.0e-7</td>
+<td>2.0e-6</td>
+<td>2.0e-5</td>
+</tr>
+<tr>
+<td>Salt finger, traveling wave, 64×64</td>
+<td>3.2e-6</td>
+<td>2.6e-7</td>
+<td>7.6e-8</td>
+<td>7.6e-7</td>
+<td>7.6e-6</td>
+</tr>
+<tr>
+<td>Salt finger, periodic orbit, 64×64</td>
+<td>4.3e-6</td>
+<td>3.1e-7</td>
+<td>3.1e-7</td>
+<td>3.1e-6</td>
+<td>3.1e-5</td>
+</tr>
+</tbody>
+</table>
+<p>A number given for <code>eps_x</code> is used as it is, so an old script with <code>eps_x=1e-7</code> or <code>1e-6</code> keeps a step that is usually too small; remove the option to use the automatic one.</p>
+<h2 id="4-two-grid-preconditioning-of-the-stability-stability_methodtwo-grid">4. Two-grid preconditioning of the stability (<code>stability_method='two-grid'</code>)<a class="headerlink" href="#4-two-grid-preconditioning-of-the-stability-stability_methodtwo-grid" title="Permanent link">&para;</a></h2>
+<p><strong>Idea.</strong> The growth rates come from the eigenvalues of <span class="arithmatex">\(DG\)</span>, the multipliers <span class="arithmatex">\(\mu = e^{\lambda T_p}\)</span>. When many modes are slow, their multipliers crowd near 1. Arnoldi then needs many vectors to separate them, each one a flow map on the fine grid. But slow modes are mostly large-scale, so a coarser grid already describes them well, at a fraction of the cost. The coarse grid is used to <em>find</em> the modes and to <em>correct</em> them; the fine grid is used only to <em>measure</em> the error.</p>
+<ul>
+<li><strong>It helps</strong> every solution type and model when many slow modes crowd together.</li>
+<li><strong>It does not help</strong> when the leading modes are well separated, or the fine grid is small: plain Arnoldi is then faster.</li>
+</ul>
+<p><strong>Equations.</strong> Let <span class="arithmatex">\(R\)</span> truncate a fine state to the coarse grid, <span class="arithmatex">\(P\)</span> pad it back with zeros, and <span class="arithmatex">\(DG_c\)</span> be the return-map derivative on the coarse grid. For a mode estimate <span class="arithmatex">\((\mu, u)\)</span> with <span class="arithmatex">\(\|u\| = 1\)</span>, the error is measured by one fine flow map,</p>
+<div class="arithmatex">\[\rho = DG\,u - \mu\,u,\]</div>
+<p>and the correction needs <span class="arithmatex">\((DG - \mu)^{-1}\rho\)</span>, which is approximated by</p>
+<div class="arithmatex">\[M^{-1} v = P\,(DG_c - \mu)^{-1} R\,v \;-\; \frac{1}{\mu}\left(v - P R\,v\right).\]</div>
+<p>The first term treats the large scales on the coarse grid. The second treats the scales that the coarse grid does not have: they decay over <span class="arithmatex">\(T_p\)</span>, so <span class="arithmatex">\(DG \approx 0\)</span> and <span class="arithmatex">\((DG - \mu)^{-1} \approx -1/\mu\)</span>.</p>
+<p><strong>Example</strong></p>
+<div class="highlight"><pre><span></span><code><span class="n">solver</span> <span class="o">=</span> <span class="n">ECSSolver</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="p">{</span><span class="s1">'computeStability'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'projectNeutralDrift'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                           <span class="s1">'stability_method'</span><span class="p">:</span> <span class="s1">'two-grid'</span><span class="p">,</span> <span class="s1">'coarse_sizes'</span><span class="p">:</span> <span class="mi">1</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span>
+                           <span class="s1">'Neigen'</span><span class="p">:</span> <span class="mi">40</span><span class="p">,</span> <span class="s1">'arnoldi_tol'</span><span class="p">:</span> <span class="mf">1e-5</span><span class="p">,</span> <span class="s1">'arnoldi_nconv'</span><span class="p">:</span> <span class="mi">3</span><span class="p">})</span>
+</code></pre></div>
+<p><strong>What the solver does</strong></p>
+<ol>
+<li><strong>Coarse grid:</strong> Arnoldi for the leading modes. The basis is kept.</li>
+<li><strong>Transfer:</strong> the leading modes are moved to the fine grid and span the first subspace <span class="arithmatex">\(V\)</span>.</li>
+<li><strong>Measure:</strong> the best approximations <span class="arithmatex">\((\mu, u)\)</span> in <span class="arithmatex">\(V\)</span> and their fine-grid residuals <span class="arithmatex">\(\rho\)</span> (Rayleigh–Ritz).</li>
+<li><strong>Correct:</strong> for the first mode that has not converged, <span class="arithmatex">\(V\)</span> is extended by the correction <span class="arithmatex">\(-M^{-1}\rho\)</span>, kept orthogonal to the leading modes (Jacobi–Davidson form). This takes one fine flow map, two for a complex mode, and a few coarse ones.</li>
+<li>Back to 3 until the <code>arnoldi_nconv</code> leading modes have relative residual <span class="arithmatex">\(\|\rho\|/|\mu|\)</span> below <code>arnoldi_tol</code>.</li>
+</ol>
+<p>Only the return map is used, so equilibria, traveling waves and (relative) periodic orbits are treated alike: a shift or a period is part of <span class="arithmatex">\(G\)</span> on both grids. With <code>projectNeutralDrift</code> the neutral directions are removed on both grids.</p>
+<p><strong>Choosing the coarse grid.</strong> <code>coarse_sizes</code> is a fraction of the points in each direction (default 1/2; a direction with 16 points or fewer is kept) or a grid such as <code>(128, 32)</code>. The best choice is the coarsest grid that still resolves the leading modes: a finer one needs fewer fine flow maps but makes the coarse work dearer. Its time step follows from the CFL number of the fine grid unless <code>coarse_dt</code> is given. On the case measured below, 1/2 and 1/3 took the same time (15 fine and 109 coarse flow maps against 22 and 138), but the leading modes of the 1/3 grid were much less accurate.</p>
+<p><strong>Measured</strong> (thermohaline shear, equilibrium at Ri = 10.5, 384×64, coarse grid 128×32 with <code>coarse_dt</code> 4e-3, <span class="arithmatex">\(T_p = 1\)</span>, three leading modes to 1e-5, 3 MPI ranks, both runs at the same time on the same machine):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Fine flow maps</th>
+<th>Time</th>
+<th>Leading growth rates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>'arnoldi'</code></td>
+<td>79</td>
+<td>2715 s</td>
+<td>+0.013813, −0.006975, −0.012094</td>
+</tr>
+<tr>
+<td><code>'two-grid'</code></td>
+<td>16</td>
+<td>918 s</td>
+<td>+0.013814, −0.006974, −0.012094</td>
+</tr>
+</tbody>
+</table>
+<p>For the periodic orbit <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/Lx0.8_PO3">Lx0.8_PO3</a> (128×128, coarse grid 64×64) three modes converged to 1e-5 in 9 fine flow maps. On a 48×24 grid, where the leading modes are well separated, <code>'two-grid'</code> was about twice as slow as <code>'arnoldi'</code>.</p>
+<h3 id="in-a-continuation">In a continuation<a class="headerlink" href="#in-a-continuation" title="Permanent link">&para;</a></h3>
+<p><strong>Idea.</strong> The coarse grid only decides how fast the iteration converges, not the result. So the coarse basis of one point can be used at the next point as it is, and step 1 is skipped. Set <code>arnoldi_warm_start=True</code>:</p>
+<ul>
+<li><span class="arithmatex">\(V\)</span> starts from the modes of the previous point. The <span class="arithmatex">\(2\times\)</span><code>arnoldi_nconv</code> leading coarse modes (at least 6) are measured again at the new point, and a leading one that <span class="arithmatex">\(V\)</span> does not contain is added, so that a mode that has become unstable is not overlooked.</li>
+<li>New coarse vectors are still added when a correction needs them. When the basis has more than <code>coarse_krylov</code> vectors, only the slowest modes are kept.</li>
+<li>The basis is built anew if an analysis did not converge, needed more than 1.5 times the fine flow maps of the analysis that built the basis, or if <span class="arithmatex">\(T_p\)</span> changed by more than 10 %.</li>
+</ul>
+<p>The basis stays in the memory of rank 0 between two points.</p>
+<p><strong>Measured.</strong> Fine / coarse flow maps and time for three points of the thermohaline-shear equilibrium (192×48, coarse grid 128×32, <span class="arithmatex">\(T_p = 0.5\)</span>, three modes to 1e-5, one process, on a busy machine), <code>arnoldi_warm_start</code> on in both columns:</p>
+<table>
+<thead>
+<tr>
+<th>Ri</th>
+<th>Only the modes kept</th>
+<th>Modes and coarse basis kept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10.0 (first point)</td>
+<td>18 / 180, 650 s</td>
+<td>18 / 180, 681 s</td>
+</tr>
+<tr>
+<td>10.1</td>
+<td>18 / 131, 449 s</td>
+<td>22 / 47, 295 s</td>
+</tr>
+<tr>
+<td>10.2</td>
+<td>23 / 139, 455 s</td>
+<td>18 / 32, 223 s</td>
+</tr>
+</tbody>
+</table>
+<p>Over eight points of a salt-finger equilibrium (1 % steps of <span class="arithmatex">\(R_\rho\)</span>) the coarse maps stayed at 12 to 26 per point instead of 44 to 55, and the fine ones at 12 to 15 instead of 15 to 17. Only coarse maps are saved, so the gain is smaller when a fine map costs many coarse ones, or when the modes are well separated and the coarse stage is short. A growth rate that occurs twice because of a symmetry is usually found once from a random start, and may appear twice here: allow for this in <code>arnoldi_nconv</code>.</p>
+<h3 id="limits-of-the-method">Limits of the method<a class="headerlink" href="#limits-of-the-method" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The rates are those of the fine grid, whatever the coarse grid. But a mode that does not exist on the coarse grid can be <em>missed</em>: check important points with <code>'arnoldi'</code>.</li>
+<li>For long or strongly unstable orbits the coarse orbit drifts away from the fine one, and the corrections become poor.</li>
+<li>Only the <code>arnoldi_nconv</code> leading modes are converged. The other values in the output are rough estimates; see <code>residual.mtx</code>.</li>
+</ul>
+<h2 id="5-stokes-preconditioned-eigenvalue-solver-stability_methodstokes-experimental">5. Stokes-preconditioned eigenvalue solver (<code>stability_method='stokes'</code>, experimental)<a class="headerlink" href="#5-stokes-preconditioned-eigenvalue-solver-stability_methodstokes-experimental" title="Permanent link">&para;</a></h2>
+<p><strong>Idea.</strong> For an equilibrium the growth rates also follow from the steady equations, without any simulation. As in <a href="#1-stokes-preconditioning-stokes_precond_dt">section 1</a>, one large implicit time step replaces the flow map, here in the eigenvalue problem. It is not recommended in general; the reasons are <a href="#why-it-is-not-recommended-in-general">below</a>.</p>
+<p><strong>Equations.</strong> With the implicit step <span class="arithmatex">\(S\)</span> of section 1, <span class="arithmatex">\(J v = DS(x)\,v - v\)</span> and <span class="arithmatex">\(C v = \Delta t\,(M + \Delta t L)^{-1} M v\)</span>, the modes satisfy</p>
+<div class="arithmatex">\[J u = \lambda\, C u ,\]</div>
+<p>and each product costs one time step instead of one flow map.</p>
+<p><strong>Example</strong></p>
+<div class="highlight"><pre><span></span><code><span class="n">solver</span> <span class="o">=</span> <span class="n">ECSSolver</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="p">{</span><span class="s1">'computeStability'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'stability_method'</span><span class="p">:</span> <span class="s1">'stokes'</span><span class="p">,</span>
+                           <span class="s1">'stokes_precond_dt'</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s1">'advdiff_precond'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>      <span class="c1"># as in the Newton solve</span>
+                           <span class="s1">'coarse_sizes'</span><span class="p">:</span> <span class="mi">1</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="s1">'arnoldi_nconv'</span><span class="p">:</span> <span class="mi">3</span><span class="p">})</span>
+</code></pre></div>
+<p><strong>What the solver does</strong></p>
+<ol>
+<li><strong>Coarse grid.</strong> Arnoldi on <code>coarse_sizes</code> gives the <code>arnoldi_nconv</code> leading modes. This step decides which <span class="arithmatex">\(\lambda\)</span> to look for: the steady equations alone favour the <span class="arithmatex">\(\lambda\)</span> nearest zero, and can miss a growing mode that oscillates fast.</li>
+<li><strong>Full grid.</strong> All modes are refined together. Each round adds the residuals <span class="arithmatex">\(J u - \lambda C u\)</span>, preconditioned with the advection–diffusion solve if <code>advdiff_precond</code> is on, to one basis that is never discarded, until they are below <span class="arithmatex">\(2\times10^{-5}\)</span> (at most 500 vectors, two time steps each).</li>
+<li><strong>Check.</strong> One flow map per real mode, two per complex pair. <code>residual.mtx</code> holds these flow-map residuals.</li>
+</ol>
+<p><strong>Measured</strong> (one process, three leading modes; time of the whole analysis):</p>
+<table>
+<thead>
+<tr>
+<th>Equilibrium</th>
+<th>Full-grid time steps</th>
+<th>Time</th>
+<th>Growth rates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>salt finger 64×64, Rρ = 40, coarse 32×32</td>
+<td>186</td>
+<td>21 s (<code>'two-grid'</code>: 43 s, <code>'arnoldi'</code>: 64 s)</td>
+<td>+5.3883, +0.8163 ± 9.8663i</td>
+</tr>
+<tr>
+<td>thermohaline shear 64×32, Ri = 10, coarse 48×24</td>
+<td>520</td>
+<td>34 s</td>
+<td>+0.026335, −0.006946, −0.007833</td>
+</tr>
+</tbody>
+</table>
+<h3 id="why-it-is-not-recommended-in-general">Why it is not recommended in general<a class="headerlink" href="#why-it-is-not-recommended-in-general" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A mode that the coarse grid misses is not found. The log only reminds you, after every run, that this can happen.</li>
+<li>It has been tested on few cases, all in 2-D with salinity.</li>
+<li>In 3-D the advection–diffusion solve is not a good enough preconditioner: buoyancy couples salinity, temperature and the vertical velocity too strongly. 3-D models are refused; use <code>'two-grid'</code>.</li>
+<li>Traveling waves, periodic orbits, models with constant forcing and runs on several processes are refused too.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="stability.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Stability">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Stability
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="tools.html" class="md-footer__link md-footer__link--next" aria-label="Next: Tools">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Tools
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.sections", "navigation.top", "navigation.footer", "content.code.copy", "search.highlight"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="javascripts/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
