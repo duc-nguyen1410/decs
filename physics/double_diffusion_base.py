@@ -7,7 +7,6 @@ in the classes that build on it:
     salt_finger.py          SaltFinger
     salt_finger_fraser.py   SaltFingerFraser
     thermohaline_shear.py   ThermohalineShear
-    double_diffusion.py     four models that are not validated yet
 
 To write a new model of this kind, see docs/new_problem.md.
 """

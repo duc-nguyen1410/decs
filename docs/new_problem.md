@@ -1,6 +1,6 @@
 # Adding a new problem
 
-This page shows, step by step, how to add your own flow to DECS. You need basic Python and the equations of your flow. You do not need to know how the solvers work.
+This page shows, step by step, how to add your own flow to DECS. You need basic Python and the equations of your flow. You do not need to know how the solvers work. For a finished example with all its checks, see [plane Couette flow](plane_couette.md).
 
 A model is a Python class with three things: a box with its grid, the fields, and the equations as text for [Dedalus](https://dedalus-project.org). If the class follows the rules below, the [ECS solver](ecs_solver.md), stability analysis, continuation, and saving and loading work with it unchanged.
 
@@ -15,7 +15,7 @@ There are two ways to start:
 
 **Implicit and explicit terms.** Dedalus advances the left side of an equation implicitly and the right side explicitly. Put all linear terms on the left, and the nonlinear terms such as `u@grad(u)` on the right.
 
-**Tau terms.** Dedalus needs as many unknowns as equations. Each condition that you add, on a wall or on an average, therefore needs one extra unknown. In a periodic box these are constants (`tau_u`, `tau_te`, ... below), and each stands in the equation of its field. Between walls each second-order equation needs two of them, which enter through `lift(...)`. Copy that part from `BoundedSaltFinger` in [`physics/double_diffusion.py`](../physics/double_diffusion.py).
+**Tau terms.** Dedalus needs as many unknowns as equations. Each condition that you add, on a wall or on an average, therefore needs one extra unknown. In a periodic box these are constants (`tau_u`, `tau_te`, ... below), and each stands in the equation of its field. Between walls each second-order equation needs two of them, which enter through `lift(...)`. Copy that part from `PlaneCouette` in [`physics/plane_couette.py`](../physics/plane_couette.py).
 
 ## Option 1: velocity, temperature and salinity
 
@@ -157,6 +157,20 @@ class MyFamily(FluidModel):
 
    For a longer run with output see [`examples/simulate.py`](../examples/simulate.py).
 3. Compare with a known result, such as the critical Rayleigh number or a published Nusselt number.
+
+## Keep your model outside DECS
+
+You do not have to put your class into the folder of DECS. [Install DECS with pip](../ReadMe.md#installation), then write the class in your own script or in a file next to it. Two things differ from the text above: import the base class with `from physics.base import FluidModel` instead of `from .base import FluidModel`, and skip `physics/__init__.py`.
+
+**Start with** [`examples/my_own_flow.py`](../examples/my_own_flow.py). It is a complete script of this kind: a new flow, a wrong first guess, and Newton's method, which finds the known exact solution. It runs in less than a minute.
+
+**For a flow between walls,** copy [`physics/plane_couette.py`](../physics/plane_couette.py) to your folder, for example as `my_wall_flow.py`. Change the import of the base class as described above:
+
+```python
+from physics.base import FluidModel
+```
+
+The class then works from your own folder, with `from my_wall_flow import PlaneCouette`. Now change the equations to yours. The guide [A complete example](plane_couette.md) explains every part of this class and shows how to check a model against published results.
 
 ## What the solver relies on
 

@@ -182,6 +182,21 @@ A Newton solve writes these files in `odir`:
 
 Each Newton solve starts a new `flow_properties.csv` and `output.log` in its `odir`.
 
-`<ext>` is the model's `params['ext']`, by default `.nc` (NetCDF), the preferred format: solutions and eigenmodes open directly in ParaView and post-process quickly with `netCDF4` / `xarray`. `'.h5'` (HDF5) is the alternative.
+`<ext>` is the model's `params['ext']`: `'.nc'` (default) or `'.h5'`.
 
 Continuation writes each point to `odir/search-<i>/` (the files above plus `mu.txt`), a branch summary `odir/flow_properties.csv` with $\mu$, the flow properties and the search directory of every point, and the restart checkpoint `odir/continuation_state.json`.
+
+### The two file formats
+
+| | `.nc` (NetCDF) | `.h5` (HDF5) |
+|---|---|---|
+| Good for | a quick look at 2-D and 3-D structures: ParaView opens the file directly | work with other Dedalus tools: HDF5 is the format of Dedalus and well known to its users |
+| Read in Python with | `netCDF4`, `xarray` | `h5py` |
+| Order of the axes | `[z, y, x]` | `[x, y, z]` |
+| Used for | states and eigenmodes, if `ext` is `'.nc'` | states and eigenmodes, if `ext` is `'.h5'`; `snapshots/`, `flowproperties/` and `meanprofiles/` always |
+
+The authors use `.nc` for their own work, so it is the default. Both types hold the same numbers, and `model.load_state` reads both: it takes the type from `ext`.
+
+The time histories are always HDF5, because Dedalus writes them while the flow runs. [Export an orbit](finding_po_rpo.md#export-an-orbit) shows how to turn them into `.nc` files.
+
+**In ParaView**, choose the general NetCDF reader if it asks (`NetCDFReader` in Python scripts), not the one for CAM: that one is for climate data and shows nothing.

@@ -53,6 +53,20 @@ DECS is plain Python, so there is nothing to compile.
 3. Get the code: `git clone https://github.com/duc-nguyen1410/decs.git`
 4. Run scripts from this folder. The scripts in `examples/` find the code themselves.
 
+**Use DECS from any folder (optional).** Install Dedalus first. If you only want to use DECS, one command is enough, without step 3:
+
+```bash
+pip install git+https://github.com/duc-nguyen1410/decs.git
+```
+
+If you also want to change DECS, use your copy of step 3 instead. In the folder of DECS, with the Dedalus environment active:
+
+```bash
+pip install -e .
+```
+
+Then `from physics import ...` and `from ecs_core import ...` work in every script, and changes to the code count at once. Your own equations can stay in your own folder: see [Keep your model outside DECS](docs/new_problem.md#keep-your-model-outside-decs). The names `physics`, `ecs_core` and `tools` are then taken, so do not use them for folders of your own.
+
 ## Quick start
 
 This script finds an equilibrium of salt-finger convection. It starts from a stored solution that was made 5 % too strong, and Newton's method corrects it:
@@ -177,9 +191,7 @@ The solver classes come from `ecs_core`, the models from `physics`, and all othe
 | `SaltFinger` | validated | salt-finger convection, fully periodic |
 | `SaltFingerFraser` | validated | salt-finger convection in the units of Fraser et al. (2025), with their reduced models LPN, IFSC and MIFSC; checked against `SaltFinger` |
 | `ThermohalineShear` | validated | thermohaline-shear instability (Radko 2019) |
-| `BoundedSaltFinger`, `DiffusiveConvection`, `ShearedDiffusiveConvection`, `WallShearedDiffusiveConvection` | not validated | other double-diffusive problems |
 | `BoundedQuasiStaticMagnetoConvection` | validated | quasi-static magnetoconvection; 2-D simulations checked against Bader & Zhu (2023) |
-| `BoundedQuasiStaticMagnetoConvection_SingleMode` | not validated | its single-mode reduction |
 
 All models are imported from the package, e.g. `from physics import SaltFinger`.
 
@@ -198,7 +210,12 @@ All models are imported from the package, e.g. `from physics import SaltFinger`.
 | [Finding periodic orbits from turbulence](docs/finding_po_rpo.md) | step by step, from a simulation to converged orbits |
 | [Physical models](docs/models.md) | governing equations and parameters |
 | [New problems](docs/new_problem.md) | adding your own model |
+| [Complete example: plane Couette flow](docs/plane_couette.md) | from the equations to a model checked against published results |
 | [Code layout and tests](docs/development.md) | what each file does, running the test suite |
+
+## Contributing
+
+Questions, bug reports, corrections and new models are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## How to cite
 

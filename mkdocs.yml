@@ -1,0 +1,55 @@
+# Website of DECS, built from ReadMe.md and docs/.
+# Preview on your computer:  pip install "mkdocs<2" mkdocs-material ; mkdocs serve
+site_name: DECS
+site_description: Exact coherent structures in fluid dynamics, with Dedalus
+site_url: https://duc-nguyen1410.github.io/decs/
+repo_url: https://github.com/duc-nguyen1410/decs
+repo_name: duc-nguyen1410/decs
+edit_uri: ''
+use_directory_urls: false        # the pages refer to media/ in the same way as on GitHub
+hooks: [mkdocs_hooks.py]
+
+theme:
+  name: material
+  features: [navigation.sections, navigation.top, navigation.footer, content.code.copy, search.highlight]
+  icon: {logo: material/waves}
+  palette:
+    - {media: '(prefers-color-scheme: light)', scheme: default, primary: indigo, toggle: {icon: material/weather-night, name: Dark mode}}
+    - {media: '(prefers-color-scheme: dark)', scheme: slate, primary: indigo, toggle: {icon: material/weather-sunny, name: Light mode}}
+
+nav:
+  - Home: index.md
+  - Start:
+      - How DECS finds a solution: how_newton_works.md
+      - Which options to use: guide.md
+      - The models: models.md
+  - Find solutions:
+      - The solver: ecs_solver.md
+      - Symmetries: symmetries.md
+      - Periodic orbits: finding_po_rpo.md
+      - Continuation: continuation.md
+      - Stability: stability.md
+      - Faster solves: preconditioning.md
+      - Tools: tools.md
+  - Your own model:
+      - Add a new problem: new_problem.md
+      - 'Complete example: plane Couette flow': plane_couette.md
+  - Code layout and tests: development.md
+
+markdown_extensions:
+  - tables
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify {kwds: {case: lower}}   # same anchors as GitHub
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.arithmatex: {generic: true}
+
+extra_css: [stylesheets/extra.css]
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
+validation: {links: {anchors: warn, unrecognized_links: warn}}

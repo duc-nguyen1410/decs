@@ -8,8 +8,7 @@ This page lists the flows that DECS can compute, with their equations, parameter
 | [`SaltFingerFraser`](#salt-fingers-in-units-of-the-finger-width-saltfingerfraser) | the same in other units, with reduced models | `physics/salt_finger_fraser.py` | validated |
 | [`ThermohalineShear`](#thermohaline-shear-instability-thermohalineshear) | diffusive layering with a background shear, periodic box | `physics/thermohaline_shear.py` | validated |
 | [`BoundedQuasiStaticMagnetoConvection`](#magnetoconvection-boundedquasistaticmagnetoconvection) | convection in a magnetic field, between walls | `physics/magneto.py` | validated |
-| [`BoundedSaltFinger`, `DiffusiveConvection`, `ShearedDiffusiveConvection`, `WallShearedDiffusiveConvection`](#models-not-yet-validated) | other double-diffusive flows | `physics/double_diffusion.py` | not validated |
-| [`BoundedQuasiStaticMagnetoConvection_SingleMode`](#single-mode-magnetoconvection) | magnetoconvection with one horizontal wave | `physics/magneto.py` | not validated |
+| [`PlaneCouette`](plane_couette.md) | flow between two moving walls | `physics/plane_couette.py` | validated |
 
 ## Creating a model
 
@@ -216,69 +215,4 @@ In 2-D simulations `Nu` and `Re` agree with Bader & Zhu (2023) within 0.4 % and 
 from physics import BoundedQuasiStaticMagnetoConvection
 params = {'Ra': 2.0, 'Pr': 1.0, 'Q': 100.0, 'scale_Ra_c': True, 'stress-free': True, 'init_dt': 5e-3}
 model = BoundedQuasiStaticMagnetoConvection(params=params, sizes=(64, 32), bounds=(1.0, 1.0), bounded=True)
-```
-
-# Models not yet validated
-
-These models have not been checked against published results. Use them with care.
-
-| Model | `params` | Known issues |
-|---|---|---|
-| `BoundedSaltFinger` (`bounded=True`) | `Ra`, `Pr`, `tau`, `Rrho`, `Ri`, optional `stress-free` | see the note on stress-free walls; `Ri` must be given, but no equation uses it |
-| `DiffusiveConvection` (periodic) | `Ra`, `Pr`, `tau`, `Lambda` | cannot be built: `self.sigma` is undefined in its eigenvalue problem |
-| `ShearedDiffusiveConvection` (periodic) | `Ra`, `Pr`, `tau`, `Lambda`, `Ri`, optional `stokes` | |
-| `WallShearedDiffusiveConvection` (`bounded=True`) | `Ra`, `Pr`, `tau`, `Lambda`, `Ri`, `stress-free` (required) | see the note on stress-free walls |
-| `BoundedQuasiStaticMagnetoConvection_SingleMode` (1-D, `bounded=True`) | `Ra`, `Pr`, `Q`, `kx`, `ky`, optional `stress-free`, `scale_Ra_c` | no $x$/$y$ symmetries or shifts; see [below](#single-mode-magnetoconvection) for no-slip walls |
-
-**Stress-free walls** (`BoundedSaltFinger`, `WallShearedDiffusiveConvection`): nothing damps a uniform horizontal flow, so it is a neutral direction in addition to the shifts. Impose a symmetry that excludes it, e.g. `solver.sigma = Symmetry(sx=-1)` for rolls of `BoundedSaltFinger`; without one, Newton converges slowly. Arnoldi stability then lists a pair of small growth rates $\pm\epsilon$ (about $3\times10^{-3}$ in a test) that are numerically zero.
-
-## The double-diffusive models
-
-All four use the height $H$ and the free-fall velocity $\sqrt{g\beta_T\Delta T^{*}H}$ as units. Their equations have one common form:
-
-```math
-\begin{aligned}
-    \nabla\cdot \boldsymbol{u} &= 0,\\
-    \partial_t \boldsymbol{u} + \bar{U}\partial_x \boldsymbol{u} + w\,\bar{U}'\,\mathbf{e}_x+\boldsymbol{u}\cdot\nabla\boldsymbol{u} &= -\nabla p + \sqrt{\frac{Pr}{Ra}}\nabla^2\boldsymbol{u} + b\,\mathbf{e}_z,\\
-    \partial_t \theta + \bar{U}\partial_x \theta +\boldsymbol{u}\cdot\nabla \theta \pm w &= \frac{1}{\sqrt{PrRa}} \nabla^2 \theta,\\
-    \partial_t s + \bar{U}\partial_x s +\boldsymbol{u}\cdot\nabla s \pm w &= \frac{\tau}{\sqrt{PrRa}}\nabla^2 s .
-\end{aligned}
-```
-
-They differ in the base state, the buoyancy $b$ and the boundary conditions:
-
-| Model | Base state $T_b=S_b$ | Sign of $w$ | Buoyancy $b$ | Background flow $\bar U$ | Vertical direction |
-|---|---|---|---|---|---|
-| `BoundedSaltFinger` | $z$ | $+$ | $\theta - s/R_\rho$ | 0 | walls |
-| `DiffusiveConvection` | $-z$ | $-$ | $\theta - \Lambda s$ | 0 | periodic |
-| `ShearedDiffusiveConvection` | $-z$ | $-$ | $\theta - \Lambda s$ | $\sqrt{(\Lambda-1)/Ri} \sin(2\pi z)$ | periodic, $L_z$ a whole number |
-| `WallShearedDiffusiveConvection` | $-z$ | $-$ | $\theta - \Lambda s$ | $(z-L_z/2)/\sqrt{Ri}$ | walls |
-
-With walls, $\theta=s=0$ at both of them, and either no-slip, $\boldsymbol{u}=0$ (`'stress-free': False`), or stress-free, $w=0$ and $\partial_z(u_x,u_y)=0$ (`'stress-free': True`). Periodic models have zero averages of $\boldsymbol{u}$, $\theta$ and $s$. The option `'stokes'` of `ShearedDiffusiveConvection` drops all terms on the left of the momentum equation.
-
-```python
-import numpy as np
-from physics import WallShearedDiffusiveConvection
-params = {'Ra': 1e4, 'Pr': 7.0, 'tau': 0.01, 'Lambda': 2.0, 'Ri': 4.0, 'stress-free': False}
-model = WallShearedDiffusiveConvection(params=params, sizes=(128, 128), bounds=(2*np.pi, 1.0), bounded=True)
-```
-
-## Single-mode magnetoconvection
-
-`BoundedQuasiStaticMagnetoConvection_SingleMode` keeps only the horizontal average of the flow and one horizontal wave with the wavenumbers `kx` and `ky`. For the temperature, for example,
-
-```math
-\theta(x,y,z,t) = T_0(z,t) + \hat\theta(z,t)\,e^{i(k_x x + k_y y)} + \text{c.c.}
-```
-
-where c.c. is the complex conjugate. Only $z$ remains as a direction, so `sizes` and `bounds` have one entry each. The state vector is `u`, `v`, `w`, `U0`, `V0`, `te`, `T0`: the names with 0 are averages and real, the others are complex and stored as real part, then imaginary part. The equations are in the docstring of the class in `physics/magneto.py`.
-
-**No-slip walls:** the model sets the average of the pressure amplitude to zero. For a flow without up-down symmetry this breaks mass conservation: in a test at $Ra=10^4$, $Q=0$, $k_x=3$, the error in $\nabla\cdot\boldsymbol{u}$ was a quarter of $k_x u$. Flows with up-down symmetry were not affected.
-
-```python
-import numpy as np
-from physics import BoundedQuasiStaticMagnetoConvection_SingleMode
-params = {'Ra': 2.0, 'Pr': 1.0, 'Q': 1e6, 'kx': 8*np.pi, 'ky': 0.0, 'scale_Ra_c': True,
-          'stress-free': True, 'init_dt': 5e-3}
-model = BoundedQuasiStaticMagnetoConvection_SingleMode(params=params, sizes=(32,), bounds=(1.0,), bounded=True)
 ```
