@@ -4,6 +4,8 @@ A **Dedalus**-based solver finding **E**xact **C**oherent **S**tructures in Flui
 
 Many flows have solutions that repeat themselves exactly but are unstable, so a simulation passes near them and never stays. They are called *exact coherent structures*: equilibria, traveling waves, periodic orbits and relative periodic orbits. DECS finds them with Newton's method, tells whether they are stable, and follows them while a parameter changes. The flow itself is written with [Dedalus](https://dedalus-project.org/).
 
+**Website:** [duc-nguyen1410.github.io/decs](https://duc-nguyen1410.github.io/decs/), with all the documentation and a search.
+
 New here? Try the [Quick start](#quick-start), then read [How DECS finds a solution](docs/how_newton_works.md).
 
 This code was used for the paper:
