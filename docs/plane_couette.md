@@ -140,7 +140,7 @@ This model needs none of them:
 
 | Function or property | Write it if |
 |---|---|
-| `set_snapshots`, `set_flowproperties`, `set_meanprofiles` | you want output files from long simulations |
+| `set_snapshots`, `set_flowproperties`, `set_meanprofiles` | you want output files from long simulations, or [the history of a periodic orbit or traveling wave](finding_po_rpo.md#export-an-orbit) for your own post-processing |
 | `build_evp_problem` | you want growth rates from an eigenvalue problem (small 2-D grids) |
 | `slow_scalars` | a scalar diffuses slowly, for `advdiff_precond` |
 | `rebuild_params` | the model computes something from a parameter |
@@ -344,24 +344,27 @@ A solution exists only above a certain Reynolds number. There, two solutions sta
 
 ![Dissipation D of the solutions as Re changes](media/couette_branches.png)
 
-The lines are the solutions of DECS. The circles are the published values, and the dashed lines the published Re where a pair of solutions starts.
+The lines are the solutions of DECS. The two solutions of a pair form one line, which turns back where they start. The circles are the published values, and the dashed lines the published Re where a pair of solutions starts.
 
 The lowest Re that DECS reached, compared with the published start:
 
 <!-- BRANCHES -->
 | solution | lowest Re in DECS | published start |
 | --- | --- | --- |
-| EQ1 | 219.3 (still running) | 218.5 |
-| EQ2 | 390.0 (still running) | 218.5 |
-| EQ3 | 381.3 (still running) | 364 |
-| EQ4 | 363.9 | 364 |
-| EQ5 | 331.5 (still running) | 326 |
+| EQ1 | 218.1 | 218.5 |
+| EQ2 | 218.3 | 218.5 |
+| EQ3 | 364.2 | 364 |
+| EQ4 | 363.8 | 364 |
+| EQ5 | 327.2 | 326 |
+| EQ6 | 327.3 | 326 |
 | EQ7 | 234.4 | 235 |
-| EQ8 | 255.0 (still running) | 235 |
-| EQ10 | ... | 348 |
+| EQ8 | 234.3 | 235 |
+| EQ10 | 349.8 | 348 |
 <!-- /BRANCHES -->
 
 The last points lie close to the start, not exactly on it: there the two solutions of a pair are almost equal, and Newton's method finds it hard to tell them apart. DECS can end a little below the published value, because both numbers depend on the grid.
+
+**Where our lines end early.** Upwards we followed EQ8 only to Re = 362: at larger Re, Newton's method did not converge on this grid. EQ10 stopped at Re = 349.8, a little before its start; we did not follow its partner EQ11.
 
 **EQ9 starts in another way.** It does not appear with a partner, but splits off from EQ4 and loses the symmetries $s_1$ and $s_2$. We can see this in the solutions themselves:
 

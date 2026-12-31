@@ -316,7 +316,49 @@ For a PO drop `Rxsearch` and `ax`. With `m = 1` (or `ECSSolver`) this is single 
 2. **Single-shooting check.** Rerun the converged $x_1$ with `ECSSolver`: the initial residual should be at the same level.
 3. **Stability.** With `computeStability` the Floquet multipliers are computed on the full period. Count the unstable ones. One unstable direction marks an edge-state candidate.
 4. **New or known?** Compare with the solutions you already have, with the shift removed: `shifted_distance(model, x_new, x_known, ('x',))[0] < 1e-6` means the same orbit. Different crossing states of one orbit match only after integrating to the same phase.
-5. **Time history.** On convergence the solver saves the solution. Set `model.save_snapshots = True` and `model.save_flowproperties = True` before the run to also save the snapshots and flow properties of the orbit, for videos and averages.
+5. **Time history.** On convergence the solver saves the solution: one state of the orbit. To also save the flow along the orbit, for videos and averages, see [Export an orbit](#export-an-orbit).
+
+## Export an orbit
+
+DECS can run a converged orbit once more and write what happens along it to files. Choose what to write, before the search:
+
+| Switch | Written to `odir` |
+|---|---|
+| `model.save_snapshots = True` | `snapshots/`: all fields |
+| `model.save_flowproperties = True` | `flowproperties/`: numbers such as `Nu` and the energies |
+| `model.save_meanprofiles = True` | `meanprofiles/`: horizontal averages, as functions of $z$ |
+
+The model must have the function that belongs to the switch: `set_snapshots`, `set_flowproperties` or `set_meanprofiles`. The double-diffusive models and magnetoconvection have all three. For your own model, see [Optional parts](new_problem.md#optional-parts).
+
+**An orbit that you found earlier** does not need a new search. Load it and call the same function yourself, with its period and shift from `flow_properties.csv`:
+
+```python
+from physics import SaltFinger
+
+params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 1e-4, 'odir': 'RPO2/',
+          'save_snapshots': True, 'save_flowproperties': True}
+model = SaltFinger(params, sizes=(128, 128), bounds=(0.8, 1.0))
+model.load_state('examples/Lx0.8_RPO2/solution')
+model.save_time_dependent_solution(model.get_state(), Tp=0.073802653435, ax=0.5)
+```
+
+Use the time step with which the orbit converged. With a step three times larger, this example blew up.
+
+**How long it runs.** Without a shift (all shifts below 0.05): two periods, written 100 times. With a shift: until the pattern has moved once through the box, written 200 times. For $a_x = 0.5$ these are also two periods.
+
+**Read the files.** They are HDF5 files of Dedalus, whatever `params['ext']` says (see [the two file formats](ecs_solver.md#the-two-file-formats)). `load_snapshots` reads the states of one period:
+
+```python
+from tools import load_snapshots
+T, X = load_snapshots(model, 'RPO2/snapshots', (0, 0.0738))   # X[i].ravel() is a state vector
+```
+
+**View them in ParaView.** Write each snapshot as a `.nc` file, the default type of `save_state`. ParaView opens the numbered files as one series that you can play:
+
+```python
+for i, x in enumerate(X):
+    model.save_state(f'frames/orbit_{i:04d}', x.ravel())
+```
 
 ---
 
