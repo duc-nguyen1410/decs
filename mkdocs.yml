@@ -34,6 +34,10 @@ nav:
   - Your own model:
       - Add a new problem: new_problem.md
       - 'Complete example: plane Couette flow': plane_couette.md
+      - 'Example in cylinders: Taylor-Couette flow': taylor_couette.md
+      - 'Example in a pipe: Hagen-Poiseuille flow': pipe_flow.md
+      - 'Example on a sphere: unstable jets': sphere_flow.md
+      - 'Example in a shell and a ball: rotating convection': rotating_convection.md
   - Code layout and tests: development.md
 
 markdown_extensions:

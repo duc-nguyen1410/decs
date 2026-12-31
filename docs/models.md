@@ -10,6 +10,9 @@ This page lists the flows that DECS can compute, with their equations, parameter
 | [`BoundedQuasiStaticMagnetoConvection`](#magnetoconvection-boundedquasistaticmagnetoconvection) | convection in a magnetic field, between walls | `physics/magneto.py` | validated |
 | [`PlaneCouette`](plane_couette.md) | flow between two moving walls | `physics/plane_couette.py` | validated |
 | [`TaylorCouette`](#taylor-couette-flow-taylorcouette) | flow between two turning cylinders | `physics/taylor_couette.py` | validated |
+| [`PipeFlow`](pipe_flow.md) | flow through a round pipe | `physics/pipe_flow.py` | validated |
+| [`SphereFlow`](sphere_flow.md) | jets on the surface of a sphere | `physics/sphere_flow.py` | validated |
+| [`ShellConvection`, `BallConvection`](rotating_convection.md) | convection in a rotating shell or ball | `physics/rotating_convection.py` | validated |
 
 ## Creating a model
 
@@ -262,16 +265,4 @@ model = TaylorCouette(params, sizes=(24, 32, 16),                   # 3-D: 24 po
 
 Not available there: `solve_evp` (`stability_method='evp'`) and `advdiff_precond`.
 
-**Checks** (`tests/test_taylor_couette.py`). In 2-D, against exact solutions: the decay of a flow along the circles, and circles that turn together. In 3-D, with the outer cylinder at rest, against published numbers, all taken from the tables of [Willis and Barenghi 2002](https://arxiv.org/abs/astro-ph/0207560):
-
-| Quantity | Published | DECS |
-|---|---|---|
-| growth rate of the vortices, $\eta=1/1.444$, wavenumber 3.13, $Re_i=80$ | 0.430108693 (Barenghi 1991) | 0.4301087 |
-| speed out of the inner cylinder at mid-gap, $\eta=0.5$, wavenumber 3.1631, $Re_i=72.4569$ | 4.23363 (Jones 1985) | 4.23364 |
-| the same, $Re_i=106.066$ | 17.9705 | 17.9705 |
-| the same, $Re_i=150$ | 33.6805 | 33.6809 |
-| speed of wavy vortices, $\eta=0.868$, $Re_i=3.98\times115.1$, axial wavelength 2.40, six waves; as a fraction of the angular velocity of the inner cylinder | 0.3443 ± 0.0001 (Marcus 1984), measured 0.3440 ± 0.0008 (King et al. 1984) | 0.3432, 0.3444, 0.3444 on 16x48x12, 24x72x16, 32x96x20 points |
-
-![Wavy vortices between the cylinders](media/wavy_vortices.png)
-
-*Wavy vortices of the last row: speed outwards in the middle of the gap, three wavelengths. The pattern turns about the axis without changing its shape.*
+**Checked** against exact solutions (`tests/test_taylor_couette.py`) and published growth rates, vortices and wave speeds: see the [complete example](taylor_couette.md).

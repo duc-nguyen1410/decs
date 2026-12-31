@@ -22,9 +22,13 @@ from .thermohaline_shear import ThermohalineShear
 from .magneto import BoundedQuasiStaticMagnetoConvection
 from .plane_couette import PlaneCouette
 from .taylor_couette import TaylorCouette
+from .pipe_flow import PipeFlow
+from .sphere_flow import SphereFlow
+from .rotating_convection import BallConvection, ShellConvection
 
 __all__ = [
     'FluidModel', 'Symmetry', 'SymmetryGroup', 'DoubleDiffusion',
     'SaltFinger', 'SaltFingerFraser', 'ThermohalineShear',
     'BoundedQuasiStaticMagnetoConvection', 'PlaneCouette', 'TaylorCouette',
+    'PipeFlow', 'SphereFlow', 'ShellConvection', 'BallConvection',
 ]

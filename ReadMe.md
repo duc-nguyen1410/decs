@@ -195,6 +195,10 @@ The solver classes come from `ecs_core`, the models from `physics`, and all othe
 | `ThermohalineShear` | validated | thermohaline-shear instability (Radko 2019) |
 | `BoundedQuasiStaticMagnetoConvection` | validated | quasi-static magnetoconvection; 2-D simulations checked against Bader & Zhu (2023) |
 | `PlaneCouette` | validated | flow between two moving walls; the equilibria EQ1 to EQ10 checked against published values, see the [complete example](docs/plane_couette.md) |
+| `TaylorCouette` | validated | flow between two turning cylinders; Taylor vortices and wavy vortices, see the [example](docs/taylor_couette.md) |
+| `PipeFlow` | validated | flow through a round pipe, see the [example](docs/pipe_flow.md) |
+| `SphereFlow` | validated | jets on the surface of a sphere, see the [example](docs/sphere_flow.md) |
+| `ShellConvection`, `BallConvection` | validated | convection in a rotating shell or ball, see the [example](docs/rotating_convection.md) |
 
 All models are imported from the package, e.g. `from physics import SaltFinger`.
 
@@ -215,6 +219,7 @@ All models are imported from the package, e.g. `from physics import SaltFinger`.
 | [New problems](docs/new_problem.md) | adding your own model |
 | [Domains](docs/domains.md) | disks, pipes, spheres, shells and balls |
 | [Complete example: plane Couette flow](docs/plane_couette.md) | from the equations to a model checked against published results |
+| Complete examples in other domains | [cylinders](docs/taylor_couette.md), [pipe](docs/pipe_flow.md), [sphere](docs/sphere_flow.md), [shell and ball](docs/rotating_convection.md) |
 | [Code layout and tests](docs/development.md) | what each file does, running the test suite |
 
 ## Contributing

@@ -94,4 +94,12 @@ In each domain, with a diffusing scalar and vector:
 - shifts, turns and mirrors, which must change the start and the end of a run in the same way;
 - files, averages and the change of the grid.
 
-A real flow was tested in boxes and in [Taylor-Couette flow](models.md#taylor-couette-flow-taylorcouette) only. A disk, pipe, sphere, shell or ball needs its own model and its own comparison with published results.
+Then a real flow in each kind of domain was compared with published results. Each page goes from the equations to the comparison, and you can copy it for your own flow:
+
+| Domain | Flow | Solution | Page |
+|---|---|---|---|
+| box between walls | plane Couette flow | equilibria EQ1 to EQ10 | [plane Couette flow](plane_couette.md) |
+| two cylinders | Taylor-Couette flow | Taylor vortices, wavy vortices | [Taylor-Couette flow](taylor_couette.md) |
+| pipe, disk | Hagen-Poiseuille flow | decay rates, traveling wave | [pipe flow](pipe_flow.md) |
+| surface of a sphere | jets driven by a force | critical Reynolds number, rotating wave | [jets on a sphere](sphere_flow.md) |
+| shell, ball | rotating convection | rotating waves | [rotating convection](rotating_convection.md) |

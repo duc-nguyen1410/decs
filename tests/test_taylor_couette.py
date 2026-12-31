@@ -189,7 +189,7 @@ def test_3d_flow_without_change_along_the_axis_is_the_2d_flow():
 def test_growth_rate_of_the_vortices(tmp_path):
     model = TaylorCouette({'Re_i': 80.0, 'Re_o': 0.0, 'eta': 1/1.444, 'init_dt': 4e-3}, (4, 4, 14),
                           (2*np.pi/3.13, 2*np.pi, 1.0))
-    solver = ECSSolver(model, {'Neigen': 20, 'odir': f'{tmp_path}/'})
+    solver = ECSSolver(model, {'Tp': 0.1, 'Neigen': 20, 'odir': f'{tmp_path}/'})
     growth = _stability_arnoldi(solver, solver.pack_xi(np.zeros(model.size()), 0.1))[0]
     assert np.max(np.real(growth)) == pytest.approx(0.430108693, abs=1e-5)
 

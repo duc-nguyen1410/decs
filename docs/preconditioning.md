@@ -99,7 +99,7 @@ with $a$ the shift over $T_p$ in units of the box length $L_z$, i.e. the same un
 
 $$\frac{a\,\Delta t}{T_p}\,(M + \Delta t\,L)^{-1} M\,(L_z\,\partial_z x).$$
 
-The equations of the model do not change. The solver obtains $(M + \Delta t\,L)^{-1} M\,g$ by one step from the very small state $\varepsilon g$ (amplitude 1e-12), divided by $\varepsilon$: the nonlinear terms are of order $\varepsilon^2$ and drop out. A GMRES vector therefore costs two steps instead of one. Imposed symmetries act on the result as before.
+The equations of the model do not change. The solver obtains $(M + \Delta t\,L)^{-1} M\,g$ by one step from $g$ in which the right-hand side of the equations is left out. A GMRES vector therefore costs two steps instead of one. Imposed symmetries act on the result as before.
 
 **Use.** Set `stokes_precond_dt` and call `solve` with `Rxsearch`, `Rysearch` or `Rzsearch` as usual. A poor guess of the shift is enough (0 worked in the test below), because the residual is linear in it.
 
@@ -120,7 +120,7 @@ The stability of an accepted wave has the same time error. For the wave of the t
 
 The times include the acceptance check. $\Delta t$ = 0.1, 1 and 10 give the same wave to all digits shown (speed and norm). The shift of the flow map, −0.24470, differs from that of the one-step method, −0.24461, by the time error of the flow map at `init_dt` 2.3e-3.
 
-**Limit.** Models with a constant forcing term are refused.
+**Limit.** The step treats only the terms on the left-hand side of the equations implicitly. A strong linear term on the right-hand side, such as the Coriolis force of fast rotation, makes the method slow or useless (see [rotating convection](rotating_convection.md)).
 
 ### Why it stalls when something diffuses slowly
 
@@ -419,4 +419,4 @@ solver = ECSSolver(model, {'computeStability': True, 'stability_method': 'stokes
 - A mode that the coarse grid misses is not found. The log only reminds you, after every run, that this can happen.
 - It has been tested on few cases, all in 2-D with salinity.
 - In 3-D the advection–diffusion solve is not a good enough preconditioner: buoyancy couples salinity, temperature and the vertical velocity too strongly. 3-D models are refused; use `'two-grid'`.
-- Traveling waves, periodic orbits, models with constant forcing and runs on several processes are refused too.
+- Traveling waves, periodic orbits and runs on several processes are refused too.
