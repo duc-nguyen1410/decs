@@ -32,6 +32,8 @@ For example, some solutions identified in salt-finger convection include:
 </table>
 </div>
 
+The complete data of the paper, with the snapshots along each orbit, are in the [data repository of the paper](https://github.com/duc-nguyen1410/Exact_Coherent_Structures_of_Salt_Finger_Convection_Layering_and_Shear_Generation).
+
 Please read examples for conducting [simulation](examples/simulate.py) of [salt-finger convection](docs/models.md), finding [equilibrium](examples/find_eq.py), [traveling wave](examples/find_tw.py), [periodic orbit](examples/find_po.py) and [relative periodic orbit](examples/find_rpo.py); and doing [parameter continuation](examples/continuation.py) of ECS. Also, you can build [new problems](docs/new_problem.md) by yourself if needed.
 
 <!-- Please cite as :  -->
