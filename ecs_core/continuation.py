@@ -132,6 +132,7 @@ class Continuation:
         solver = self.ECSSolver
         solver.Tsearch, solver.Rxsearch = self.Tsearch, self.Rxsearch
         solver.Rysearch, solver.Rzsearch = self.Rysearch, self.Rzsearch
+        solver.Tp = self.Tp     # after a restart, a guess is judged before the first solve sets it
         # a relative change of mu makes no sense near mu = 0: divide by |mu_ref| at least
         self._mu_scale_min = abs(self.mu_ref) if abs(self.mu_ref) > 1e-12 else 1.0
         if solver.model.dist.comm.rank == 0:

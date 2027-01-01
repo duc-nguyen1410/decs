@@ -132,3 +132,15 @@ def test_clear_errors(tmp_path):
         Continuation(ECSSolver(m), {'continuation_type': 'pseudo_arclength'})
     with pytest.raises(ValueError, match='multiple shooting'):
         Continuation(MultiShootECSSolver(m), {'continuation_type': 'pseudo-arclength'})
+
+
+def test_restart_judges_the_first_guess_with_the_right_run_time(tmp_path):
+    """The size of the first step after a restart depends on a residual over the time Tp of the continuation."""
+    follow(tmp_path, n_steps=3)
+    options = {'mu_name': 'lam', 'odir': f'{tmp_path}/', 'Tp': 0.3}
+    m = Bratu({'lam': 1.0, 'init_dt': 0.03})
+    cont = Continuation(ECSSolver(m, FAST), options)
+    times, flow_map = [], m.flow_map
+    m.flow_map = lambda x, Tp, *a: (times.append(Tp), flow_map(x, Tp, *a))[1]
+    cont.restart_continuation(n_steps=1)
+    assert times[0] == 0.3
