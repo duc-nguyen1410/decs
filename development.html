@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://duc-nguyen1410.github.io/decs/development.html">
       
       
-        <link rel="prev" href="plane_couette.html">
+        <link rel="prev" href="rotating_convection.html">
       
       
       
@@ -84,6 +84,17 @@
       
     </div>
     <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+These pages describe the development version, which is newer than release 0.2.0. Install it with
+<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
+
+          </div>
+          
+        </aside>
       
     </div>
     
@@ -786,6 +797,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="taylor_couette.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in cylinders: Taylor-Couette flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="pipe_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a pipe: Hagen-Poiseuille flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="sphere_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example on a sphere: unstable jets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="rotating_convection.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a shell and a ball: rotating convection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -989,6 +1112,7 @@
 <h2 id="package-layout">Package layout<a class="headerlink" href="#package-layout" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>physics/                    physical models (Dedalus problems)
   base.py                   FluidModel: state &lt;-&gt; vector, time integration, derivatives
+  domain.py                 the directions of a domain, read from the Dedalus bases: periodic, angle, wall
   state_io.py               save_state / load_state (.h5, .nc)
   symmetry.py               Symmetry, SymmetryGroup and reflection / rotation / translation operators
   rotation.py               rotation by 90 degrees about z on grid data (pure numpy)
@@ -997,6 +1121,10 @@
   salt_finger_fraser.py     SaltFingerFraser: units of Fraser et al. (2025), models full/LPN/IFSC/MIFSC
   thermohaline_shear.py     ThermohalineShear
   magneto.py                BoundedQuasiStaticMagnetoConvection
+  taylor_couette.py         TaylorCouette: between two cylinders
+  pipe_flow.py              PipeFlow
+  sphere_flow.py            SphereFlow: surface of a sphere
+  rotating_convection.py    ShellConvection, BallConvection
 ecs_core/                   ECS solver
   newton.py                 ECSSolver: Newton-Krylov hookstep solver
   multishoot.py             MultiShootECSSolver: multiple shooting for PO / RPO
@@ -1079,7 +1207,7 @@ docs/                       documentation
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="plane_couette.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Complete example: plane Couette flow">
+          <a href="rotating_convection.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Example in a shell and a ball: rotating convection">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1089,7 +1217,7 @@ docs/                       documentation
                 Previous
               </span>
               <div class="md-ellipsis">
-                Complete example: plane Couette flow
+                Example in a shell and a ball: rotating convection
               </div>
             </div>
           </a>

@@ -87,6 +87,17 @@
     </div>
     <div data-md-component="announce">
       
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+These pages describe the development version, which is newer than release 0.2.0. Install it with
+<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
+
+          </div>
+          
+        </aside>
+      
     </div>
     
     
@@ -936,6 +947,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="taylor_couette.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in cylinders: Taylor-Couette flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="pipe_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a pipe: Hagen-Poiseuille flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="sphere_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example on a sphere: unstable jets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="rotating_convection.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a shell and a ball: rotating convection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1113,7 +1236,7 @@
 
 
 <h1 id="how-decs-finds-a-solution">How DECS finds a solution<a class="headerlink" href="#how-decs-finds-a-solution" title="Permanent link">&para;</a></h1>
-<p>This page explains the main solver, <a href="https://github.com/duc-nguyen1410/decs/blob/main/ecs_core/newton.py"><code>ecs_core/newton.py</code></a>, in plain words and in the order in which it runs. You need basic Python and some fluid mechanics. You do not need to know Newton–Krylov methods. All options are listed in <a href="ecs_solver.html">ECS solver</a>.</p>
+<p>This page explains the main solver, <a href="https://github.com/duc-nguyen1410/decs/blob/development/ecs_core/newton.py"><code>ecs_core/newton.py</code></a>, in plain words and in the order in which it runs. You need basic Python and some fluid mechanics. You do not need to know Newton–Krylov methods. All options are listed in <a href="ecs_solver.html">ECS solver</a>.</p>
 <h2 id="what-we-look-for">What we look for<a class="headerlink" href="#what-we-look-for" title="Permanent link">&para;</a></h2>
 <p>Take a flow in a box: velocity, temperature, salinity. Put all its grid values into one long list of numbers, <span class="arithmatex">\(x\)</span>. This list is the <strong>state</strong>. On a 128×128 grid with four fields it has 65,536 numbers.</p>
 <p>Most states change with time. A few come back to themselves:</p>
@@ -1287,23 +1410,23 @@ Iteration 3, Residual norm: 2.14298e-12
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/physics"><code>physics/</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/physics"><code>physics/</code></a></td>
 <td>the flow: equations, time steps, saving and loading states</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/ecs_core/newton.py"><code>ecs_core/newton.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/ecs_core/newton.py"><code>ecs_core/newton.py</code></a></td>
 <td>the Newton loop of this page</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/ecs_core/krylov.py"><code>ecs_core/krylov.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/ecs_core/krylov.py"><code>ecs_core/krylov.py</code></a></td>
 <td>GMRES and the trust radius</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/ecs_core/stability.py"><code>ecs_core/stability.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/ecs_core/stability.py"><code>ecs_core/stability.py</code></a></td>
 <td>is the solution stable?</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/ecs_core/continuation.py"><code>ecs_core/continuation.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/ecs_core/continuation.py"><code>ecs_core/continuation.py</code></a></td>
 <td>follow a solution while a parameter changes</td>
 </tr>
 </tbody>

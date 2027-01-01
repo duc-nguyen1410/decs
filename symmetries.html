@@ -87,6 +87,17 @@
     </div>
     <div data-md-component="announce">
       
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+These pages describe the development version, which is newer than release 0.2.0. Install it with
+<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
+
+          </div>
+          
+        </aside>
+      
     </div>
     
     
@@ -881,6 +892,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="taylor_couette.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in cylinders: Taylor-Couette flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="pipe_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a pipe: Hagen-Poiseuille flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="sphere_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example on a sphere: unstable jets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="rotating_convection.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a shell and a ball: rotating convection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1030,7 +1153,7 @@
 </tr>
 <tr>
 <td><code>ax</code>, <code>ay</code>, <code>az</code></td>
-<td>shift, as a fraction of the box</td>
+<td>shift, as a fraction of the box. In round domains, use <code>turn</code> in the code (<a href="domains.html">Domains</a>)</td>
 </tr>
 <tr>
 <td><code>rz</code></td>
@@ -1049,17 +1172,17 @@
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/symmetry_pix.sym">symmetry_pix.sym</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/symmetry_pix.sym">symmetry_pix.sym</a></td>
 <td><code>1 -1 1 1 0 0 0</code></td>
 <td>reflection <span class="arithmatex">\(x \to -x\)</span></td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/symmetry_pixz.sym">symmetry_pixz.sym</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/symmetry_pixz.sym">symmetry_pixz.sym</a></td>
 <td><code>1 -1 1 -1 0 0 0</code></td>
 <td>reflections <span class="arithmatex">\(x \to -x\)</span> and <span class="arithmatex">\(z \to -z\)</span></td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/symmetry_screw.sym">symmetry_screw.sym</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/symmetry_screw.sym">symmetry_screw.sym</a></td>
 <td><code>1 1 1 1 0 0 0.25 1</code></td>
 <td>screw: rotation by <span class="arithmatex">\(90^\circ\)</span> about <span class="arithmatex">\(z\)</span>, then shift by <span class="arithmatex">\(L_z/4\)</span> (3-D)</td>
 </tr>
@@ -1100,7 +1223,7 @@
 <span class="c1"># or several one-line files:  SymmetryGroup().load_from_file('symmetry_pixz.sym', 'symmetry_piz_taux0.5_tauz0.5.sym')</span>
 <span class="c1"># or directly:                solver.sigma = [Symmetry(sx=-1, sz=-1), Symmetry(sz=-1, ax=0.5, az=0.5)]</span>
 </code></pre></div>
-<p><strong>The file.</strong> A <code>.sym</code> file with several symmetries has one per line. As in Channelflow's symmetry lists, an optional first line <code>% N</code> gives their number (lines starting with <code>%</code> or <code>#</code> are skipped). For example <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/symmetry_pixz_shiftreflect.sym">symmetry_pixz_shiftreflect.sym</a></p>
+<p><strong>The file.</strong> A <code>.sym</code> file with several symmetries has one per line. As in Channelflow's symmetry lists, an optional first line <code>% N</code> gives their number (lines starting with <code>%</code> or <code>#</code> are skipped). For example <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/symmetry_pixz_shiftreflect.sym">symmetry_pixz_shiftreflect.sym</a></p>
 <div class="highlight"><pre><span></span><code>% 2
 1 -1 1 -1 0 0 0
 1 1 1 -1 0.5 0 0.5
@@ -1123,11 +1246,11 @@
 <h2 id="rotations-about-z-and-helical-screw-states">Rotations about <span class="arithmatex">\(z\)</span> and helical (screw) states<a class="headerlink" href="#rotations-about-z-and-helical-screw-states" title="Permanent link">&para;</a></h2>
 <p><strong>Rotations.</strong> In 3-D, <code>Symmetry(rz=q)</code> rotates the state by <span class="arithmatex">\(q \times 90^\circ\)</span> about the <span class="arithmatex">\(z\)</span>-axis through the origin (counter-clockwise seen from <span class="arithmatex">\(+z\)</span>). The horizontal velocity turns with it:</p>
 <div class="arithmatex">\[[R\,q](x, y, z) = Q\,q\big(Q^{-1}(x, y),\ z\big), \qquad Q(x, y) = (-y, x), \qquad (u, v) \to (-v, u).\]</div>
-<p>The box must be square, <span class="arithmatex">\(L_x = L_y\)</span> and <span class="arithmatex">\(N_x = N_y\)</span>. The rotation then maps grid points to grid points, so the grid values only change places and the result is exact (<a href="https://github.com/duc-nguyen1410/decs/blob/main/physics/rotation.py">rotation.py</a>). A <code>Symmetry</code> applies its reflections first, then the rotation, then the shifts. <span class="arithmatex">\(R^2\)</span> equals <code>Symmetry(sx=-1, sy=-1)</code>, and the equations of <code>SaltFinger</code> are invariant under <span class="arithmatex">\(R\)</span> (gravity is along <span class="arithmatex">\(z\)</span>).</p>
+<p>The box must be square, <span class="arithmatex">\(L_x = L_y\)</span> and <span class="arithmatex">\(N_x = N_y\)</span>. The rotation then maps grid points to grid points, so the grid values only change places and the result is exact (<a href="https://github.com/duc-nguyen1410/decs/blob/development/physics/rotation.py">rotation.py</a>). A <code>Symmetry</code> applies its reflections first, then the rotation, then the shifts. <span class="arithmatex">\(R^2\)</span> equals <code>Symmetry(sx=-1, sy=-1)</code>, and the equations of <code>SaltFinger</code> are invariant under <span class="arithmatex">\(R\)</span> (gravity is along <span class="arithmatex">\(z\)</span>).</p>
 <p>Other rotations are not symmetries of the box (continuous rotations need a cylinder) or of the equations (rotations about horizontal axes, other than the half-turns given by two reflections).</p>
 <p><strong>The screw symmetry.</strong> A screw turns while it moves forward. The screw symmetry rotates by <span class="arithmatex">\(90^\circ\)</span> and shifts by a quarter of the height:</p>
 <div class="arithmatex">\[\sigma_h = T_z(h L_z/4) \circ R, \qquad h = \pm 1 .\]</div>
-<p>In the code it is <code>Symmetry(rz=1, az=0.25*h)</code>, or <code>screw_symmetry(h)</code> in <a href="https://github.com/duc-nguyen1410/decs/blob/main/tools/helical.py">helical.py</a>. Its order is 4.</p>
+<p>In the code it is <code>Symmetry(rz=1, az=0.25*h)</code>, or <code>screw_symmetry(h)</code> in <a href="https://github.com/duc-nguyen1410/decs/blob/development/tools/helical.py">helical.py</a>. Its order is 4.</p>
 <p>A state with <span class="arithmatex">\(\sigma_h x = x\)</span> has no net mean flow and no planar shear. Its mean flow is a helix whose direction turns with height, <span class="arithmatex">\(U(z) \propto (\cos 2\pi z/L_z,\ -h \sin 2\pi z/L_z)\)</span>. In detail: with <span class="arithmatex">\(Z = U + iV\)</span> the horizontally averaged flow, only the vertical modes <span class="arithmatex">\(m = -h, 3h, -5h, \dots\)</span> of <span class="arithmatex">\(Z\)</span> are present. <span class="arithmatex">\(\sigma_h\)</span> and <span class="arithmatex">\(\sigma_h^{-1}\)</span> (<code>rz=3, az=-0.25*h</code>) give the same set of states; <span class="arithmatex">\(h = \pm 1\)</span> are mirror images of each other.</p>
 <table>
 <thead>
@@ -1152,9 +1275,9 @@
 </tbody>
 </table>
 <p><strong>Searching for one.</strong> With <span class="arithmatex">\(\sigma_h\)</span> imposed, <span class="arithmatex">\(x\)</span>- and <span class="arithmatex">\(y\)</span>-shifts are not neutral (they move the rotation axis) but the <span class="arithmatex">\(z\)</span>-shift is, so search it (<code>Rzsearch=True</code>). For a screw-symmetric state a drift in <span class="arithmatex">\(z\)</span> is the same as a rotation of the pattern: a solution with <span class="arithmatex">\(a_z \neq 0\)</span> is a rotating wave, turning at <span class="arithmatex">\(2\pi a_z/T_p\)</span>.</p>
-<p><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_helical.py">find_helical.py</a> builds the guess from TM1 or from a 3-D state, solves, and writes <code>helical_diagnostics.txt</code>. <code>find_symmetries</code> (next section) does not test rotations yet; check a state with <code>helical_diagnostics(model, x, screw_symmetry(h))</code>.</p>
+<p><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_helical.py">find_helical.py</a> builds the guess from TM1 or from a 3-D state, solves, and writes <code>helical_diagnostics.txt</code>. <code>find_symmetries</code> (next section) does not test rotations yet; check a state with <code>helical_diagnostics(model, x, screw_symmetry(h))</code>.</p>
 <h2 id="finding-the-symmetry-of-a-solution">Finding the symmetry of a solution<a class="headerlink" href="#finding-the-symmetry-of-a-solution" title="Permanent link">&para;</a></h2>
-<p>If you do not know the symmetry of a state <span class="arithmatex">\(x\)</span>, let <code>find_symmetries(model, x)</code> (<a href="https://github.com/duc-nguyen1410/decs/blob/main/tools/symmetry_search.py">symmetry_search.py</a>) try them. For every combination of reflections <span class="arithmatex">\(R\)</span> it finds the shift <span class="arithmatex">\(a\)</span> that brings the reflected state closest to <span class="arithmatex">\(x\)</span>, that is, the smallest</p>
+<p>If you do not know the symmetry of a state <span class="arithmatex">\(x\)</span>, let <code>find_symmetries(model, x)</code> (<a href="https://github.com/duc-nguyen1410/decs/blob/development/tools/symmetry_search.py">symmetry_search.py</a>) try them. For every combination of reflections <span class="arithmatex">\(R\)</span> it finds the shift <span class="arithmatex">\(a\)</span> that brings the reflected state closest to <span class="arithmatex">\(x\)</span>, that is, the smallest</p>
 <div class="arithmatex">\[\|S(a) R x - x\| / \|x\| .\]</div>
 <p>It uses an FFT cross-correlation on the grid, then Newton refinement. Pure translations are tested for half-domain shifts only.</p>
 <p>It returns all candidates, sorted by this distance. Each one has</p>
@@ -1163,7 +1286,7 @@
 <li><code>distance</code>: close to zero for a true symmetry;</li>
 <li><code>center</code>: a shift that moves the state so that its mirror planes lie at the origin. After <code>model.apply_symmetry(x, Symmetry(**center))</code> the reflected directions need no shift, so standard <code>.sym</code> files such as <code>symmetry_pixz.sym</code> apply.</li>
 </ul>
-<p><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_symmetry.py">find_symmetry.py</a> prints the table, writes the best symmetry to <code>&lt;state&gt;_best.sym</code> and optionally saves the centered state.</p>
+<p><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_symmetry.py">find_symmetry.py</a> prints the table, writes the best symmetry to <code>&lt;state&gt;_best.sym</code> and optionally saves the centered state.</p>
 <p>For example, TM1 gives <span class="arithmatex">\(x \to -x\)</span> and the shift <span class="arithmatex">\((L_x/2, L_z/2)\)</span> (distances <span class="arithmatex">\(\sim 10^{-13}\)</span>); WF, PO3 and RPO2 give <span class="arithmatex">\((x, z) \to (-x, -z)\)</span> about some point.</p>
 <p>Only symmetries of the single state <span class="arithmatex">\(x\)</span> are found. A periodic orbit whose symmetry maps <span class="arithmatex">\(x(t)\)</span> to <span class="arithmatex">\(x(t + T_p/2)\)</span> needs <span class="arithmatex">\(x\)</span> compared with a later state instead.</p>
 

@@ -87,6 +87,17 @@
     </div>
     <div data-md-component="announce">
       
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+These pages describe the development version, which is newer than release 0.2.0. Install it with
+<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
+
+          </div>
+          
+        </aside>
+      
     </div>
     
     
@@ -1026,6 +1037,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="taylor_couette.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in cylinders: Taylor-Couette flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="pipe_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a pipe: Hagen-Poiseuille flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="sphere_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example on a sphere: unstable jets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="rotating_convection.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a shell and a ball: rotating convection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1455,7 +1578,7 @@
 <div class="arithmatex">\[0 = -L x + N(x) + M\,\frac{a L_z}{T_p}\,\partial_z x,\]</div>
 <p>with <span class="arithmatex">\(a\)</span> the shift over <span class="arithmatex">\(T_p\)</span> in units of the box length <span class="arithmatex">\(L_z\)</span>, i.e. the same unknown <code>az</code> as with the flow map (likewise <code>ax</code>, <code>ay</code>). One step then gets the additional term</p>
 <div class="arithmatex">\[\frac{a\,\Delta t}{T_p}\,(M + \Delta t\,L)^{-1} M\,(L_z\,\partial_z x).\]</div>
-<p>The equations of the model do not change. The solver obtains <span class="arithmatex">\((M + \Delta t\,L)^{-1} M\,g\)</span> by one step from the very small state <span class="arithmatex">\(\varepsilon g\)</span> (amplitude 1e-12), divided by <span class="arithmatex">\(\varepsilon\)</span>: the nonlinear terms are of order <span class="arithmatex">\(\varepsilon^2\)</span> and drop out. A GMRES vector therefore costs two steps instead of one. Imposed symmetries act on the result as before.</p>
+<p>The equations of the model do not change. The solver obtains <span class="arithmatex">\((M + \Delta t\,L)^{-1} M\,g\)</span> by one step from <span class="arithmatex">\(g\)</span> in which the right-hand side of the equations is left out. A GMRES vector therefore costs two steps instead of one. Imposed symmetries act on the result as before.</p>
 <p><strong>Use.</strong> Set <code>stokes_precond_dt</code> and call <code>solve</code> with <code>Rxsearch</code>, <code>Rysearch</code> or <code>Rzsearch</code> as usual. A poor guess of the shift is enough (0 worked in the test below), because the residual is linear in it.</p>
 <p><strong>When a wave is accepted.</strong> The flow map moves a wave with a time error of order <code>init_dt</code>², which the one-step solution does not have. The residual over <span class="arithmatex">\(T_p\)</span> of a converged wave therefore stops at this error, well above <code>tol</code>. The solver repeats the flow map with half the time step:</p>
 <ul>
@@ -1491,7 +1614,7 @@
 </tbody>
 </table>
 <p>The times include the acceptance check. <span class="arithmatex">\(\Delta t\)</span> = 0.1, 1 and 10 give the same wave to all digits shown (speed and norm). The shift of the flow map, −0.24470, differs from that of the one-step method, −0.24461, by the time error of the flow map at <code>init_dt</code> 2.3e-3.</p>
-<p><strong>Limit.</strong> Models with a constant forcing term are refused.</p>
+<p><strong>Limit.</strong> The step treats only the terms on the left-hand side of the equations implicitly. A strong linear term on the right-hand side, such as the Coriolis force of fast rotation, makes the method slow or useless (see <a href="rotating_convection.html">rotating convection</a>).</p>
 <h3 id="why-it-stalls-when-something-diffuses-slowly">Why it stalls when something diffuses slowly<a class="headerlink" href="#why-it-stalls-when-something-diffuses-slowly" title="Permanent link">&para;</a></h3>
 <p>The step inverts <span class="arithmatex">\(L\)</span>, but the transport by the flow of the solution, <span class="arithmatex">\(u\cdot\nabla\)</span>, stays in <span class="arithmatex">\(N\)</span>. For one wave of wavenumber <span class="arithmatex">\(k\)</span>, carried at speed <span class="arithmatex">\(u\)</span> and diffused with <span class="arithmatex">\(\kappa\)</span>, a large step gives the eigenvalue</p>
 <div class="arithmatex">\[-1 - i\,\frac{u}{\kappa k},\]</div>
@@ -1974,7 +2097,7 @@
 </tr>
 </tbody>
 </table>
-<p>For the periodic orbit <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/Lx0.8_PO3">Lx0.8_PO3</a> (128×128, coarse grid 64×64) three modes converged to 1e-5 in 9 fine flow maps. On a 48×24 grid, where the leading modes are well separated, <code>'two-grid'</code> was about twice as slow as <code>'arnoldi'</code>.</p>
+<p>For the periodic orbit <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/Lx0.8_PO3">Lx0.8_PO3</a> (128×128, coarse grid 64×64) three modes converged to 1e-5 in 9 fine flow maps. On a 48×24 grid, where the leading modes are well separated, <code>'two-grid'</code> was about twice as slow as <code>'arnoldi'</code>.</p>
 <h3 id="in-a-continuation">In a continuation<a class="headerlink" href="#in-a-continuation" title="Permanent link">&para;</a></h3>
 <p><strong>Idea.</strong> The coarse grid only decides how fast the iteration converges, not the result. So the coarse basis of one point can be used at the next point as it is, and step 1 is skipped. Set <code>arnoldi_warm_start=True</code>:</p>
 <ul>
@@ -2063,7 +2186,7 @@
 <li>A mode that the coarse grid misses is not found. The log only reminds you, after every run, that this can happen.</li>
 <li>It has been tested on few cases, all in 2-D with salinity.</li>
 <li>In 3-D the advection–diffusion solve is not a good enough preconditioner: buoyancy couples salinity, temperature and the vertical velocity too strongly. 3-D models are refused; use <code>'two-grid'</code>.</li>
-<li>Traveling waves, periodic orbits, models with constant forcing and runs on several processes are refused too.</li>
+<li>Traveling waves, periodic orbits and runs on several processes are refused too.</li>
 </ul>
 
 

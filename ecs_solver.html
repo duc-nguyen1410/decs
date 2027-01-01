@@ -87,6 +87,17 @@
     </div>
     <div data-md-component="announce">
       
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+These pages describe the development version, which is newer than release 0.2.0. Install it with
+<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
+
+          </div>
+          
+        </aside>
+      
     </div>
     
     
@@ -613,10 +624,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#solversolvex0-tsearchfalse-rxsearchfalse-rysearchfalse-rzsearchfalse-tp200-ax00-ay00-az00" class="md-nav__link">
+  <a href="#solversolvex0-tsearchfalse-rxsearchfalse-rysearchfalse-rzsearchfalse-tp200-ax00-ay00-az00-turnnone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        solver.solve(x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False, Tp=20.0, ax=0.0, ay=0.0, az=0.0)
+        solver.solve(x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False, Tp=20.0, ax=0.0, ay=0.0, az=0.0, turn=None)
       
     </span>
   </a>
@@ -981,6 +992,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="taylor_couette.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in cylinders: Taylor-Couette flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="pipe_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a pipe: Hagen-Poiseuille flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="sphere_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example on a sphere: unstable jets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="rotating_convection.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a shell and a ball: rotating convection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1109,10 +1232,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#solversolvex0-tsearchfalse-rxsearchfalse-rysearchfalse-rzsearchfalse-tp200-ax00-ay00-az00" class="md-nav__link">
+  <a href="#solversolvex0-tsearchfalse-rxsearchfalse-rysearchfalse-rzsearchfalse-tp200-ax00-ay00-az00-turnnone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        solver.solve(x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False, Tp=20.0, ax=0.0, ay=0.0, az=0.0)
+        solver.solve(x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False, Tp=20.0, ax=0.0, ay=0.0, az=0.0, turn=None)
       
     </span>
   </a>
@@ -1480,13 +1603,14 @@
 <li><strong>For the next Newton step.</strong> The solver compares the actual with the predicted reduction of the residual. After a good step that was limited by the radius (ratio above 0.75), the radius is doubled, up to <code>trust_radius_max</code>. After a poor step (ratio below 0.25) it is halved. Otherwise it is kept.</li>
 </ul>
 <p>Each step is logged as <code>Trust region: used ..., actual/predicted reduction ..., next ...</code>.</p>
-<h3 id="solversolvex0-tsearchfalse-rxsearchfalse-rysearchfalse-rzsearchfalse-tp200-ax00-ay00-az00"><code>solver.solve(x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False, Tp=20.0, ax=0.0, ay=0.0, az=0.0)</code><a class="headerlink" href="#solversolvex0-tsearchfalse-rxsearchfalse-rysearchfalse-rzsearchfalse-tp200-ax00-ay00-az00" title="Permanent link">&para;</a></h3>
+<h3 id="solversolvex0-tsearchfalse-rxsearchfalse-rysearchfalse-rzsearchfalse-tp200-ax00-ay00-az00-turnnone"><code>solver.solve(x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False, Tp=20.0, ax=0.0, ay=0.0, az=0.0, turn=None)</code><a class="headerlink" href="#solversolvex0-tsearchfalse-rxsearchfalse-rysearchfalse-rzsearchfalse-tp200-ax00-ay00-az00-turnnone" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>x0</code>: initial state, e.g. <code>model.get_state()</code> after <code>model.load_state(...)</code>.</li>
 <li><code>Tp</code>: integration time for equilibria, initial period for orbits.</li>
 <li><code>Tsearch</code>: <code>True</code> to search for the period (PO, RPO).</li>
 <li><code>Rxsearch</code>, <code>Rysearch</code>, <code>Rzsearch</code>: <code>True</code> to search for the shift in <span class="arithmatex">\(x\)</span>, <span class="arithmatex">\(y\)</span>, <span class="arithmatex">\(z\)</span> (TW, RPO).</li>
 <li><code>ax</code>, <code>ay</code>, <code>az</code>: initial shifts as fractions of the domain length (used when the matching <code>R*search</code> is on).</li>
+<li><code>turn</code>: only in round domains: search for a wave that turns about the axis. The value is the first guess, the part of a full turn made in the time <code>Tp</code> (<a href="domains.html">Domains</a>).</li>
 </ul>
 <p>Returns <code>(xi, success, residual, norm, properties)</code>: the final unknowns, whether <code>tol</code> was reached, the residual norm, <span class="arithmatex">\(\lVert x\rVert\)</span>, and a dict of searched parameters plus the model's flow properties. Use <code>solver.unpack_xi(xi)</code> to get <code>(x, Tp, ax, ay, az)</code>.</p>
 <h3 id="automatic-time-step">Automatic time step<a class="headerlink" href="#automatic-time-step" title="Permanent link">&para;</a></h3>

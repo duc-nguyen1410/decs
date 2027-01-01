@@ -87,6 +87,17 @@
     </div>
     <div data-md-component="announce">
       
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+These pages describe the development version, which is newer than release 0.2.0. Install it with
+<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
+
+          </div>
+          
+        </aside>
+      
     </div>
     
     
@@ -1136,6 +1147,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="taylor_couette.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in cylinders: Taylor-Couette flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="pipe_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a pipe: Hagen-Poiseuille flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="sphere_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example on a sphere: unstable jets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="rotating_convection.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a shell and a ball: rotating convection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1585,17 +1708,17 @@
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/poincare_recurrence.py">poincare_recurrence.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/poincare_recurrence.py">poincare_recurrence.py</a></td>
 <td>steps 2–4 and 7 on RPO2: section, recurrence search, Newton from the best recurrence</td>
 <td>~20 min</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_po_multishoot.py">find_po_multishoot.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_po_multishoot.py">find_po_multishoot.py</a></td>
 <td>step 7 with multiple shooting (PO3, 3 segments) and Floquet stability</td>
 <td>~25 min</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/plot_poincare_figure.py">plot_poincare_figure.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/plot_poincare_figure.py">plot_poincare_figure.py</a></td>
 <td>the RPO2 figure in step 4</td>
 <td>a few min</td>
 </tr>
@@ -1603,6 +1726,21 @@
 </table>
 <p>A worked example on a real turbulent run is at the <a href="#worked-example-lx--06-salt-finger-dns">end of this page</a>.</p>
 <hr />
+<table>
+<thead>
+<tr>
+<th>Periodic orbit PO3, <span class="arithmatex">\(L_x=0.8\)</span></th>
+<th>Relative periodic orbit RPO2, <span class="arithmatex">\(L_x=0.8\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Periodic orbit PO3" src="media/PO3_Lx0.8.webp" /></td>
+<td><img alt="Relative periodic orbit RPO2" src="media/RPO2_Lx0.8.webp" /></td>
+</tr>
+</tbody>
+</table>
+<p><em>Two orbits found in this way in salt-finger convection. PO3 repeats itself after one period. RPO2 repeats itself shifted by half the box length.</em></p>
 <h2 id="why-this-works">Why this works<a class="headerlink" href="#why-this-works" title="Permanent link">&para;</a></h2>
 <p>Turbulence wanders among unstable solutions. Again and again it passes close to an unstable periodic orbit and follows it for a while. During such a pass the flow almost comes back to an earlier state (up to a shift) after a time <span class="arithmatex">\(T\)</span>. This is a <strong>near-recurrence</strong>. It tells us that an orbit with a period of about <span class="arithmatex">\(T\)</span> is nearby.</p>
 <p>Comparing the states of all time steps would be far too much work. A <strong>Poincaré section</strong> picks out a few of them: the states <span class="arithmatex">\(x_1, x_2, \dots\)</span> at which a chosen quantity passes a fixed value. Then we compare a few hundred states only, and all of them sit at the same phase of the oscillation.</p>
@@ -1714,7 +1852,7 @@
 </tr>
 </tbody>
 </table>
-<p>For example, the run of <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/poincare_recurrence.py">poincare_recurrence.py</a> on RPO2 writes:</p>
+<p>For example, the run of <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/poincare_recurrence.py">poincare_recurrence.py</a> on RPO2 writes:</p>
 <div class="highlight"><pre><span></span><code>i, t, g
 0, 7.109716762594008e-02, 4.043179933469560e+01
 1, 1.448998198076817e-01, 4.043179933518091e+01
@@ -1813,7 +1951,7 @@
 <p>If a symmetry is confirmed, impose it in Newton (<code>solver.sigma</code>, step 7). It removes neutral directions and usually speeds up convergence.</p>
 <h3 id="example-rpo2">Example: RPO2<a class="headerlink" href="#example-rpo2" title="Permanent link">&para;</a></h3>
 <p><img alt="Poincaré section and recurrence plot of RPO2" src="media/poincare_rpo2.png" /></p>
-<p>This is the converged relative periodic orbit RPO2 (Lx = 0.8, <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/poincare_recurrence.py">poincare_recurrence.py</a>).</p>
+<p>This is the converged relative periodic orbit RPO2 (Lx = 0.8, <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/poincare_recurrence.py">poincare_recurrence.py</a>).</p>
 <ul>
 <li><strong>Left:</strong> the section at the mean of Ecf is crossed upwards once per period (crossings 0.0738027 apart).</li>
 <li><strong>Right:</strong> the recurrence plot shows the distance between every pair of states along the orbit, with the x-shift removed. The main diagonal is trivial. The dark diagonals at <span class="arithmatex">\(t_j - t_i = T_p, 2T_p\)</span> are the returns. On a turbulent run, look for short dark streaks instead.</li>

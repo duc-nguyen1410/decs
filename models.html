@@ -87,6 +87,17 @@
     </div>
     <div data-md-component="announce">
       
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+These pages describe the development version, which is newer than release 0.2.0. Install it with
+<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
+
+          </div>
+          
+        </aside>
+      
     </div>
     
     
@@ -848,6 +859,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="taylor_couette.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in cylinders: Taylor-Couette flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="pipe_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a pipe: Hagen-Poiseuille flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="sphere_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example on a sphere: unstable jets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="rotating_convection.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a shell and a ball: rotating convection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -976,6 +1099,30 @@
 <td><a href="plane_couette.html"><code>PlaneCouette</code></a></td>
 <td>flow between two moving walls</td>
 <td><code>physics/plane_couette.py</code></td>
+<td>validated</td>
+</tr>
+<tr>
+<td><a href="#taylor-couette-flow-taylorcouette"><code>TaylorCouette</code></a></td>
+<td>flow between two turning cylinders</td>
+<td><code>physics/taylor_couette.py</code></td>
+<td>validated</td>
+</tr>
+<tr>
+<td><a href="pipe_flow.html"><code>PipeFlow</code></a></td>
+<td>flow through a round pipe</td>
+<td><code>physics/pipe_flow.py</code></td>
+<td>validated</td>
+</tr>
+<tr>
+<td><a href="sphere_flow.html"><code>SphereFlow</code></a></td>
+<td>jets on the surface of a sphere</td>
+<td><code>physics/sphere_flow.py</code></td>
+<td>validated</td>
+</tr>
+<tr>
+<td><a href="rotating_convection.html"><code>ShellConvection</code>, <code>BallConvection</code></a></td>
+<td>convection in a rotating shell or ball</td>
+<td><code>physics/rotating_convection.py</code></td>
 <td>validated</td>
 </tr>
 </tbody>
@@ -1245,6 +1392,62 @@ Ra=\frac{g\beta_T \Delta T^{*} H^{3}}{\kappa_T\nu}, \quad Pr=\frac{\nu}{\kappa_T
 <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'Ra'</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">,</span> <span class="s1">'Pr'</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s1">'Q'</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">,</span> <span class="s1">'scale_Ra_c'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'stress-free'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">5e-3</span><span class="p">}</span>
 <span class="n">model</span> <span class="o">=</span> <span class="n">BoundedQuasiStaticMagnetoConvection</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">32</span><span class="p">),</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="n">bounded</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </code></pre></div>
+<h1 id="curved-domains">Curved domains<a class="headerlink" href="#curved-domains" title="Permanent link">&para;</a></h1>
+<h2 id="taylor-couette-flow-taylorcouette">Taylor-Couette flow <code>TaylorCouette</code><a class="headerlink" href="#taylor-couette-flow-taylorcouette" title="Permanent link">&para;</a></h2>
+<p>A fluid between two cylinders that turn about the same axis. This is the round version of plane Couette flow. In 2-D the flow does not vary along the axis: a fluid between two circles. In 3-D the cylinders are periodic along the axis.</p>
+<p><img alt="Taylor vortices between the cylinders" src="media/taylor_vortices.png" /></p>
+<p><em>Taylor vortices at</em> <span class="arithmatex">\(Re_i=150\)</span>, <span class="arithmatex">\(\eta=0.5\)</span>, <em>two wavelengths. (a) Speed around the axis, with the vortices as white lines. (b) Speed outwards.</em></p>
+<p>The laminar flow goes along the circles with the speed <span class="arithmatex">\(V(r)=Ar+B/r\)</span>, which equals <span class="arithmatex">\(Re_i\)</span> at the inner and <span class="arithmatex">\(Re_o\)</span> at the outer cylinder. The state <span class="arithmatex">\(\boldsymbol{u}\)</span> is the deviation from it. In units of the gap width <span class="arithmatex">\(d\)</span>, the time <span class="arithmatex">\(d^2/\nu\)</span> and the speed <span class="arithmatex">\(\nu/d\)</span>, with <span class="arithmatex">\(\boldsymbol{V}=V\mathbf{e}_\phi\)</span>:</p>
+<div class="arithmatex">\[
+\begin{aligned}
+    \nabla\cdot \boldsymbol{u} &amp;= 0,\\
+    \partial_t \boldsymbol{u} + \boldsymbol{V}\cdot\nabla\boldsymbol{u} + \boldsymbol{u}\cdot\nabla\boldsymbol{V} + \boldsymbol{u}\cdot\nabla\boldsymbol{u} &amp;= -\nabla p + \nabla^2\boldsymbol{u} .
+\end{aligned}
+\]</div>
+<p><strong>Parameters:</strong> the Reynolds numbers <code>Re_i</code> and <code>Re_o</code> (speed of the cylinder times <span class="arithmatex">\(d/\nu\)</span>; opposite signs if they turn in opposite directions) and the radius ratio <code>eta</code> <span class="arithmatex">\(=r_i/r_o\)</span>. <code>eta</code> fixes the grid and cannot be changed by <code>set_param</code>.</p>
+<p><strong>Boundary conditions:</strong> <span class="arithmatex">\(\boldsymbol{u}=0\)</span> at both cylinders, periodic along the axis.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">TaylorCouette</span>
+
+<span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'Re_i'</span><span class="p">:</span> <span class="mf">106.066</span><span class="p">,</span> <span class="s1">'Re_o'</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s1">'eta'</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">2e-3</span><span class="p">}</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">TaylorCouette</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>                       <span class="c1"># 2-D: 32 angles, 16 radii</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">TaylorCouette</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">24</span><span class="p">,</span> <span class="mi">32</span><span class="p">,</span> <span class="mi">16</span><span class="p">),</span>                   <span class="c1"># 3-D: 24 points along the axis first</span>
+                      <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">/</span><span class="mf">3.1631</span><span class="p">,</span> <span class="mi">2</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>        <span class="c1"># length along the axis, full turn, gap</span>
+</code></pre></div>
+<p><strong>Directions</strong> (<a href="domains.html">Domains</a>):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>2-D</th>
+<th>3-D</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>grid</td>
+<td>phi, r</td>
+<td>z, phi, r</td>
+</tr>
+<tr>
+<td>turn about the axis</td>
+<td><code>turn</code></td>
+<td><code>turn</code></td>
+</tr>
+<tr>
+<td>shift along the axis</td>
+<td></td>
+<td><code>az</code>, <code>Rzsearch</code></td>
+</tr>
+<tr>
+<td>length along the axis</td>
+<td></td>
+<td><code>set_param('Lz', ...)</code></td>
+</tr>
+</tbody>
+</table>
+<p>Not available there: <code>solve_evp</code> (<code>stability_method='evp'</code>) and <code>advdiff_precond</code>.</p>
+<p><strong>Checked</strong> against exact solutions (<code>tests/test_taylor_couette.py</code>) and published growth rates, vortices and wave speeds: see the <a href="taylor_couette.html">complete example</a>.</p>
 
 
 

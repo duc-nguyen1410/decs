@@ -85,6 +85,17 @@
     </div>
     <div data-md-component="announce">
       
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+These pages describe the development version, which is newer than release 0.2.0. Install it with
+<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
+
+          </div>
+          
+        </aside>
+      
     </div>
     
     
@@ -943,6 +954,118 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="taylor_couette.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in cylinders: Taylor-Couette flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="pipe_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a pipe: Hagen-Poiseuille flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="sphere_flow.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example on a sphere: unstable jets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="rotating_convection.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example in a shell and a ball: rotating convection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1165,7 +1288,7 @@
 
 <h2 id="key-features">Key features<a class="headerlink" href="#key-features" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>All four solution types</strong>, in 2-D and 3-D, in periodic boxes or between walls. The solver works with any Dedalus model: a new problem is one Python class.</li>
+<li><strong>All four solution types</strong>, in 2-D and 3-D, in periodic boxes or between walls, and in <a href="domains.html">other domains</a> such as disks, pipes, spheres and balls. The solver works with any Dedalus model: a new problem is one Python class.</li>
 <li><strong>Fast solves.</strong> Preconditioners replace long simulations by single implicit time steps, or reduce their number (see <a href="#techniques">Techniques</a>).</li>
 <li><strong>Stability of every solution type</strong>, with early stopping, warm start and a two-grid method for slow modes.</li>
 <li><strong>Continuation</strong> in a parameter or in the domain size, with restart. At folds see <a href="continuation.html">Continuation</a>.</li>
@@ -1219,15 +1342,15 @@
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/first_equilibrium.py">first_equilibrium.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/first_equilibrium.py">first_equilibrium.py</a></td>
 <td>find an equilibrium</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/first_stability.py">first_stability.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/first_stability.py">first_stability.py</a></td>
 <td>compute its growth rates</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/first_branch.py">first_branch.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/first_branch.py">first_branch.py</a></td>
 <td>follow it while a parameter changes</td>
 </tr>
 </tbody>
@@ -1368,32 +1491,32 @@
 <tr>
 <td>Equilibrium</td>
 <td><code>Tp</code> (length of the simulation; any value)</td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_eq.py">find_eq.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_eq.py">find_eq.py</a></td>
 </tr>
 <tr>
 <td>Traveling wave</td>
 <td><code>Rxsearch=True</code> and/or <code>Rzsearch=True</code>, first guess of the shift <code>ax</code> / <code>az</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_tw.py">find_tw.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_tw.py">find_tw.py</a></td>
 </tr>
 <tr>
 <td>Periodic orbit</td>
 <td><code>Tsearch=True</code>, first guess of the period <code>Tp</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_po.py">find_po.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_po.py">find_po.py</a></td>
 </tr>
 <tr>
 <td>Relative periodic orbit</td>
 <td><code>Tsearch=True</code> and a shift, e.g. <code>Rxsearch=True</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_rpo.py">find_rpo.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_rpo.py">find_rpo.py</a></td>
 </tr>
 <tr>
 <td>Long or unstable orbits</td>
 <td>the same, with <a href="ecs_solver.html#multiple-shooting">multiple shooting</a>: <code>MultiShootECSSolver</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_po_multishoot.py">find_po_multishoot.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_po_multishoot.py">find_po_multishoot.py</a></td>
 </tr>
 <tr>
 <td>Helical states in 3-D</td>
 <td>a <a href="symmetries.html#rotations-about-z-and-helical-screw-states">screw symmetry</a>: <code>solver.sigma = screw_symmetry(h)</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_helical.py">find_helical.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_helical.py">find_helical.py</a></td>
 </tr>
 </tbody>
 </table>
@@ -1410,12 +1533,12 @@
 <tr>
 <td>Follow a solution in a parameter</td>
 <td><a href="continuation.html"><code>Continuation</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/continuation.py">continuation.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/continuation.py">continuation.py</a></td>
 </tr>
 <tr>
 <td>Start new branches from unstable modes</td>
 <td><a href="stability.html#new-branches-from-unstable-modes"><code>load_unstable_modes</code>, <code>branch_guesses</code>, <code>search_branches</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_branches.py">find_branches.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_branches.py">find_branches.py</a></td>
 </tr>
 </tbody>
 </table>
@@ -1432,27 +1555,27 @@
 <tr>
 <td>Run a simulation</td>
 <td>the time stepper of the model</td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/simulate.py">simulate.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/simulate.py">simulate.py</a></td>
 </tr>
 <tr>
 <td>Find near-repeats in a simulation</td>
 <td><a href="tools.html#poincaré-sections-and-recurrence-search"><code>PoincareSection</code>, <code>recurrence_search</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/poincare_recurrence.py">poincare_recurrence.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/poincare_recurrence.py">poincare_recurrence.py</a></td>
 </tr>
 <tr>
 <td>Find slow or repeating moments in saved snapshots</td>
 <td><a href="tools.html#snapshot-series-recurrences-slow-points-and-visits"><code>load_snapshots</code>, <code>lag_distances</code>, <code>recurrences</code>, <code>slow_points</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/snapshot_analysis.py">snapshot_analysis.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/snapshot_analysis.py">snapshot_analysis.py</a></td>
 </tr>
 <tr>
 <td>Find the edge between two flow states</td>
 <td><a href="tools.html#edge-tracking"><code>EdgeTracker</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/edge_tracking.py">edge_tracking.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/edge_tracking.py">edge_tracking.py</a></td>
 </tr>
 <tr>
 <td>Move a state to another grid or box</td>
 <td><code>change_grid</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/change_grid.py">change_grid.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/change_grid.py">change_grid.py</a></td>
 </tr>
 </tbody>
 </table>
@@ -1469,12 +1592,12 @@
 <tr>
 <td>Find its symmetries, compare it with known solutions</td>
 <td><a href="symmetries.html#finding-the-symmetry-of-a-solution"><code>find_symmetries</code>, <code>nearest_solution</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_symmetry.py">find_symmetry.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_symmetry.py">find_symmetry.py</a></td>
 </tr>
 <tr>
 <td>Measure how a flow approaches and leaves it</td>
 <td><a href="tools.html#approach-to-and-escape-from-an-equilibrium"><code>reference_distances</code>, <code>exponential_rate</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/approach_escape.py">approach_escape.py</a>, <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/approach_escape_snapshots.py">approach_escape_snapshots.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/approach_escape.py">approach_escape.py</a>, <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/approach_escape_snapshots.py">approach_escape_snapshots.py</a></td>
 </tr>
 </tbody>
 </table>
@@ -1513,6 +1636,26 @@
 <td><code>PlaneCouette</code></td>
 <td>validated</td>
 <td>flow between two moving walls; the equilibria EQ1 to EQ10 checked against published values, see the <a href="plane_couette.html">complete example</a></td>
+</tr>
+<tr>
+<td><code>TaylorCouette</code></td>
+<td>validated</td>
+<td>flow between two turning cylinders; Taylor vortices and wavy vortices, see the <a href="taylor_couette.html">example</a></td>
+</tr>
+<tr>
+<td><code>PipeFlow</code></td>
+<td>validated</td>
+<td>flow through a round pipe, see the <a href="pipe_flow.html">example</a></td>
+</tr>
+<tr>
+<td><code>SphereFlow</code></td>
+<td>validated</td>
+<td>jets on the surface of a sphere, see the <a href="sphere_flow.html">example</a></td>
+</tr>
+<tr>
+<td><code>ShellConvection</code>, <code>BallConvection</code></td>
+<td>validated</td>
+<td>convection in a rotating shell or ball, see the <a href="rotating_convection.html">example</a></td>
 </tr>
 </tbody>
 </table>
@@ -1571,8 +1714,16 @@
 <td>adding your own model</td>
 </tr>
 <tr>
+<td><a href="domains.html">Domains</a></td>
+<td>disks, pipes, spheres, shells and balls</td>
+</tr>
+<tr>
 <td><a href="plane_couette.html">Complete example: plane Couette flow</a></td>
 <td>from the equations to a model checked against published results</td>
+</tr>
+<tr>
+<td>Complete examples in other domains</td>
+<td><a href="taylor_couette.html">cylinders</a>, <a href="pipe_flow.html">pipe</a>, <a href="sphere_flow.html">sphere</a>, <a href="rotating_convection.html">shell and ball</a></td>
 </tr>
 <tr>
 <td><a href="development.html">Code layout and tests</a></td>
@@ -1581,7 +1732,7 @@
 </tbody>
 </table>
 <h2 id="contributing">Contributing<a class="headerlink" href="#contributing" title="Permanent link">&para;</a></h2>
-<p>Questions, bug reports, corrections and new models are welcome. See <a href="https://github.com/duc-nguyen1410/decs/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+<p>Questions, bug reports, corrections and new models are welcome. See <a href="https://github.com/duc-nguyen1410/decs/blob/development/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
 <h2 id="how-to-cite">How to cite<a class="headerlink" href="#how-to-cite" title="Permanent link">&para;</a></h2>
 <p>If you use DECS, please cite the release with its DOI, <a href="https://doi.org/10.5281/zenodo.23441541">10.5281/zenodo.23441541</a>, or cite our paper:</p>
 <ul>
