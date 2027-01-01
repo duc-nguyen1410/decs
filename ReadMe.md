@@ -41,7 +41,7 @@ For example, some solutions identified in salt-finger convection include:
 - **All four solution types**, in 2-D and 3-D, in periodic boxes or between walls, and in [other domains](docs/domains.md) such as disks, pipes, spheres and balls. The solver works with any Dedalus model: a new problem is one Python class.
 - **Fast solves.** Preconditioners replace long simulations by single implicit time steps, or reduce their number (see [Techniques](#techniques)).
 - **Stability of every solution type**, with early stopping, warm start and a two-grid method for slow modes.
-- **Continuation** in a parameter or in the domain size, with restart. At folds see [Continuation](docs/continuation.md).
+- **Continuation** in a parameter or in the domain size, with restart. It can follow a branch around a fold, see [Continuation](docs/continuation.md#through-a-fold-pseudo-arclength).
 - **Symmetries:** impose one or several (reflections, shifts, rotations, screw symmetry), and find those of a solution.
 - **Tools for initial guesses:** Poincaré sections, recurrence search, multiple shooting, edge tracking, new branches from unstable modes.
 - **Parallel** with MPI. There is nothing to compile.

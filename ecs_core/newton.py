@@ -47,6 +47,8 @@ logger = logging.getLogger(__name__)
 # Size of the small change of x used for derivatives, relative to the size of x. A smaller change
 # drowns in round-off, a larger one is no longer linear. 1e-7 gave the smallest measured error.
 EPS_REL = 1e-7
+# The same for the parameter mu of a pseudo-arclength continuation.
+MU_REL = 1e-6
 
 # Earlier names of options. They still work, in params and as solver.<name>.
 OLD_NAMES = {'steady_dt': 'stokes_precond_dt', 'steady_krylov_dim': 'stokes_krylov_dim',
@@ -125,6 +127,7 @@ class ECSSolver:
         self.stokes_krylov_dim = option('stokes_krylov_dim', 200)
 
         # used by the solver itself
+        self.branch_step = None  # a continuation.BranchStep while mu is an unknown (part 4)
         self._stokes = False   # True while G is the single step of Stokes preconditioning
         self._recycle = None          # vectors kept for Krylov subspace recycling, of the flow map ...
         self._step_recycle = None     # ... and of the single step of Stokes preconditioning
@@ -175,7 +178,7 @@ class ECSSolver:
     # 2. The Newton loop
     # ==================================================================
     def solve(self, x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False,
-              Tp=20.0, ax=0.0, ay=0.0, az=0.0, turn=None):
+              Tp=20.0, ax=0.0, ay=0.0, az=0.0, turn=None, branch_step=None):
         """Find a solution, starting from the state x0.
 
         Tsearch                       True: search for the period Tp (periodic orbits)
@@ -183,6 +186,7 @@ class ECSSolver:
         Tp, ax, ay, az                first values; what is not searched stays fixed (shifts at 0)
         turn                          only in round domains: search for a wave that turns about the axis. The
                                       value is the first guess: the part of a full turn made in the time Tp
+        branch_step                   only for Continuation: search for a parameter mu of the model too (part 4)
 
         Returns (xi, success, residual norm, ||x||, properties of the flow)."""
         if turn is not None and self.model.angle_letter == 'x':
@@ -190,6 +194,7 @@ class ECSSolver:
         elif turn is not None:
             Rysearch, ay = True, turn
         self._set_unknowns(Tsearch, Rxsearch, Rysearch, Rzsearch, Tp, ax, ay, az)
+        self.branch_step = branch_step
         self._prepare_preconditioners()
         self._check_input(x0)
         if self.cfl_number:
@@ -234,7 +239,9 @@ class ECSSolver:
             self._report("Convergence achieved!")
             self._on_converged(xi)
         self._log.close()
-        return self._result(xi, success, norm)
+        result = self._result(xi, success, norm)
+        self.branch_step = None
+        return result
 
     def _set_unknowns(self, Tsearch, Rxsearch, Rysearch, Rzsearch, Tp, ax, ay, az):
         """Note what to search for, and the first values."""
@@ -250,6 +257,7 @@ class ECSSolver:
         # Recycling: two stores, because vectors of the single step do not fit the flow map. Vectors of
         # the last solve are still useful at the next point of a continuation, if xi has the same length
         size = self.model.size() + self.Tsearch + self.Rxsearch + self.Rysearch + self.Rzsearch
+        size += self.branch_step is not None
         if not self.keep_recycled or size != self._recycled_size:
             self._recycle, self._step_recycle = [
                 krylov.KrylovRecycle(self.krylov_recycle) if self.krylov_recycle else None for _ in range(2)]
@@ -364,12 +372,23 @@ class ECSSolver:
             flow part          dG/dx dx - dx + dG/dTp dTp + dG/dax dax + ...
             phase conditions   (dx/dp) . dx, one number for each searched parameter p
 
+        With a branch_step, v also has the change of mu: dG/dmu dmu is added to the flow part, and the
+        last number is the condition of the branch step.
+
         The derivatives with respect to the parameters are the same for every v, so they are
         computed only once, here."""
         N = self.model.size()
         x0, Tp, ax, ay, az = self.unpack_xi(xi)
         parameter_derivatives = [(self._map_derivative(name, x0, Gx), np.conj(self._derivative(name, x0)))
                                  for name in self._searched()]
+        step = self.branch_step
+        if step is not None:
+            # Changing mu builds the equations again, which is slow. So the model stays at mu + d_mu for all
+            # the products below: this changes them only by a relative amount of about MU_REL.
+            d_mu = MU_REL*np.linalg.norm(x0)
+            self._set_mu(xi[-1] + d_mu)
+            G_mu = self.return_map(x0, Tp, ax, ay, az)
+            dG_dmu, Gx = (G_mu - Gx)/d_mu, G_mu
 
         def multiply(v):
             dx = v[:N]
@@ -378,11 +397,18 @@ class ECSSolver:
             for i, (dG_dp, dx_dp) in enumerate(parameter_derivatives):
                 result[:N] += dG_dp*v[N+i]
                 result[N+i] = np.matmul(dx_dp, dx)
+            if step is not None:
+                result[:N] += dG_dmu*v[-1]
+                result[-1] = -step.along(dx, v[-1])
             return result
         return multiply
 
     # ==================================================================
-    # 4. The unknowns xi = [x, (Tp), (ax), (ay), (az)]
+    # 4. The unknowns xi = [x, (Tp), (ax), (ay), (az), (mu)]
+    #
+    # mu, a parameter of the model such as the Rayleigh number, is an unknown only in a pseudo-arclength
+    # continuation. self.branch_step (continuation.BranchStep) then gives the unit in which mu is
+    # stored in xi, and the one more equation that is needed.
     # ==================================================================
     def _searched(self):
         """Names of the searched parameters, in their order in xi."""
@@ -397,7 +423,8 @@ class ECSSolver:
             if value and name not in self._searched() and value != getattr(self, name):
                 logger.warning(f"pack_xi: {name} = {value} is not used, because {name} is not searched. "
                                f"The solver works with {name} = {getattr(self, name)}. Set it with the option '{name}'.")
-        return np.array(list(x) + [values[name] for name in self._searched()])
+        mu = [] if self.branch_step is None else [self.branch_step.guess]
+        return np.array(list(x) + [values[name] for name in self._searched()] + mu)
 
     def unpack_xi(self, xi):
         """xi -> (x, Tp, ax, ay, az). Parameters that are not searched keep their current value."""
@@ -408,9 +435,19 @@ class ECSSolver:
         return xi[:N], values['Tp'], values['ax'], values['ay'], values['az']
 
     def _sync_params(self, xi):
-        """Copy the period and the shifts from xi to self.Tp, self.ax, ... Returns x."""
+        """Copy the period and the shifts from xi to self.Tp, self.ax, ..., and mu to the model. Returns x."""
         x, self.Tp, self.ax, self.ay, self.az = self.unpack_xi(xi)
+        if self.branch_step is not None:
+            self._set_mu(xi[-1])
         return x
+
+    def _set_mu(self, scaled_mu):
+        """Give the model the parameter value of a branch step, unless it has it already."""
+        step = self.branch_step
+        mu = float(scaled_mu*step.unit)
+        if abs(mu - step.model_mu) > 1e-14*abs(mu):   # more than round-off
+            self.model.set_param(step.name, mu)
+            step.model_mu = mu
 
     # ==================================================================
     # 5. The map G and its derivatives
@@ -431,11 +468,16 @@ class ECSSolver:
         return symmetry.impose(self.model, x) if symmetry.is_nontrivial() else x
 
     def _evaluate(self, xi):
-        """(residual, G(x)) at xi. The entries of the phase conditions are zero."""
+        """(residual, G(x)) at xi. The entries of the phase conditions are zero. With a branch_step the
+        last entry says how far xi is from the distance ds."""
         x0, Tp, ax, ay, az = self.unpack_xi(xi)
+        if self.branch_step is not None:
+            self._set_mu(xi[-1])
         Gx = self.return_map(x0, Tp, ax, ay, az)
         residual = np.zeros_like(xi)
         residual[:self.model.size()] = -Gx + x0
+        if self.branch_step is not None:
+            residual[-1] = self.branch_step.condition(x0, xi[-1])
         return residual, Gx
 
     def residual(self, xi):

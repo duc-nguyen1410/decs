@@ -17,19 +17,21 @@ One step
 
 The first three points come from plain Newton solves at mu_start, mu_start + dmu and mu_start + 2 dmu.
 
-Two ways to measure the step
-----------------------------
+Three ways to take the step
+---------------------------
     natural     the step is a change of mu. Simple, but near a fold (a point where the branch turns
                 back in mu) the solution changes very much for a small change of mu.
     arclength   the step is a distance along the branch, which counts the change of the solution x and
                 the change of mu together. Where x changes fast, mu then changes slowly.
+    pseudo-arclength   the step is the same distance, but Newton finds mu too. Needed near a fold.
 
 The distance ds, called arclength, uses relative changes, so that x and mu can be added:
 
     ds^2 = (|dx| / |x|)^2 + (dmu / max(|mu|, |mu_ref|))^2
 
-In both cases the prediction fixes mu, and Newton then corrects only x (and the period and shifts). In
-the classical pseudo-arclength method mu is one more unknown of Newton; that is not done here.
+With the first two, the prediction fixes mu, and Newton corrects only x (and the period and shifts). Just
+beyond a fold there is no solution at the predicted mu, and Newton fails. With 'pseudo-arclength', mu is one
+more unknown of Newton, and the class BranchStep gives the one more equation that is needed.
 
 The period Tp and the shifts ax, ay, az, if searched, are predicted in the same way as x.
 
@@ -42,6 +44,7 @@ How to read this file
     5. Correct            the Newton solve
     6. The branch         the list of points found so far
     7. Restart            continue a run that has stopped
+    BranchStep            the extra unknown and equation of 'pseudo-arclength'
 
 docs/continuation.md shows how to use it.
 """
@@ -49,6 +52,7 @@ import os
 import logging
 import numpy as np
 from . import output
+from .multishoot import MultiShootECSSolver
 
 logger = logging.getLogger(__name__)
 
@@ -72,8 +76,13 @@ class Continuation:
         ECSSolver.keep_recycled = True  # with krylov_recycle: each point starts with the vectors of the last
         # main settings
         self.mu_name = p.get('mu_name', 'Lx')
-        self.continuation_type = p.get('continuation_type', 'arclength')  # 'natural' or 'arclength'
-        self.predictor = p.get('predictor', 'tangent')  # for 'arclength': 'tangent' or 'quadratic'
+        self.continuation_type = p.get('continuation_type', 'arclength')  # or 'natural', 'pseudo-arclength'
+        self.predictor = p.get('predictor', 'tangent')  # or 'quadratic'; not used by 'natural'
+        if self.continuation_type not in ('natural', 'arclength', 'pseudo-arclength'):
+            raise ValueError(f"Unknown continuation_type '{self.continuation_type}': use 'natural', 'arclength' "
+                             "or 'pseudo-arclength'.")
+        if self.continuation_type == 'pseudo-arclength' and isinstance(ECSSolver, MultiShootECSSolver):
+            raise ValueError("'pseudo-arclength' does not work with multiple shooting. Use ECSSolver.")
         self.odir = p.get('odir', './')
         # what to search for besides x, and first values (as in ECSSolver.solve)
         self.Tsearch = p.get('Tsearch', False)
@@ -168,9 +177,12 @@ class Continuation:
                 ds = self.ds_min
 
             mu_pred, x_pred, ds = self._choose_step(ds, ds_limit)
-            sol, success, res, norm, properties = self.step_continuation(x_pred, mu_pred)
+            branch_step = self._branch_step(x_pred, mu_pred)
+            sol, success, res, norm, properties = self.step_continuation(x_pred, mu_pred, branch_step)
 
             if success:
+                if branch_step is not None:
+                    mu_pred = float(sol[-1]*branch_step.unit)   # the value found by Newton
                 self._record(mu_pred, sol, norm, properties)
                 ds_actual = self._step_norm(self.x_history[-1], self.x_history[-2],
                                             self.mu_history[-1], self.mu_history[-2])
@@ -317,8 +329,17 @@ class Continuation:
     # ==================================================================
     # 5. Correct: the Newton solve
     # ==================================================================
-    def step_continuation(self, x_guess, mu_val):
-        """Solve at the parameter value mu_val, starting from x_guess. The files go to
+    def _branch_step(self, x_pred, mu_pred):
+        """The extra equation for a predicted point, or None if mu stays fixed."""
+        if self.continuation_type != 'pseudo-arclength':
+            return None
+        mu = self.mu_history[-1]
+        return BranchStep(self.mu_name, self.x_history[-1], mu, x_pred, mu_pred,
+                          mu_scale=max(abs(mu), self._mu_scale_min))
+
+    def step_continuation(self, x_guess, mu_val, branch_step=None):
+        """Solve at the parameter value mu_val, starting from x_guess. With a BranchStep, mu_val is only
+        the first guess and the solver finds mu too. The files go to
         odir/search-<isearch>/; the number isearch goes up by one only if the solve converges.
         Returns what ECSSolver.solve returns: (xi, success, residual norm, ||x||, properties)."""
         logger.info("")
@@ -332,7 +353,8 @@ class Continuation:
                                       Tp=self.Tp,
                                       ax=self.ax if self.Rxsearch else 0.0,
                                       ay=self.ay if self.Rysearch else 0.0,
-                                      az=self.az if self.Rzsearch else 0.0)
+                                      az=self.az if self.Rzsearch else 0.0,
+                                      branch_step=branch_step)
         if result[1]:
             self.isearch += 1
         return result
@@ -470,3 +492,38 @@ def quadratic_interpolate(xn, sn, snew):
     L1 = (snew - s[0])*(snew - s[2])/((s[1] - s[0])*(s[1] - s[2]))
     L2 = (snew - s[0])*(snew - s[1])/((s[2] - s[0])*(s[2] - s[1]))
     return L0*x[0] + L1*x[1] + L2*x[2]
+
+
+class BranchStep:
+    """One step of a pseudo-arclength continuation: what ECSSolver needs to search for mu too.
+
+    One more unknown needs one more equation. Let (x1, mu1) be the last point of the branch and (x2, mu2) the
+    predicted one. The new point must lie as far along the line between them as the prediction:
+
+        t . (x - x2, mu - mu2) = 0,        t = (x2 - x1, mu2 - mu1), scaled to length 1
+
+    Newton may move the point only at a right angle to this line. So it cannot slip back to points that are known,
+    and there is a solution also where the branch turns back in mu.
+
+    In xi, mu is stored in the unit mu_scale/|x1|. A relative change of mu then counts as much as the same relative
+    change of x, as in the arclength."""
+
+    def __init__(self, name, x1, mu1, x2, mu2, mu_scale):
+        """name: the parameter; (x1, mu1): the last point; (x2, mu2): the predicted point,
+        where the model is now; mu_scale: size of mu."""
+        self.name = name
+        self.unit = mu_scale/max(np.linalg.norm(x1), 1e-12)
+        self.guess = mu2/self.unit           # mu of the prediction, as stored in xi
+        self.x_guess = x2.copy()
+        dx, dmu = x2 - x1, (mu2 - mu1)/self.unit
+        length = np.sqrt(np.linalg.norm(dx)**2 + dmu**2)
+        self.t_x, self.t_mu = dx/length, dmu/length
+        self.model_mu = mu2                  # the value that the model has now; the solver keeps it up to date
+
+    def along(self, dx, dmu):
+        """How far a change (dx, dmu) goes along the line."""
+        return np.dot(self.t_x, dx) + self.t_mu*dmu
+
+    def condition(self, x, mu):
+        """The left side of the extra equation at the point (x, mu)."""
+        return self.along(x - self.x_guess, mu - self.guess)
