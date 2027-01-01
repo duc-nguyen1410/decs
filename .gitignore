@@ -26,3 +26,5 @@
 /verify_code
 /local_models
 /CLAUDE.md
+# Made by "pip install -e ."
+*.egg-info/
