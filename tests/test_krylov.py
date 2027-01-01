@@ -49,6 +49,29 @@ def test_hookstep_respects_radius():
     assert np.linalg.norm(w) <= 1e-2*(1 + 1e-6)
 
 
+@pytest.mark.parametrize('last', [0.55, 0.6])      # 0.6: A has a neutral direction
+@pytest.mark.parametrize('radius', [0.1, 5.0, 1e6])   # 1e6: the full step fits
+def test_hookstep_is_the_best_step_inside_the_radius(last, radius):
+    """Compared with a general optimiser."""
+    from scipy.optimize import minimize
+    A, right = slow_and_fast_modes(last=last), np.random.default_rng(3).standard_normal(200)
+    Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(lambda v: A @ v, right, kmax=30, radius=radius)
+    F, beta_e1 = H[:k+1, :k], beta*np.eye(k+1)[0]
+    best = minimize(lambda w: np.sum((F @ w + beta_e1)**2), np.full(k, 1e-3), method='SLSQP',
+                    jac=lambda w: 2*F.T @ (F @ w + beta_e1), options={'ftol': 1e-34, 'maxiter': 10000},
+                    constraints={'type': 'ineq', 'fun': lambda w: radius**2 - w @ w, 'jac': lambda w: -2*w})
+    assert np.linalg.norm(w) <= radius*(1 + 1e-9)
+    assert np.isclose(res_sq, np.sum((F @ w + beta_e1)**2), rtol=1e-9, atol=1e-20*beta**2)
+    assert np.isclose(res_sq, best.fun, rtol=1e-6, atol=1e-20*beta**2)
+    assert np.linalg.norm(w - best.x) < 1e-4*np.linalg.norm(best.x)
+
+
+def test_hookstep_survives_a_flow_that_blows_up():
+    H = np.full((4, 3), np.nan)
+    w, res_sq = krylov.hookstep(H, 1.0, 3, radius=1.0)
+    assert w.shape == (3,) and np.isnan(res_sq)
+
+
 def test_trust_region_grows_radius_after_good_limited_step():
     radius = 1.0   # full GMRES step has ||w|| ~ 15: limited, but reduces the residual > 1 %
     Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(matvec, b, kmax=n, radius=radius)

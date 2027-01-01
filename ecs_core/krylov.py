@@ -172,29 +172,31 @@ def orthogonalize(Q, k, v):
 # ----------------------------------------------------------------------
 def hookstep(H, beta, k, radius):
     """The best step inside the trust region: the w that makes ||H[:k+1, :k] w + beta e1||^2 smallest,
-    with ||w|| <= radius. Returns (w, this smallest value). Solved by SLSQP, a general optimiser of
-    scipy; this is cheap because w has only k entries."""
-    F = H[0:k+1, 0:k]
-    beta_e1 = np.zeros(k+1)
-    beta_e1[0] = beta
+    with ||w|| <= radius. Returns (w, this smallest value).
 
-    def squared_residual(w):
-        r = np.matmul(F, w) + beta_e1
-        return np.matmul(r, r)
+    With the singular value decomposition H = U D V^T and p = -beta U^T e1, the solution is
+    w = V (D p/(D^2 + mu)). mu = 0 gives the full step. If that is too long, mu > 0 is the number for
+    which ||w|| = radius."""
+    F = H[:k+1, :k]
+    if not np.isfinite(F).all():     # the flow blew up; an error here would stop process 0 alone
+        return np.zeros(k), np.nan
+    U, D, Vt = np.linalg.svd(F, full_matrices=False)
+    p = -beta*U[0]
+    # Singular values at the level of round-off belong to neutral directions: no step along them.
+    keep = D > k*np.finfo(float).eps*D[0]
+    D, Vt, p = D[keep], Vt[keep], p[keep]
 
-    def gradient(w):
-        return 2*np.matmul(np.matmul(np.transpose(F), F), w) + 2*np.matmul(np.transpose(F), beta_e1)
+    def length(mu):
+        return np.linalg.norm(D*p/(D**2 + mu))
 
-    # SLSQP keeps 'fun' >= 0
-    constraint = {'type': 'ineq',
-                  'fun': lambda w: radius*radius - np.matmul(np.transpose(w), w),
-                  'jac': lambda w: -2*w}
-    w0 = np.zeros(k)
-    w0[0] = 1e-3
-    result = scipy.optimize.minimize(squared_residual, w0, method='SLSQP', jac=gradient,
-                                     constraints=(constraint,),
-                                     options={'ftol': 1e-34, 'disp': False, 'maxiter': 100000000})
-    return result.x, result.fun
+    mu = 0.0
+    if length(0.0) > radius:
+        mu_max = 2*np.linalg.norm(D*p)/radius    # here the step is certainly short enough
+        mu = scipy.optimize.brentq(lambda m: 1/length(m) - 1/radius, 0.0, mu_max, xtol=1e-300, rtol=1e-14)
+    w = Vt.T @ (D*p/(D**2 + mu))
+    r = F @ w
+    r[0] += beta
+    return w, r @ r
 
 
 def linear_residual(H, beta, k):
