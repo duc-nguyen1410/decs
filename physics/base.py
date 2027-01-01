@@ -80,6 +80,20 @@ def available_memory():
         return float('inf')
 
 
+class _ReusedCommunicators(MPI.Cartcomm):
+    """The process grid of Dedalus, which makes each group of processes (a sub-communicator) only once.
+
+    Dedalus asks for a new group for almost every product in the equations and never releases it. MPI has
+    room for about 2000, so a continuation that builds the equations again at every point would stop with
+    "Too many communicators". The groups are used for one broadcast at a time, so they can be shared."""
+    def Sub(self, remain_dims):
+        groups = self.__dict__.setdefault('groups', {})
+        key = tuple(bool(keep) for keep in remain_dims)
+        if key not in groups:
+            groups[key] = super().Sub(remain_dims)
+        return groups[key]
+
+
 class _BuildOnInit(type):
     """Makes Model(...) build the equations after the last line of the model's own __init__.
 
@@ -89,6 +103,7 @@ class _BuildOnInit(type):
     def __call__(cls, *args, build=True, **kwargs):
         model = super().__call__(*args, **kwargs)
         if build:
+            model._reuse_communicators()
             model.build_problems()
         return model
 
@@ -244,7 +259,13 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         self.eq_fields_z = self.frame_velocity = None
         gc.collect()
         self.comm.Barrier()
+        self._reuse_communicators()
         self.build_problems()
+
+    def _reuse_communicators(self):
+        """Let the equations share their MPI communicators (see _ReusedCommunicators)."""
+        if not isinstance(self.dist.comm_cart, _ReusedCommunicators):
+            self.dist.comm_cart = _ReusedCommunicators(self.dist.comm_cart)
 
     def _set_box_size(self, name, value):
         """Put a new 'Lx', 'Ly', 'Lz' or 'Aspect' into self.bounds. 'Aspect' = Lx/Lz (= Ly/Lz in 3-D)

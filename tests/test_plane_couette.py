@@ -4,7 +4,9 @@ import numpy as np
 import pytest
 
 pytest.importorskip("dedalus.public")
+from mpi4py import MPI
 from physics import PlaneCouette, Symmetry
+from physics.base import _ReusedCommunicators
 
 
 @pytest.fixture(scope='module')
@@ -66,3 +68,13 @@ def test_symmetries_of_the_flow(model, flow, sigma):
     turned_first = model.flow_map(model.apply_symmetry(flow, sigma), 0.5)
     turned_last = model.apply_symmetry(model.flow_map(flow, 0.5), sigma)
     assert np.linalg.norm(turned_first - turned_last) < 1e-10*np.linalg.norm(flow)
+
+
+def test_communicators_are_reused(model):
+    """MPI has room for about 2000 communicators, so building the equations again must not make new ones."""
+    assert isinstance(model.dist.comm_cart, _ReusedCommunicators)
+    model.set_param('Lx', 5.0)          # a new grid and a new process grid
+    assert isinstance(model.dist.comm_cart, _ReusedCommunicators)
+    grid = _ReusedCommunicators(MPI.COMM_WORLD.Create_cart([1, 1]))
+    assert grid.Sub([1, 0]) is grid.Sub(np.array([1, 0]))
+    assert grid.Sub([0, 1]) is not grid.Sub([1, 0])
