@@ -674,6 +674,17 @@ These pages describe the development version, which is newer than release 0.2.0.
 </li>
       
         <li class="md-nav__item">
+  <a href="#through-a-fold-pseudo-arclength" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Through a fold: pseudo-arclength
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#restarting-a-continuation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1098,6 +1109,17 @@ These pages describe the development version, which is newer than release 0.2.0.
 </li>
       
         <li class="md-nav__item">
+  <a href="#through-a-fold-pseudo-arclength" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Through a fold: pseudo-arclength
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#restarting-a-continuation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1141,7 +1163,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <ol>
 <li><strong>Predict.</strong> Guess the next point of the branch from the last ones.</li>
 <li><strong>Adjust the step.</strong> Compute the residual of the guess. If it is above <code>guess_error_max</code>, Newton would probably fail: make the step shorter. If it is below <code>guess_error_min</code>, the step is needlessly short: make it longer.</li>
-<li><strong>Correct.</strong> Solve with <code>solver.solve</code> at the predicted <span class="arithmatex">\(\mu\)</span>, starting from the guess.</li>
+<li><strong>Correct.</strong> Solve with <code>solver.solve</code> at the predicted <span class="arithmatex">\(\mu\)</span>, starting from the guess. With <code>'pseudo-arclength'</code>, <span class="arithmatex">\(\mu\)</span> is corrected too.</li>
 <li><strong>Record.</strong> If Newton converged, save the point. If not, halve the step and try again. If this happens at the smallest step <code>ds_min</code>, the run stops with an error.</li>
 </ol>
 <p>It stops after <code>n_steps</code> points (the first three included), or once <span class="arithmatex">\(\mu\)</span> reaches or crosses <code>mu_target</code>. The files are listed in <a href="ecs_solver.html#output-files">Output files</a>.</p>
@@ -1201,12 +1223,12 @@ These pages describe the development version, which is newer than release 0.2.0.
 <tr>
 <td><code>continuation_type</code></td>
 <td><code>'arclength'</code></td>
-<td>how the step is measured: <code>'arclength'</code> or <code>'natural'</code>, see <a href="#natural-and-arclength-continuation">below</a></td>
+<td>how the step is taken: <code>'arclength'</code>, <code>'natural'</code> (<a href="#natural-and-arclength-continuation">below</a>) or <code>'pseudo-arclength'</code> (<a href="#through-a-fold-pseudo-arclength">through a fold</a>)</td>
 </tr>
 <tr>
 <td><code>predictor</code></td>
 <td><code>'tangent'</code></td>
-<td>with <code>'arclength'</code>: <code>'tangent'</code> (line through the last 2 points, a secant) or <code>'quadratic'</code> (parabola through the last 3 points)</td>
+<td>with <code>'arclength'</code> and <code>'pseudo-arclength'</code>: <code>'tangent'</code> (line through the last 2 points, a secant) or <code>'quadratic'</code> (parabola through the last 3 points)</td>
 </tr>
 <tr>
 <td><code>mu_ref</code></td>
@@ -1222,14 +1244,31 @@ These pages describe the development version, which is newer than release 0.2.0.
 </table>
 <p>A physical parameter can only be continued if the model stores it as a Dedalus field named <code>&lt;name&gt;_param</code> (e.g. <code>Ra_param</code>). Geometry parameters rebuild the domain.</p>
 <h2 id="natural-and-arclength-continuation">Natural and arclength continuation<a class="headerlink" href="#natural-and-arclength-continuation" title="Permanent link">&para;</a></h2>
-<p>The two types differ in how they measure the step <span class="arithmatex">\(ds\)</span>.</p>
+<p>These two types differ in how they measure the step <span class="arithmatex">\(ds\)</span>.</p>
 <ul>
 <li><strong>Natural</strong>: the step is a relative change of <span class="arithmatex">\(\mu\)</span>. The change of <span class="arithmatex">\(\mu\)</span> is <span class="arithmatex">\(ds \cdot \max(|\mu|, |\mu_{ref}|)\)</span>. This is simple, but near a <strong>fold</strong>, a point where the branch turns back in <span class="arithmatex">\(\mu\)</span>, the solution changes very much for a small change of <span class="arithmatex">\(\mu\)</span>.</li>
 <li><strong>Arclength</strong>: the step is a distance along the branch, which counts the change of the solution and of <span class="arithmatex">\(\mu\)</span> together:</li>
 </ul>
 <div class="arithmatex">\[ds^2 = \left(\frac{\lVert\Delta x\rVert}{\lVert x\rVert}\right)^2 + \left(\frac{\Delta\mu}{\max(|\mu|, |\mu_{ref}|)}\right)^2 .\]</div>
 <p>Where the solution changes fast, <span class="arithmatex">\(\mu\)</span> then changes slowly.</p>
-<p><strong>Folds.</strong> In both types the prediction fixes <span class="arithmatex">\(\mu\)</span>, and Newton corrects only the state and the searched period and shifts. (In the classical pseudo-arclength method, <span class="arithmatex">\(\mu\)</span> is one more unknown of Newton.) The natural and the <code>'tangent'</code> predictions always go on in the same direction of <span class="arithmatex">\(\mu\)</span>, so they cannot turn around at a fold. Only <code>'quadratic'</code> can predict that <span class="arithmatex">\(\mu\)</span> turns back. Near a fold, check that the new points are on the other part of the branch and not on the part you came from.</p>
+<p>In both types the prediction fixes <span class="arithmatex">\(\mu\)</span>, and Newton corrects only the state and the searched period and shifts.</p>
+<h2 id="through-a-fold-pseudo-arclength">Through a fold: pseudo-arclength<a class="headerlink" href="#through-a-fold-pseudo-arclength" title="Permanent link">&para;</a></h2>
+<p>Just beyond a fold there is no solution at the predicted <span class="arithmatex">\(\mu\)</span>. Newton then fails, the step is halved, and the run slows down or stops just before the fold. Use <code>'pseudo-arclength'</code> there:</p>
+<div class="highlight"><pre><span></span><code><span class="n">cont</span> <span class="o">=</span> <span class="n">Continuation</span><span class="p">(</span><span class="n">solver</span><span class="p">,</span> <span class="p">{</span><span class="s1">'mu_name'</span><span class="p">:</span> <span class="s1">'Ra'</span><span class="p">,</span> <span class="s1">'odir'</span><span class="p">:</span> <span class="s1">'ContRa/'</span><span class="p">,</span> <span class="s1">'Tp'</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">,</span>
+                             <span class="s1">'continuation_type'</span><span class="p">:</span> <span class="s1">'pseudo-arclength'</span><span class="p">,</span> <span class="s1">'predictor'</span><span class="p">:</span> <span class="s1">'quadratic'</span><span class="p">})</span>
+</code></pre></div>
+<p>Now Newton finds <span class="arithmatex">\(\mu\)</span> too. One more unknown needs one more equation: the new point must lie as far along the predicted direction as the prediction <span class="arithmatex">\((x_2, \mu_2)\)</span>,</p>
+<div class="arithmatex">\[t_x \cdot (x - x_2) + t_\mu (\mu - \mu_2) = 0 ,\]</div>
+<p>where <span class="arithmatex">\(t\)</span> is the direction from the last point to the prediction. Newton can therefore move the point only at a right angle to this direction. It can follow the branch where <span class="arithmatex">\(\mu\)</span> turns back, and it does not slip back to the points that are already known.</p>
+<p>The test problem <span class="arithmatex">\(s_t = \nabla^2 s + \lambda e^s\)</span> has a fold at <span class="arithmatex">\(\lambda = 3.5138\)</span>. In <a href="https://github.com/duc-nguyen1410/decs/blob/development/tests/test_folds.py"><code>tests/test_folds.py</code></a> this method follows it to the other part of the branch. With the same settings, <code>'arclength'</code> stays just below <span class="arithmatex">\(\lambda = 3.5\)</span>.</p>
+<p>In a 3-D flow, EQ7 of stratified plane Couette flow (Re 400, Pr 1, grid 32 x 32 x 35), the first two points beyond the fold at Ri = 0.0577 took 5 and 7 minutes on 8 processes. They differ from an independent computation with Channelflow by less than 6e-6 in Ri, at the same wall shear. From the same start, <code>'arclength'</code> had found no point after 17 minutes.</p>
+<ul>
+<li><strong>Cost.</strong> Each Newton step builds the equations at least twice more, because <span class="arithmatex">\(\mu\)</span> changes. Far from folds <code>'arclength'</code> is enough.</li>
+<li><strong>Box size.</strong> <code>'Lx'</code> and the other sizes work too, but they rebuild the whole domain each time.</li>
+<li><strong>Target.</strong> With <code>mu_target</code>, the run stops at the first crossing. Behind a fold, <span class="arithmatex">\(\mu\)</span> comes back: choose a target that is not passed on the way to the fold.</li>
+<li><strong>Not available</strong> with multiple shooting (<code>MultiShootECSSolver</code>).</li>
+<li><strong>Switching.</strong> To use it only near a fold, stop the run and <a href="#restarting-a-continuation">restart</a> it in the same folder with the other <code>continuation_type</code>.</li>
+</ul>
 <h2 id="restarting-a-continuation">Restarting a continuation<a class="headerlink" href="#restarting-a-continuation" title="Permanent link">&para;</a></h2>
 <p>A continuation that stopped or crashed can be resumed from its output directory. Create the model, solver and <code>Continuation</code> exactly as in the original run (same <code>odir</code>, <code>mu_name</code> and searched parameters), then call <code>restart_continuation</code> instead of <code>run_continuation</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="n">cont</span> <span class="o">=</span> <span class="n">Continuation</span><span class="p">(</span><span class="n">solver</span><span class="p">,</span> <span class="p">{</span><span class="s1">'mu_name'</span><span class="p">:</span> <span class="s1">'Lx'</span><span class="p">,</span> <span class="s1">'odir'</span><span class="p">:</span> <span class="s1">'ContLx/'</span><span class="p">,</span> <span class="s1">'Tp'</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">})</span>

@@ -1184,6 +1184,11 @@ These pages describe the development version, which is newer than release 0.2.0.
 <td>time step</td>
 </tr>
 <tr>
+<td><code>time_scheme</code></td>
+<td><code>'RK222'</code></td>
+<td><code>'RK222'</code> (second order, 2 stages) or <code>'RK443'</code> (third order, 4 stages). A step of <code>'RK443'</code> costs about twice as much, so it saves time only if it allows steps more than twice as large. Try both on your flow</td>
+</tr>
+<tr>
 <td><code>odir</code></td>
 <td><code>'sim_output/'</code></td>
 <td>output folder</td>

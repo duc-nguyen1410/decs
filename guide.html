@@ -1265,6 +1265,11 @@ These pages describe the development version, which is newer than release 0.2.0.
 <td>any</td>
 <td><code>krylov_recycle</code> with <code>gmres_rel_tol</code>; <a href="ecs_solver.html#multiple-shooting">multiple shooting</a> for long or unstable orbits</td>
 </tr>
+<tr>
+<td>Any of these, in a continuation</td>
+<td>any</td>
+<td>add <code>krylov_recycle</code>: each point starts with the vectors of the last one (<a href="preconditioning.html#along-a-branch">measured</a>)</td>
+</tr>
 </tbody>
 </table>
 <p>Starting values:</p>
@@ -1410,7 +1415,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tr>
 <tr>
 <td><code>krylov_recycle</code></td>
-<td>a second GMRES basis, and four per pair kept</td>
+<td>a second GMRES basis, and two per pair kept (four while new ones are added)</td>
 </tr>
 <tr>
 <td>Arnoldi</td>

@@ -2313,8 +2313,8 @@ python<span class="w"> </span>plane_couette.py
 <td>235</td>
 </tr>
 <tr>
-<td>EQ10</td>
-<td>349.8</td>
+<td>EQ10, EQ11</td>
+<td>348.2</td>
 <td>348</td>
 </tr>
 </tbody>
@@ -2322,7 +2322,8 @@ python<span class="w"> </span>plane_couette.py
 <!-- /BRANCHES -->
 
 <p>The last points lie close to the start, not exactly on it: there the two solutions of a pair are almost equal, and Newton's method finds it hard to tell them apart. DECS can end a little below the published value, because both numbers depend on the grid.</p>
-<p><strong>Where our lines end early.</strong> Upwards we followed EQ8 only to Re = 362: at larger Re, Newton's method did not converge on this grid. EQ10 stopped at Re = 349.8, a little before its start; we did not follow its partner EQ11.</p>
+<p><strong>Where our lines end early.</strong> Upwards we followed EQ8 only to Re = 362: at larger Re, Newton's method did not converge on this grid. EQ11 has reached Re = 376 so far, and its run goes on to 400, where the published D is 3.432.</p>
+<p><strong>Past the start with <code>'pseudo-arclength'</code>.</strong> The first run of EQ10, with the standard method <code>'arclength'</code>, stopped at Re = 349.8, a little before its start. We continued it with <code>'continuation_type': 'pseudo-arclength'</code>, which is made for such places (<a href="continuation.html">Continuation</a>). The next point was at Re = 348.2, and from there the branch goes up again as EQ11.</p>
 <p><strong>EQ9 starts in another way.</strong> It does not appear with a partner, but splits off from EQ4 and loses the symmetries <span class="arithmatex">\(s_1\)</span> and <span class="arithmatex">\(s_2\)</span>. We can see this in the solutions themselves:</p>
 <table>
 <thead>

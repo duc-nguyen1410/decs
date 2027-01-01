@@ -1291,7 +1291,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <li><strong>All four solution types</strong>, in 2-D and 3-D, in periodic boxes or between walls, and in <a href="domains.html">other domains</a> such as disks, pipes, spheres and balls. The solver works with any Dedalus model: a new problem is one Python class.</li>
 <li><strong>Fast solves.</strong> Preconditioners replace long simulations by single implicit time steps, or reduce their number (see <a href="#techniques">Techniques</a>).</li>
 <li><strong>Stability of every solution type</strong>, with early stopping, warm start and a two-grid method for slow modes.</li>
-<li><strong>Continuation</strong> in a parameter or in the domain size, with restart. At folds see <a href="continuation.html">Continuation</a>.</li>
+<li><strong>Continuation</strong> in a parameter or in the domain size, with restart. It can follow a branch around a fold, see <a href="continuation.html#through-a-fold-pseudo-arclength">Continuation</a>.</li>
 <li><strong>Symmetries:</strong> impose one or several (reflections, shifts, rotations, screw symmetry), and find those of a solution.</li>
 <li><strong>Tools for initial guesses:</strong> Poincaré sections, recurrence search, multiple shooting, edge tracking, new branches from unstable modes.</li>
 <li><strong>Parallel</strong> with MPI. There is nothing to compile.</li>
