@@ -70,6 +70,7 @@ python -m pytest tests
 - `test_poincare.py`: Poincaré crossings and recurrences of a toy limit cycle.
 - `test_multishoot.py`: multiple shooting (one segment equals single shooting exactly; Jacobian against finite differences).
 - `test_edge.py`: edge tracking on a bistable toy model with a known edge state.
+- `test_folds.py`: continuation around a fold on an equation with a known exact solution (Bratu), with both predictors, Stokes preconditioning, a changing box size and a restart.
 - `test_branches.py`: reading unstable modes (real and complex), branch guesses and the classification of Newton results.
 - `test_tools.py`: snapshot reading, batched distances of a snapshot series (against `shifted_distance`), recurrences, slow points and `symmetry_distance`.
 - `test_salt_finger_fraser.py`: `SaltFingerFraser` against `SaltFinger` after unit conversion (flow map, fluxes, parameter update, EVP); reduced models: LPN and IFSC against the `SaltFinger` options, no mean flow in IFSC, inertia-free fluctuations and the mean-flow equation of MIFSC.
