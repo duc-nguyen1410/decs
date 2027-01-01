@@ -100,6 +100,10 @@ def gmres_hookstep(matvec, b, kmax, radius, kmin=1, min_error=0.0, comm=None, re
         Q = np.zeros((b.size, kmax+1), order='F')  # by columns: orthogonalize is several times faster
         H = np.zeros((kmax+1, kmax))
         Q[:, 0] = r/beta if beta > 0 else r
+        # u is normal to all columns of H[:k+1, :k], with u[0] = 1. The part of beta e1 that no w can
+        # remove lies along u, so the relative residual is 1/||u||. Each vector adds one entry to u.
+        u = np.zeros(kmax+1)
+        u[0] = 1.0
         precondition = reuse.preconditioner() if reuse is not None else None
         if precondition is not None:
             P = np.zeros((b.size, kmax), order='F')
@@ -124,7 +128,13 @@ def gmres_hookstep(matvec, b, kmax, radius, kmin=1, min_error=0.0, comm=None, re
             if not closed:
                 Q[:, k] = v/h[k]
             if rel_tol is not None:
-                rel = linear_residual(H, beta, k)
+                if not closed:
+                    u[k] = -np.dot(h[:k], u[:k])/h[k]
+                    rel = 1/np.linalg.norm(u[:k+1])
+                # If A has a neutral direction, round-off can make this quick value too small, but not
+                # too large. So the slower linear_residual has to confirm it before GMRES stops.
+                if closed or rel < rel_tol:
+                    rel = linear_residual(H, beta, k)
                 logger.info(f"GMRES iteration {k}, relative residual: {rel:.5e}")
                 stop = kmin <= k and rel < rel_tol
             stop = stop or closed

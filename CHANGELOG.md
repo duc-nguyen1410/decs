@@ -8,6 +8,7 @@
 
 - Fixed: `stokes_precond_dt` with a searched shift gave a wrong wave, which the flow map then rejected, if a model had linear terms on the right-hand side of its equations. No model of 0.2.0 has such terms. Models with a constant force are now allowed too, also in `stability_method='stokes'`.
 - `krylov_recycle` now helps along a whole branch: `Continuation` keeps the stored vectors from one point to the next, and they are also used with `stokes_precond_dt` alone. Preparing them is about 20 times faster. See [the measurements](docs/preconditioning.md#along-a-branch).
+- GMRES with `gmres_rel_tol` or `stokes_precond_dt` is faster when it needs many vectors: the test that stops it solved a growing least-squares problem after every vector (0.6 s each at 1000 vectors) and now only when GMRES is about to stop.
 - Fixed: long continuations on several processes stopped with "Too many communicators" when the parameter is in `rebuild_params` or is a box size. Each new point made about 60 MPI communicators that were never released; now they are made once and shared.
 - `pack_xi` warns when a run length or shift that you give is not used. The solver takes these values from its options or from the last `solve`, so `solver.stability(solver.pack_xi(x, 5.0))` silently used the default 0.2.
 
