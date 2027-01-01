@@ -1256,7 +1256,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 \]</div>
 <p>The wall is cold (<span class="arithmatex">\(T=0\)</span>) and has no friction. Note the factor 2 in front of the rotation: it is in the equations of the shell and not in those of the ball. <span class="arithmatex">\(E\)</span> and <span class="arithmatex">\(Ra\)</span> have different definitions, too. This is the most common mistake in such a comparison.</p>
 <h2 id="2-the-models">2. The models<a class="headerlink" href="#2-the-models" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">ShellConvection</span><span class="p">,</span> <span class="n">BallConvection</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">ShellConvection</span><span class="p">,</span> <span class="n">BallConvection</span>
 
 <span class="n">shell</span> <span class="o">=</span> <span class="n">ShellConvection</span><span class="p">({</span><span class="s1">'E'</span><span class="p">:</span> <span class="mf">1e-3</span><span class="p">,</span> <span class="s1">'Ra'</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">,</span> <span class="s1">'Pr'</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s1">'eta'</span><span class="p">:</span> <span class="mf">0.35</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">2e-4</span><span class="p">},</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>
 <span class="n">ball</span> <span class="o">=</span> <span class="n">BallConvection</span><span class="p">({</span><span class="s1">'E'</span><span class="p">:</span> <span class="mf">3e-4</span><span class="p">,</span> <span class="s1">'Ra'</span><span class="p">:</span> <span class="mf">95.0</span><span class="p">,</span> <span class="s1">'Pr'</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">2e-4</span><span class="p">},</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>
@@ -1377,7 +1377,7 @@ angular velocity  25.942   (benchmark: 25.942)
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/physics/rotating_convection.py"><code>physics/rotating_convection.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/rotating_convection.py"><code>decs/physics/rotating_convection.py</code></a></td>
 <td>both models</td>
 </tr>
 <tr>

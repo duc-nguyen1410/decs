@@ -1104,13 +1104,16 @@ These pages describe the development version, which is newer than release 0.2.0.
 <h2 id="where-to-start-reading">Where to start reading<a class="headerlink" href="#where-to-start-reading" title="Permanent link">&para;</a></h2>
 <ol>
 <li><a href="how_newton_works.html">How DECS finds a solution</a>: the main idea, in plain words.</li>
-<li><code>ecs_core/newton.py</code>: the solver. Its first lines tell how to read the file.</li>
-<li><code>physics/base.py</code> and <code>physics/salt_finger.py</code>: what a flow model is, and a complete one.</li>
-<li><code>ecs_core/stability.py</code> and <code>ecs_core/continuation.py</code>: what can be done with a solution.</li>
+<li><code>decs/ecs_core/newton.py</code>: the solver. Its first lines tell how to read the file.</li>
+<li><code>decs/physics/base.py</code> and <code>decs/physics/salt_finger.py</code>: what a flow model is, and a complete one.</li>
+<li><code>decs/ecs_core/stability.py</code> and <code>decs/ecs_core/continuation.py</code>: what can be done with a solution.</li>
 </ol>
 <p>Each file starts with a short text that says what it is for. Most functions say what goes in and what comes out.</p>
 <h2 id="package-layout">Package layout<a class="headerlink" href="#package-layout" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>physics/                    physical models (Dedalus problems)
+<div class="highlight"><pre><span></span><code>decs/__init__.py                 from decs import ECSSolver, Continuation
+physics.py, ecs_core.py, tools.py   the names before 0.3.0; each stands for the package in decs/
+
+decs/physics/                    physical models (Dedalus problems)
   base.py                   FluidModel: state &lt;-&gt; vector, time integration, derivatives
   domain.py                 the directions of a domain, read from the Dedalus bases: periodic, angle, wall
   state_io.py               save_state / load_state (.h5, .nc)
@@ -1125,7 +1128,7 @@ These pages describe the development version, which is newer than release 0.2.0.
   pipe_flow.py              PipeFlow
   sphere_flow.py            SphereFlow: surface of a sphere
   rotating_convection.py    ShellConvection, BallConvection
-ecs_core/                   ECS solver
+decs/ecs_core/                   ECS solver
   newton.py                 ECSSolver: Newton-Krylov hookstep solver
   multishoot.py             MultiShootECSSolver: multiple shooting for PO / RPO
   krylov.py                 GMRES, hookstep and trust region (pure numpy)
@@ -1136,7 +1139,7 @@ ecs_core/                   ECS solver
   stokes_stability.py       Stokes-preconditioned eigenvalue solver (experimental, 2-D equilibria)
   continuation.py           Continuation: natural / pseudo-arclength continuation
   output.py                 logs, CSV and parameter files
-tools/                      tools around the solver (need only a model)
+decs/tools/                      tools around the solver (need only a model)
   poincare.py               PoincareSection, recurrence_search: initial guesses for PO / RPO
   edge.py                   EdgeTracker: edge tracking by bisection
   symmetry_search.py        find_symmetries, symmetry_distance, nearest_solution
@@ -1162,6 +1165,7 @@ docs/                       documentation
 <li><code>test_poincare.py</code>: Poincaré crossings and recurrences of a toy limit cycle.</li>
 <li><code>test_multishoot.py</code>: multiple shooting (one segment equals single shooting exactly; Jacobian against finite differences).</li>
 <li><code>test_edge.py</code>: edge tracking on a bistable toy model with a known edge state.</li>
+<li><code>test_old_names.py</code>: scripts with the names before 0.3.0 (<code>physics</code>, <code>ecs_core</code>, <code>tools</code>) still run, and get the same classes.</li>
 <li><code>test_folds.py</code>: continuation around a fold on an equation with a known exact solution (Bratu), with both predictors, Stokes preconditioning, a changing box size and a restart.</li>
 <li><code>test_branches.py</code>: reading unstable modes (real and complex), branch guesses and the classification of Newton results.</li>
 <li><code>test_tools.py</code>: snapshot reading, batched distances of a snapshot series (against <code>shifted_distance</code>), recurrences, slow points and <code>symmetry_distance</code>.</li>

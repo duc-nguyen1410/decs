@@ -1074,62 +1074,62 @@ These pages describe the development version, which is newer than release 0.2.0.
 <tr>
 <td><a href="#salt-fingers-saltfinger"><code>SaltFinger</code></a></td>
 <td>salt fingers, periodic box</td>
-<td><code>physics/salt_finger.py</code></td>
+<td><code>decs/physics/salt_finger.py</code></td>
 <td>validated</td>
 </tr>
 <tr>
 <td><a href="#salt-fingers-in-units-of-the-finger-width-saltfingerfraser"><code>SaltFingerFraser</code></a></td>
 <td>the same in other units, with reduced models</td>
-<td><code>physics/salt_finger_fraser.py</code></td>
+<td><code>decs/physics/salt_finger_fraser.py</code></td>
 <td>validated</td>
 </tr>
 <tr>
 <td><a href="#thermohaline-shear-instability-thermohalineshear"><code>ThermohalineShear</code></a></td>
 <td>diffusive layering with a background shear, periodic box</td>
-<td><code>physics/thermohaline_shear.py</code></td>
+<td><code>decs/physics/thermohaline_shear.py</code></td>
 <td>validated</td>
 </tr>
 <tr>
 <td><a href="#magnetoconvection-boundedquasistaticmagnetoconvection"><code>BoundedQuasiStaticMagnetoConvection</code></a></td>
 <td>convection in a magnetic field, between walls</td>
-<td><code>physics/magneto.py</code></td>
+<td><code>decs/physics/magneto.py</code></td>
 <td>validated</td>
 </tr>
 <tr>
 <td><a href="plane_couette.html"><code>PlaneCouette</code></a></td>
 <td>flow between two moving walls</td>
-<td><code>physics/plane_couette.py</code></td>
+<td><code>decs/physics/plane_couette.py</code></td>
 <td>validated</td>
 </tr>
 <tr>
 <td><a href="#taylor-couette-flow-taylorcouette"><code>TaylorCouette</code></a></td>
 <td>flow between two turning cylinders</td>
-<td><code>physics/taylor_couette.py</code></td>
+<td><code>decs/physics/taylor_couette.py</code></td>
 <td>validated</td>
 </tr>
 <tr>
 <td><a href="pipe_flow.html"><code>PipeFlow</code></a></td>
 <td>flow through a round pipe</td>
-<td><code>physics/pipe_flow.py</code></td>
+<td><code>decs/physics/pipe_flow.py</code></td>
 <td>validated</td>
 </tr>
 <tr>
 <td><a href="sphere_flow.html"><code>SphereFlow</code></a></td>
 <td>jets on the surface of a sphere</td>
-<td><code>physics/sphere_flow.py</code></td>
+<td><code>decs/physics/sphere_flow.py</code></td>
 <td>validated</td>
 </tr>
 <tr>
 <td><a href="rotating_convection.html"><code>ShellConvection</code>, <code>BallConvection</code></a></td>
 <td>convection in a rotating shell or ball</td>
-<td><code>physics/rotating_convection.py</code></td>
+<td><code>decs/physics/rotating_convection.py</code></td>
 <td>validated</td>
 </tr>
 </tbody>
 </table>
 <h2 id="creating-a-model">Creating a model<a class="headerlink" href="#creating-a-model" title="Permanent link">&para;</a></h2>
-<p>All models are imported from the <code>physics</code> package and take the same arguments:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SaltFinger</span>
+<p>All models are imported from <code>decs.physics</code> and take the same arguments:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SaltFinger</span>
 <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'Ra'</span><span class="p">:</span> <span class="mf">1e5</span><span class="p">,</span> <span class="s1">'Pr'</span><span class="p">:</span> <span class="mf">7.0</span><span class="p">,</span> <span class="s1">'tau'</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">,</span> <span class="s1">'Rrho'</span><span class="p">:</span> <span class="mf">40.0</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">2e-4</span><span class="p">}</span>
 <span class="n">model</span> <span class="o">=</span> <span class="n">SaltFinger</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">),</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">0.6</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="n">bounded</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">dealias</span><span class="o">=</span><span class="mi">3</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="n">build</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </code></pre></div>
@@ -1220,7 +1220,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <h1 id="double-diffusive-convection">Double-diffusive convection<a class="headerlink" href="#double-diffusive-convection" title="Permanent link">&para;</a></h1>
 <p>Two things change the density of the fluid, temperature and salinity, and they diffuse at different speeds. This alone can drive a flow.</p>
 <p>Each model splits the flow into a fixed <strong>base state</strong> (<span class="arithmatex">\(\boldsymbol{U}_b, T_b, S_b\)</span>) and the <strong>deviations</strong> from it: velocity <span class="arithmatex">\(\boldsymbol{u}\)</span>, temperature <span class="arithmatex">\(\theta\)</span>, salinity <span class="arithmatex">\(s\)</span> and pressure <span class="arithmatex">\(p\)</span>. The deviations are what DECS computes, saves and plots. The vertical velocity is <span class="arithmatex">\(w\)</span>, and <span class="arithmatex">\(\mathbf{e}_z\)</span> points upwards.</p>
-<p>All double-diffusive models share the class <code>DoubleDiffusion</code> (<code>physics/double_diffusion_base.py</code>), which creates the box and the fields. The state vector is <code>u</code>, <code>te</code> (<span class="arithmatex">\(\theta\)</span>), <code>sa</code> (<span class="arithmatex">\(s\)</span>), in this order.</p>
+<p>All double-diffusive models share the class <code>DoubleDiffusion</code> (<code>decs/physics/double_diffusion_base.py</code>), which creates the box and the fields. The state vector is <code>u</code>, <code>te</code> (<span class="arithmatex">\(\theta\)</span>), <code>sa</code> (<span class="arithmatex">\(s\)</span>), in this order.</p>
 <p>Four parameters occur in several models:</p>
 <div class="arithmatex">\[
 Ra=\frac{g\beta_T \Delta T^{*} H^{3}}{\kappa_T\nu}, \quad Pr=\frac{\nu}{\kappa_T}, \quad \tau=\frac{\kappa_S}{\kappa_T}, \quad R_\rho=\frac{\beta_T\Delta T^{*}}{\beta_S\Delta S^{*}}
@@ -1250,7 +1250,7 @@ Ra=\frac{g\beta_T \Delta T^{*} H^{3}}{\kappa_T\nu}, \quad Pr=\frac{\nu}{\kappa_T
 <li><code>'temperature_feedback'</code>: the temperature equation becomes the steady balance <span class="arithmatex">\(w = \nabla^2\theta\)</span>.</li>
 </ul>
 <p><strong>Flow properties</strong> (<code>model.get_flow_properties()</code>): the fluxes <code>Ft</code> <span class="arithmatex">\(=\langle w\theta\rangle\)</span> and <code>Fs</code> <span class="arithmatex">\(=\langle ws\rangle\)</span>, the Nusselt and Sherwood numbers <code>Nu</code> and <code>Sh</code>, the viscous dissipation <code>D</code>, and the kinetic energy input by buoyancy <code>I</code>, with its parts from temperature <code>I_t</code> and salinity <code>I_s</code>.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SaltFinger</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SaltFinger</span>
 <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'Ra'</span><span class="p">:</span> <span class="mf">1e5</span><span class="p">,</span> <span class="s1">'Pr'</span><span class="p">:</span> <span class="mf">7.0</span><span class="p">,</span> <span class="s1">'tau'</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">,</span> <span class="s1">'Rrho'</span><span class="p">:</span> <span class="mf">40.0</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">2e-4</span><span class="p">,</span> <span class="s1">'ext'</span><span class="p">:</span> <span class="s1">'.nc'</span><span class="p">}</span>
 <span class="n">model</span> <span class="o">=</span> <span class="n">SaltFinger</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">),</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">0.6</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
 </code></pre></div>
@@ -1292,8 +1292,8 @@ Ra=\frac{g\beta_T \Delta T^{*} H^{3}}{\kappa_T\nu}, \quad Pr=\frac{\nu}{\kappa_T
 </tr>
 </tbody>
 </table>
-<p>The flow properties have the same names as in <code>SaltFinger</code>. The top of <code>physics/salt_finger_fraser.py</code> gives the units, the equation numbers in the paper and the conversion to <code>SaltFinger</code>.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SaltFingerFraser</span>
+<p>The flow properties have the same names as in <code>SaltFinger</code>. The top of <code>decs/physics/salt_finger_fraser.py</code> gives the units, the equation numbers in the paper and the conversion to <code>SaltFinger</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SaltFingerFraser</span>
 <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'Sc'</span><span class="p">:</span> <span class="mf">700.0</span><span class="p">,</span> <span class="s1">'tau'</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">,</span> <span class="s1">'eps'</span><span class="p">:</span> <span class="mf">1.5</span><span class="p">,</span> <span class="s1">'model'</span><span class="p">:</span> <span class="s1">'IFSC'</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">1e-3</span><span class="p">}</span>
 <span class="n">model</span> <span class="o">=</span> <span class="n">SaltFingerFraser</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">64</span><span class="p">),</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">))</span>
 </code></pre></div>
@@ -1338,7 +1338,7 @@ Ra=\frac{g\beta_T \Delta T^{*} H^{3}}{\kappa_T\nu}, \quad Pr=\frac{\nu}{\kappa_T
 </tbody>
 </table>
 <p><strong>Flow properties:</strong> as in <code>SaltFinger</code>, and <code>I_shear</code>, the kinetic energy input by the background shear. <code>D</code> is the dissipation of the deviation <span class="arithmatex">\(\boldsymbol{u}\)</span> only.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThermohalineShear</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThermohalineShear</span>
 <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'Pe'</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">,</span> <span class="s1">'Ri'</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s1">'Pr'</span><span class="p">:</span> <span class="mf">7.0</span><span class="p">,</span> <span class="s1">'Lambda'</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">,</span> <span class="s1">'tau'</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">1e-4</span><span class="p">}</span>
 <span class="n">model</span> <span class="o">=</span> <span class="n">ThermohalineShear</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">),</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
 </code></pre></div>
@@ -1361,7 +1361,7 @@ Ra=\frac{g\beta_T \Delta T^{*} H^{3}}{\kappa_T\nu}, \quad Pr=\frac{\nu}{\kappa_T
 \]</div>
 <p>Options (default <code>False</code>):</p>
 <ul>
-<li><code>'scale_Ra_c'</code>: <code>Ra</code> is given in units of the critical Rayleigh number <span class="arithmatex">\(Ra_c(Q)\)</span> at which convection starts (<code>critical_rayleigh</code> in <code>physics/magneto.py</code>). In the equations, <span class="arithmatex">\(Ra\)</span> is then <code>Ra</code> <span class="arithmatex">\(\times Ra_c\)</span>.</li>
+<li><code>'scale_Ra_c'</code>: <code>Ra</code> is given in units of the critical Rayleigh number <span class="arithmatex">\(Ra_c(Q)\)</span> at which convection starts (<code>critical_rayleigh</code> in <code>decs/physics/magneto.py</code>). In the equations, <span class="arithmatex">\(Ra\)</span> is then <code>Ra</code> <span class="arithmatex">\(\times Ra_c\)</span>.</li>
 <li><code>'stress-free'</code>: type of the walls, as follows.</li>
 </ul>
 <p><strong>Boundary conditions</strong> at both walls:</p>
@@ -1393,7 +1393,7 @@ Ra=\frac{g\beta_T \Delta T^{*} H^{3}}{\kappa_T\nu}, \quad Pr=\frac{\nu}{\kappa_T
 </table>
 <p><strong>Flow properties:</strong> the Nusselt number at the bottom wall <code>Nu_p</code>, the size of the temperature deviation <code>L2_temp</code> <span class="arithmatex">\(=\langle\theta^2\rangle^{1/2}\)</span>, the viscous dissipation <code>D</code>, the kinetic energy input by buoyancy <code>I</code>, and the work of the Lorentz force <code>I_j</code>.</p>
 <p>In 2-D simulations <code>Nu</code> and <code>Re</code> agree with Bader &amp; Zhu (2023) within 0.4 % and 0.8 %.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundedQuasiStaticMagnetoConvection</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundedQuasiStaticMagnetoConvection</span>
 <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'Ra'</span><span class="p">:</span> <span class="mf">2.0</span><span class="p">,</span> <span class="s1">'Pr'</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s1">'Q'</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">,</span> <span class="s1">'scale_Ra_c'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'stress-free'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">5e-3</span><span class="p">}</span>
 <span class="n">model</span> <span class="o">=</span> <span class="n">BoundedQuasiStaticMagnetoConvection</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">32</span><span class="p">),</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="n">bounded</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </code></pre></div>
@@ -1412,7 +1412,7 @@ Ra=\frac{g\beta_T \Delta T^{*} H^{3}}{\kappa_T\nu}, \quad Pr=\frac{\nu}{\kappa_T
 <p><strong>Parameters:</strong> the Reynolds numbers <code>Re_i</code> and <code>Re_o</code> (speed of the cylinder times <span class="arithmatex">\(d/\nu\)</span>; opposite signs if they turn in opposite directions) and the radius ratio <code>eta</code> <span class="arithmatex">\(=r_i/r_o\)</span>. <code>eta</code> fixes the grid and cannot be changed by <code>set_param</code>.</p>
 <p><strong>Boundary conditions:</strong> <span class="arithmatex">\(\boldsymbol{u}=0\)</span> at both cylinders, periodic along the axis.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">TaylorCouette</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">TaylorCouette</span>
 
 <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'Re_i'</span><span class="p">:</span> <span class="mf">106.066</span><span class="p">,</span> <span class="s1">'Re_o'</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s1">'eta'</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">2e-3</span><span class="p">}</span>
 <span class="n">model</span> <span class="o">=</span> <span class="n">TaylorCouette</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>                       <span class="c1"># 2-D: 32 angles, 16 radii</span>

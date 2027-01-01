@@ -1310,11 +1310,11 @@ These pages describe the development version, which is newer than release 0.2.0.
 <p>If you also want to change DECS, use your copy of step 3 instead. In the folder of DECS, with the Dedalus environment active:</p>
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
 </code></pre></div>
-<p>Then <code>from physics import ...</code> and <code>from ecs_core import ...</code> work in every script, and changes to the code count at once. Your own equations can stay in your own folder: see <a href="new_problem.html#keep-your-model-outside-decs">Keep your model outside DECS</a>. The names <code>physics</code>, <code>ecs_core</code> and <code>tools</code> are then taken, so do not use them for folders of your own.</p>
+<p>The installed package is called <code>dedalus-ecs</code> in the list of pip, and <code>decs</code> in your scripts. Then <code>from decs import ...</code> and <code>from decs.physics import ...</code> work in every script, and changes to the code count at once. Your own equations can stay in your own folder: see <a href="new_problem.html#keep-your-model-outside-decs">Keep your model outside DECS</a>. The names <code>physics</code>, <code>ecs_core</code> and <code>tools</code> are then taken, so do not use them for folders of your own.</p>
 <h2 id="quick-start">Quick start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
 <p>This script finds an equilibrium of salt-finger convection. It starts from a stored solution that was made 5 % too strong, and Newton's method corrects it:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SaltFinger</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">ecs_core</span><span class="w"> </span><span class="kn">import</span> <span class="n">ECSSolver</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SaltFinger</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decs</span><span class="w"> </span><span class="kn">import</span> <span class="n">ECSSolver</span>
 
 <span class="c1"># the flow, on a 128 x 128 grid</span>
 <span class="n">model</span> <span class="o">=</span> <span class="n">SaltFinger</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s1">'Ra'</span><span class="p">:</span> <span class="mf">1e5</span><span class="p">,</span> <span class="s1">'Pr'</span><span class="p">:</span> <span class="mf">7.0</span><span class="p">,</span> <span class="s1">'tau'</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">,</span> <span class="s1">'Rrho'</span><span class="p">:</span> <span class="mf">40.0</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">2e-4</span><span class="p">},</span>
@@ -1601,7 +1601,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tr>
 </tbody>
 </table>
-<p>The solver classes come from <code>ecs_core</code>, the models from <code>physics</code>, and all other functions from <code>tools</code>, e.g. <code>from tools import PoincareSection, find_symmetries</code>.</p>
+<p>The solver classes come from <code>decs</code>, the models from <code>decs.physics</code>, and all other functions from <code>decs.tools</code>, e.g. <code>from decs.tools import PoincareSection, find_symmetries</code>.</p>
 <h2 id="models">Models<a class="headerlink" href="#models" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1659,7 +1659,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tr>
 </tbody>
 </table>
-<p>All models are imported from the package, e.g. <code>from physics import SaltFinger</code>.</p>
+<p>All models are imported from the package, e.g. <code>from decs.physics import SaltFinger</code>.</p>
 <h2 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

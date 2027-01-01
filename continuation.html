@@ -1148,9 +1148,9 @@ These pages describe the development version, which is newer than release 0.2.0.
 
 
 <h1 id="parameter-continuation">Parameter continuation<a class="headerlink" href="#parameter-continuation" title="Permanent link">&para;</a></h1>
-<p>Continuation follows a solution while a parameter of the problem changes, such as the Rayleigh number or the width of the box. Use it when you have one converged solution and want the whole branch. The code is <a href="https://github.com/duc-nguyen1410/decs/blob/development/ecs_core/continuation.py"><code>ecs_core/continuation.py</code></a>.</p>
+<p>Continuation follows a solution while a parameter of the problem changes, such as the Rayleigh number or the width of the box. Use it when you have one converged solution and want the whole branch. The code is <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/ecs_core/continuation.py"><code>decs/ecs_core/continuation.py</code></a>.</p>
 <p>A solution at one value of the parameter <span class="arithmatex">\(\mu\)</span> is a good first guess for a value nearby. So the code changes <span class="arithmatex">\(\mu\)</span> in small steps and solves again after each one. The solutions found in this way form a curve, the <strong>branch</strong>.</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">ecs_core</span><span class="w"> </span><span class="kn">import</span> <span class="n">Continuation</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs</span><span class="w"> </span><span class="kn">import</span> <span class="n">Continuation</span>
 
 <span class="c1"># model and solver as for a single solution, see "ECS solver"</span>
 <span class="n">cont</span> <span class="o">=</span> <span class="n">Continuation</span><span class="p">(</span><span class="n">solver</span><span class="p">,</span> <span class="p">{</span><span class="s1">'mu_name'</span><span class="p">:</span> <span class="s1">'Lx'</span><span class="p">,</span> <span class="s1">'odir'</span><span class="p">:</span> <span class="s1">'ContLx/'</span><span class="p">,</span> <span class="s1">'Tp'</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">})</span>

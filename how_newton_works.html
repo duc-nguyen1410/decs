@@ -1236,7 +1236,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 
 
 <h1 id="how-decs-finds-a-solution">How DECS finds a solution<a class="headerlink" href="#how-decs-finds-a-solution" title="Permanent link">&para;</a></h1>
-<p>This page explains the main solver, <a href="https://github.com/duc-nguyen1410/decs/blob/development/ecs_core/newton.py"><code>ecs_core/newton.py</code></a>, in plain words and in the order in which it runs. You need basic Python and some fluid mechanics. You do not need to know Newton–Krylov methods. All options are listed in <a href="ecs_solver.html">ECS solver</a>.</p>
+<p>This page explains the main solver, <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/ecs_core/newton.py"><code>decs/ecs_core/newton.py</code></a>, in plain words and in the order in which it runs. You need basic Python and some fluid mechanics. You do not need to know Newton–Krylov methods. All options are listed in <a href="ecs_solver.html">ECS solver</a>.</p>
 <h2 id="what-we-look-for">What we look for<a class="headerlink" href="#what-we-look-for" title="Permanent link">&para;</a></h2>
 <p>Take a flow in a box: velocity, temperature, salinity. Put all its grid values into one long list of numbers, <span class="arithmatex">\(x\)</span>. This list is the <strong>state</strong>. On a 128×128 grid with four fields it has 65,536 numbers.</p>
 <p>Most states change with time. A few come back to themselves:</p>
@@ -1284,8 +1284,8 @@ These pages describe the development version, which is newer than release 0.2.0.
 <li>The first entries of the residual are <span class="arithmatex">\(x - G(x)\)</span>. One entry more follows for each period or shift that is searched. They stay zero here; <a href="#searching-for-a-period-or-a-shift">below</a> is what they are for.</li>
 </ol>
 <h2 id="a-complete-example">A complete example<a class="headerlink" href="#a-complete-example" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SaltFinger</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">ecs_core</span><span class="w"> </span><span class="kn">import</span> <span class="n">ECSSolver</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SaltFinger</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decs</span><span class="w"> </span><span class="kn">import</span> <span class="n">ECSSolver</span>
 
 <span class="c1"># 1. the flow: salt fingers on a 128 x 128 grid</span>
 <span class="n">model</span> <span class="o">=</span> <span class="n">SaltFinger</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s1">'Ra'</span><span class="p">:</span> <span class="mf">1e5</span><span class="p">,</span> <span class="s1">'Pr'</span><span class="p">:</span> <span class="mf">7.0</span><span class="p">,</span> <span class="s1">'tau'</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">,</span> <span class="s1">'Rrho'</span><span class="p">:</span> <span class="mf">40.0</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">2e-4</span><span class="p">},</span>
@@ -1410,23 +1410,23 @@ Iteration 3, Residual norm: 2.14298e-12
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/physics"><code>physics/</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics"><code>decs/physics/</code></a></td>
 <td>the flow: equations, time steps, saving and loading states</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/ecs_core/newton.py"><code>ecs_core/newton.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/ecs_core/newton.py"><code>decs/ecs_core/newton.py</code></a></td>
 <td>the Newton loop of this page</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/ecs_core/krylov.py"><code>ecs_core/krylov.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/ecs_core/krylov.py"><code>decs/ecs_core/krylov.py</code></a></td>
 <td>GMRES and the trust radius</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/ecs_core/stability.py"><code>ecs_core/stability.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/ecs_core/stability.py"><code>decs/ecs_core/stability.py</code></a></td>
 <td>is the solution stable?</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/ecs_core/continuation.py"><code>ecs_core/continuation.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/ecs_core/continuation.py"><code>decs/ecs_core/continuation.py</code></a></td>
 <td>follow a solution while a parameter changes</td>
 </tr>
 </tbody>

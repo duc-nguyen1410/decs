@@ -1514,7 +1514,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/physics/plane_couette.py"><code>physics/plane_couette.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/plane_couette.py"><code>decs/physics/plane_couette.py</code></a></td>
 <td>the model</td>
 </tr>
 <tr>
@@ -1567,7 +1567,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tbody>
 </table>
 <h2 id="2-write-the-model">2. Write the model<a class="headerlink" href="#2-write-the-model" title="Permanent link">&para;</a></h2>
-<p>A model is a class in <code>physics/</code>. <a href="new_problem.html">Adding a new problem</a> describes two ways. This flow has no temperature or salinity, so we take the second one and build on <code>FluidModel</code>. The class needs five functions.</p>
+<p>A model is a class in <code>decs/physics/</code>. <a href="new_problem.html">Adding a new problem</a> describes two ways. This flow has no temperature or salinity, so we take the second one and build on <code>FluidModel</code>. The class needs five functions.</p>
 <h3 id="__init__-check-the-input-then-create-the-domain-and-the-fields"><code>__init__</code>: check the input, then create the domain and the fields<a class="headerlink" href="#__init__-check-the-input-then-create-the-domain-and-the-fields" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">PlaneCouette</span><span class="p">(</span><span class="n">FluidModel</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">sizes</span><span class="p">,</span> <span class="n">bounds</span><span class="p">,</span> <span class="n">bounded</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">dealias</span><span class="o">=</span><span class="mi">3</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="n">comm</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -1682,7 +1682,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tbody>
 </table>
 <h3 id="register-the-model">Register the model<a class="headerlink" href="#register-the-model" title="Permanent link">&para;</a></h3>
-<p>In <a href="https://github.com/duc-nguyen1410/decs/blob/development/physics/__init__.py"><code>physics/__init__.py</code></a>, import the class and add its name to <code>__all__</code>:</p>
+<p>In <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/__init__.py"><code>decs/physics/__init__.py</code></a>, import the class and add its name to <code>__all__</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">.plane_couette</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlaneCouette</span>
 </code></pre></div>
 <h2 id="3-test-the-model-before-you-search">3. Test the model before you search<a class="headerlink" href="#3-test-the-model-before-you-search" title="Permanent link">&para;</a></h2>
@@ -1750,7 +1750,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tbody>
 </table>
 <p><code>sx</code>, <code>sy</code>, <code>sz</code> are mirrors, <code>ax</code>, <code>ay</code> are shifts as a fraction of the box. Remember that <span class="arithmatex">\(y\)</span> and <span class="arithmatex">\(z\)</span> are exchanged. Combine several symmetries in a group:</p>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Symmetry</span><span class="p">,</span> <span class="n">SymmetryGroup</span>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">Symmetry</span><span class="p">,</span> <span class="n">SymmetryGroup</span>
 <span class="n">S</span> <span class="o">=</span> <span class="n">SymmetryGroup</span><span class="p">(</span><span class="n">Symmetry</span><span class="p">(</span><span class="n">sy</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="mf">0.5</span><span class="p">),</span> <span class="n">Symmetry</span><span class="p">(</span><span class="n">sx</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">sz</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">ay</span><span class="o">=</span><span class="mf">0.5</span><span class="p">))</span>
 </code></pre></div>
 <table>

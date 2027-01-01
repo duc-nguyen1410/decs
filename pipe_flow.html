@@ -1246,8 +1246,8 @@ These pages describe the development version, which is newer than release 0.2.0.
 <h2 id="2-the-model">2. The model<a class="headerlink" href="#2-the-model" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">scipy.io</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">PipeFlow</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">ecs_core</span><span class="w"> </span><span class="kn">import</span> <span class="n">ECSSolver</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">PipeFlow</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decs</span><span class="w"> </span><span class="kn">import</span> <span class="n">ECSSolver</span>
 
 <span class="n">model</span> <span class="o">=</span> <span class="n">PipeFlow</span><span class="p">({</span><span class="s1">'Re'</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">0.02</span><span class="p">},</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">24</span><span class="p">),</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">,</span> <span class="mi">2</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
 </code></pre></div>
@@ -1342,7 +1342,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <h2 id="4-the-edge-of-turbulence">4. The edge of turbulence<a class="headerlink" href="#4-the-edge-of-turbulence" title="Permanent link">&para;</a></h2>
 <p>Give the laminar flow a small push and it dies out; a large push, and it becomes turbulent. In between there is a push for which neither happens. This flow stays on the <strong>edge</strong> between the two. The edge attracts simple solutions with few unstable directions, so the flow there often comes close to a traveling wave without any guess from our side.</p>
 <p><strong>a) Choose the case.</strong> Willis, Cvitanović &amp; Avila (2013) list several waves at <span class="arithmatex">\(Re=2400\)</span> in a pipe of length <span class="arithmatex">\(2\pi/1.25\)</span>, with two equal parts around the pipe and the shift-and-mirror symmetry of step 2. We use the same length and impose the same symmetries. This makes the search much easier, because it removes most unstable directions.</p>
-<p><strong>b) Track the edge.</strong> <a href="tools.html"><code>tools/edge.py</code></a> needs one start that dies out and one that becomes turbulent. We took streamwise rolls with a small wave on them, in two sizes. After <span class="arithmatex">\(t=390\)</span> the size of the flow changed only slowly. This took about 40 minutes with 16×24×16 points on 8 processes. The state is stored as <code>examples/pipe_flow_edge.nc</code>.</p>
+<p><strong>b) Track the edge.</strong> <a href="tools.html"><code>decs/tools/edge.py</code></a> needs one start that dies out and one that becomes turbulent. We took streamwise rolls with a small wave on them, in two sizes. After <span class="arithmatex">\(t=390\)</span> the size of the flow changed only slowly. This took about 40 minutes with 16×24×16 points on 8 processes. The state is stored as <code>examples/pipe_flow_edge.nc</code>.</p>
 <p><strong>c) Newton's method.</strong> <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/pipe_flow.py"><code>examples/pipe_flow.py</code></a> starts from this state. From two states of the simulation we saw that the pattern moves with a speed of about 0.745; moved back by this speed, the flow changed by only 3 % during <span class="arithmatex">\(T_p=10\)</span>. Newton's method converged in six steps, in 20 minutes on 8 processes:</p>
 <table>
 <thead>
@@ -1431,7 +1431,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/physics/pipe_flow.py"><code>physics/pipe_flow.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/pipe_flow.py"><code>decs/physics/pipe_flow.py</code></a></td>
 <td>the model</td>
 </tr>
 <tr>

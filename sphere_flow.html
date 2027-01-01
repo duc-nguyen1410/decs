@@ -1249,8 +1249,8 @@ These pages describe the development version, which is newer than release 0.2.0.
 <h2 id="2-the-model">2. The model<a class="headerlink" href="#2-the-model" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">scipy.io</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SphereFlow</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">ecs_core</span><span class="w"> </span><span class="kn">import</span> <span class="n">ECSSolver</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">SphereFlow</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decs</span><span class="w"> </span><span class="kn">import</span> <span class="n">ECSSolver</span>
 
 <span class="n">model</span> <span class="o">=</span> <span class="n">SphereFlow</span><span class="p">({</span><span class="s1">'Re'</span><span class="p">:</span> <span class="mf">26.0</span><span class="p">,</span> <span class="s1">'Omega'</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s1">'jets'</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">0.04</span><span class="p">},</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>
 <span class="n">jets</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">size</span><span class="p">())</span>       <span class="c1"># the state is the deviation from the three jets</span>
@@ -1324,7 +1324,7 @@ kinetic energy 0.036869   (three jets: 0.041667)
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/physics/sphere_flow.py"><code>physics/sphere_flow.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/sphere_flow.py"><code>decs/physics/sphere_flow.py</code></a></td>
 <td>the model</td>
 </tr>
 <tr>

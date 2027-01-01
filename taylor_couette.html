@@ -1242,7 +1242,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <p>There are three numbers: the speeds of the two cylinders, <span class="arithmatex">\(Re_i\)</span> and <span class="arithmatex">\(Re_o\)</span>, and the ratio of the radii <span class="arithmatex">\(\eta=r_i/r_o\)</span>.</p>
 <h2 id="2-the-model">2. The model<a class="headerlink" href="#2-the-model" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">TaylorCouette</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics</span><span class="w"> </span><span class="kn">import</span> <span class="n">TaylorCouette</span>
 
 <span class="n">wavenumber</span> <span class="o">=</span> <span class="mf">3.1631</span>
 <span class="n">model</span> <span class="o">=</span> <span class="n">TaylorCouette</span><span class="p">({</span><span class="s1">'Re_i'</span><span class="p">:</span> <span class="mf">72.4569</span><span class="p">,</span> <span class="s1">'Re_o'</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s1">'eta'</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">2e-3</span><span class="p">},</span>
@@ -1279,7 +1279,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <h2 id="3-growth-rate-of-the-first-rolls">3. Growth rate of the first rolls<a class="headerlink" href="#3-growth-rate-of-the-first-rolls" title="Permanent link">&para;</a></h2>
 <p>A growth rate tests the linear terms, the walls and the units, before any search. The state zero is the laminar flow:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">scipy.io</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">ecs_core</span><span class="w"> </span><span class="kn">import</span> <span class="n">ECSSolver</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">decs</span><span class="w"> </span><span class="kn">import</span> <span class="n">ECSSolver</span>
 
 <span class="n">model</span> <span class="o">=</span> <span class="n">TaylorCouette</span><span class="p">({</span><span class="s1">'Re_i'</span><span class="p">:</span> <span class="mf">80.0</span><span class="p">,</span> <span class="s1">'Re_o'</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s1">'eta'</span><span class="p">:</span> <span class="mi">1</span><span class="o">/</span><span class="mf">1.444</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">1e-3</span><span class="p">},</span>
                       <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">16</span><span class="p">),</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">/</span><span class="mf">3.13</span><span class="p">,</span> <span class="mi">2</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
@@ -1377,7 +1377,7 @@ speed of the jet between two rolls: 4.23364   (published: 4.23363)
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/physics/taylor_couette.py"><code>physics/taylor_couette.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/taylor_couette.py"><code>decs/physics/taylor_couette.py</code></a></td>
 <td>the model, in 2-D and 3-D</td>
 </tr>
 <tr>

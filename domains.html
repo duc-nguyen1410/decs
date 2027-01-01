@@ -1210,7 +1210,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <p>Almost nothing in the solver is written for one domain. It works in three steps:</p>
 <ol>
 <li><strong>The model creates its Dedalus bases</strong>, e.g. a <code>DiskBasis</code>, in <code>create_domain</code>. This is the only code that you write for the domain, apart from the equations.</li>
-<li><strong><a href="https://github.com/duc-nguyen1410/decs/blob/development/physics/domain.py"><code>physics/domain.py</code></a> reads the bases</strong> and makes a list with one entry for each direction of the grid. Each entry has a <em>kind</em>.</li>
+<li><strong><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/domain.py"><code>decs/physics/domain.py</code></a> reads the bases</strong> and makes a list with one entry for each direction of the grid. Each entry has a <em>kind</em>.</li>
 <li><strong>The rest of DECS only looks at the kind:</strong></li>
 </ol>
 <table>
@@ -1308,7 +1308,7 @@ r radius None
 <ul>
 <li><strong>Pass <code>bounded=True</code></strong> if the last direction is r or theta.</li>
 <li><strong>Vector components</strong> are in the order of the directions, e.g. <span class="arithmatex">\((u_\phi, u_r)\)</span> in a disk. They follow the angle, so a turn does not mix them.</li>
-<li><strong>Between two circles or spheres</strong>, put one tau term inside the gradient, as in <a href="https://github.com/duc-nguyen1410/decs/blob/development/physics/taylor_couette.py"><code>physics/taylor_couette.py</code></a>. With both tau terms in the momentum equation, the equations of the mean over the angle were singular in our tests, and the simulation ended in <code>nan</code>.</li>
+<li><strong>Between two circles or spheres</strong>, put one tau term inside the gradient, as in <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/taylor_couette.py"><code>decs/physics/taylor_couette.py</code></a>. With both tau terms in the momentum equation, the equations of the mean over the angle were singular in our tests, and the simulation ended in <code>nan</code>.</li>
 </ul>
 <p><a href="https://github.com/duc-nguyen1410/decs/blob/development/tests/test_domains.py"><code>tests/test_domains.py</code></a> has one small model that runs in all nine domains. Copy its bases and tau terms as a start.</p>
 <h2 id="what-was-tested">What was tested<a class="headerlink" href="#what-was-tested" title="Permanent link">&para;</a></h2>
