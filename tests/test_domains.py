@@ -12,12 +12,12 @@ import dedalus.public as de
 from scipy.optimize import brentq
 from scipy.special import jv, yv, spherical_jn, spherical_yn
 
-from ecs_core import ECSSolver
-from ecs_core.arnoldi import neutral_basis
-from ecs_core.stability import _stability_arnoldi
-from physics import FluidModel, Symmetry, SymmetryGroup
-from physics.domain import components
-from tools.change_grid import change_grid
+from decs import ECSSolver
+from decs.ecs_core.arnoldi import neutral_basis
+from decs.ecs_core.stability import _stability_arnoldi
+from decs.physics import FluidModel, Symmetry, SymmetryGroup
+from decs.physics.domain import components
+from decs.tools.change_grid import change_grid
 
 LZ = 3.0
 SIZES = {'box': (12, 12), 'box3': (8, 8, 12), 'annulus': (16, 12), 'disk': (16, 12), 'cylinders': (8, 16, 12),

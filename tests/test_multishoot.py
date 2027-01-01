@@ -1,11 +1,11 @@
-"""MultiShootECSSolver (ecs_core/multishoot.py) on a 32^2 SaltFinger grid."""
+"""MultiShootECSSolver (decs/ecs_core/multishoot.py) on a 32^2 SaltFinger grid."""
 from pathlib import Path
 import numpy as np
 import pytest
 
 pytest.importorskip("dedalus.public")
-from physics import SaltFinger
-from ecs_core import MultiShootECSSolver
+from decs.physics import SaltFinger
+from decs import MultiShootECSSolver
 
 REFERENCE = Path(__file__).resolve().parent/'data'/'regression_reference.npz'
 

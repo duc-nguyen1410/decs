@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 dedalus = pytest.importorskip("dedalus.public")
-from physics import SaltFinger, SaltFingerFraser                       # noqa: E402
+from decs.physics import SaltFinger, SaltFingerFraser                       # noqa: E402
 
 PR, TAU, EPS = 5.0, 0.05, 0.5
 L = 2*np.pi/0.6                       # about one fastest-growing finger wavelength (in d)

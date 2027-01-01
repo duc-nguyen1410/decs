@@ -4,7 +4,7 @@ Find a helical solution of 3-D salt-finger convection: a flow whose mean flow wi
 The search is restricted to states that the screw symmetry leaves unchanged:
     sigma_h = T_z(h Lz/4) o R_90       (rotation by 90 deg about z, then shift by Lz/4)
 Their mean flow U(z) turns by 90 degrees every Lz/4: a helix instead of the planar shear of the 2-D
-solutions (see tools/helical.py). The box must be square: Lx = Ly, Nx = Ny.
+solutions (see decs/tools/helical.py). The box must be square: Lx = Ly, Nx = Ny.
 
 What to search for: with this symmetry, shifts in x and y are not neutral (they move the rotation
 axis), but the shift in z is, so it is searched (Rzsearch=True). A drift in z of a screw-symmetric
@@ -24,9 +24,9 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 import logging
 logger = logging.getLogger(__name__)
 import numpy as np
-from physics import SaltFinger
-from ecs_core import ECSSolver
-from tools import screw_symmetry, helical_guess, helical_diagnostics
+from decs.physics import SaltFinger
+from decs import ECSSolver
+from decs.tools import screw_symmetry, helical_guess, helical_diagnostics
 
 # ---------------------------------------------------------------- settings
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0,

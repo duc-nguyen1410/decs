@@ -20,7 +20,7 @@ The flow is **plane Couette flow**: a fluid between two walls that move in oppos
 
 | File | Content |
 |---|---|
-| [`physics/plane_couette.py`](../physics/plane_couette.py) | the model |
+| [`decs/physics/plane_couette.py`](../decs/physics/plane_couette.py) | the model |
 | [`tests/test_plane_couette.py`](../tests/test_plane_couette.py) | the tests of step 3 |
 | [`examples/plane_couette.py`](../examples/plane_couette.py) | steps 4 to 6 in one script, without any start file |
 
@@ -54,7 +54,7 @@ We use the deviation because it is zero at the walls, and because $\mathbf u = 0
 
 ## 2. Write the model
 
-A model is a class in `physics/`. [Adding a new problem](new_problem.md) describes two ways. This flow has no temperature or salinity, so we take the second one and build on `FluidModel`. The class needs five functions.
+A model is a class in `decs/physics/`. [Adding a new problem](new_problem.md) describes two ways. This flow has no temperature or salinity, so we take the second one and build on `FluidModel`. The class needs five functions.
 
 ### `__init__`: check the input, then create the domain and the fields
 
@@ -148,7 +148,7 @@ This model needs none of them:
 
 ### Register the model
 
-In [`physics/__init__.py`](../physics/__init__.py), import the class and add its name to `__all__`:
+In [`decs/physics/__init__.py`](../decs/physics/__init__.py), import the class and add its name to `__all__`:
 
 ```python
 from .plane_couette import PlaneCouette
@@ -185,7 +185,7 @@ Most known equilibria of this flow have symmetries. Using them makes the search 
 `sx`, `sy`, `sz` are mirrors, `ax`, `ay` are shifts as a fraction of the box. Remember that $y$ and $z$ are exchanged. Combine several symmetries in a group:
 
 ```python
-from physics import Symmetry, SymmetryGroup
+from decs.physics import Symmetry, SymmetryGroup
 S = SymmetryGroup(Symmetry(sy=-1, ax=0.5), Symmetry(sx=-1, sz=-1, ax=0.5, ay=0.5))
 ```
 

@@ -1,10 +1,10 @@
-"""Tests of the pipe-flow model (physics/pipe_flow.py) against exact and published results.
+"""Tests of the pipe-flow model (decs/physics/pipe_flow.py) against exact and published results.
 Run: python -m pytest tests/test_pipe_flow.py"""
 import numpy as np
 import pytest
-from physics import PipeFlow
-from ecs_core import ECSSolver
-from ecs_core.stability import _stability_arnoldi
+from decs.physics import PipeFlow
+from decs import ECSSolver
+from decs.ecs_core.stability import _stability_arnoldi
 
 
 def pipe(sizes=(4, 4, 24), Re=100., dt=0.02):

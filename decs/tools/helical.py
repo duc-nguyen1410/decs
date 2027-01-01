@@ -1,7 +1,7 @@
 """
 Helical states: 3-D flows whose mean flow winds around like a screw.
 
-    from tools import screw_symmetry, helical_guess, helical_diagnostics
+    from decs.tools import screw_symmetry, helical_guess, helical_diagnostics
     sigma = screw_symmetry(+1)                       # Symmetry(rz=1, az=0.25)
     x0 = helical_guess(model_2d, model_3d, sigma)    # 2-D state -> 3-D screw-symmetric guess
     print(helical_diagnostics(model_3d, x0, sigma))
@@ -34,7 +34,7 @@ How to read this file
     3. Diagnostics                how helical is a state? helical_diagnostics collects them
 """
 import numpy as np
-from physics.symmetry import Symmetry
+from decs.physics.symmetry import Symmetry
 from .change_grid import change_grid
 
 
@@ -85,7 +85,7 @@ def _join(u, s):
 def screw_image_grid(x, shape, handedness=1):
     """Apply the screw to x: rotate by 90 degrees, then q(z) -> q(z + h Lz/4).
     Same result as model.apply_symmetry(x, screw_symmetry(h)), but without Dedalus."""
-    from physics.rotation import rotate_z_grid
+    from decs.physics.rotation import rotate_z_grid
     if shape[2] % 4:
         raise ValueError("the screw shift Lz/4 needs Nz divisible by 4")
     u, s = _split(x, shape)

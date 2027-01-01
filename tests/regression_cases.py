@@ -3,9 +3,9 @@
 32^2 SaltFinger grid. Used by test_regression.py and make_reference.py."""
 import tempfile
 import numpy as np
-from physics import SaltFinger
-from ecs_core import ECSSolver
-from ecs_core import stability as stability_mod
+from decs.physics import SaltFinger
+from decs import ECSSolver
+from decs.ecs_core import stability as stability_mod
 
 CASES = {
     'EQ':  dict(Tp=0.02),

@@ -13,11 +13,11 @@ stability/ with all growth rates and the unstable modes.
 Run from the examples folder:  python first_stability.py   (about 1.5 minutes on one core)
 """
 import sys
-sys.path.insert(0, '..')   # the folder that holds physics/, ecs_core/ and tools/
+sys.path.insert(0, '..')   # the folder that holds decs/physics/, decs/ecs_core/ and decs/tools/
 import scipy.io
-from physics import SaltFinger
-from ecs_core import ECSSolver
-from tools import change_grid
+from decs.physics import SaltFinger
+from decs import ECSSolver
+from decs.tools import change_grid
 
 # 1. load the stored equilibrium on its own grid (build=False: this model is not used to run the flow)
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 1e-3}

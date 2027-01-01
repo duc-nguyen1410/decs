@@ -51,7 +51,7 @@ class Symmetry:
         rz : number of 90-degree rotations about the z-axis through the origin, counter-clockwise
              seen from +z (3-D only, needs Lx == Ly and Nx == Ny). The rotation moves the points
              and turns (u, v) with them: [R q](x, y, z) = Q q(Q^-1 (x, y), z), Q (x, y) = (-y, x).
-             Screw (helical) symmetry: Symmetry(rz=1, az=0.25), see tools/helical.py.
+             Screw (helical) symmetry: Symmetry(rz=1, az=0.25), see decs/tools/helical.py.
         turn : only in round domains: turn about the axis, as a fraction of a full turn. It is the shift
              along the angle, which is ax or ay, depending on the domain. for_model() puts it there.
              The shift along the axis of a pipe is az, because the axis is z.
@@ -280,7 +280,7 @@ class SymmetryOps:
         return total/order
 
     # FluidModel.letters says which direction of the grid is x, y and z; what can be done along a
-    # direction depends on its kind (physics/domain.py). Along an angle, a shift is a turn about the axis:
+    # direction depends on its kind (decs/physics/domain.py). Along an angle, a shift is a turn about the axis:
     # the components of a vector follow the angle, so they turn with the flow by themselves.
 
     # ---- shifts ----
@@ -360,7 +360,7 @@ class SymmetryOps:
     # ---- rotation ----
     def rotation_z(self, field, quarter_turns:int):
         """Rotate field by quarter_turns*90 degrees about the z-axis through the origin. The grid
-        values only change places, so this is exact (see physics/rotation.py)."""
+        values only change places, so this is exact (see decs/physics/rotation.py)."""
         if int(quarter_turns) % 4 == 0:
             return
         if self.dim != 3:

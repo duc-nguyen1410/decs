@@ -64,7 +64,7 @@ So a turn appears in the output as `ax` (in a pipe `ay`), and `cx` (`cy`) is the
 Almost nothing in the solver is written for one domain. It works in three steps:
 
 1. **The model creates its Dedalus bases**, e.g. a `DiskBasis`, in `create_domain`. This is the only code that you write for the domain, apart from the equations.
-2. **[`physics/domain.py`](../physics/domain.py) reads the bases** and makes a list with one entry for each direction of the grid. Each entry has a *kind*.
+2. **[`decs/physics/domain.py`](../decs/physics/domain.py) reads the bases** and makes a list with one entry for each direction of the grid. Each entry has a *kind*.
 3. **The rest of DECS only looks at the kind:**
 
 | Kind | Example | Shift | Mirror |
@@ -117,7 +117,7 @@ The rest is as in [Adding a new problem](new_problem.md): fields, equations, flo
 
 - **Pass `bounded=True`** if the last direction is r or theta.
 - **Vector components** are in the order of the directions, e.g. $(u_\phi, u_r)$ in a disk. They follow the angle, so a turn does not mix them.
-- **Between two circles or spheres**, put one tau term inside the gradient, as in [`physics/taylor_couette.py`](../physics/taylor_couette.py). With both tau terms in the momentum equation, the equations of the mean over the angle were singular in our tests, and the simulation ended in `nan`.
+- **Between two circles or spheres**, put one tau term inside the gradient, as in [`decs/physics/taylor_couette.py`](../decs/physics/taylor_couette.py). With both tau terms in the momentum equation, the equations of the mean over the angle were singular in our tests, and the simulation ended in `nan`.
 
 [`tests/test_domains.py`](../tests/test_domains.py) has one small model that runs in all nine domains. Copy its bases and tau terms as a start.
 

@@ -23,9 +23,9 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 import logging
 logger = logging.getLogger(__name__)
 import numpy as np
-from physics import SaltFinger
-from ecs_core import ECSSolver
-from tools import PoincareSection, recurrence_search
+from decs.physics import SaltFinger
+from decs import ECSSolver
+from decs.tools import PoincareSection, recurrence_search
 
 # the flow, starting from a state on the orbit
 sizes = (128, 128)

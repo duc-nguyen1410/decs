@@ -1,10 +1,10 @@
-"""Time integration of FluidModel (physics/base.py) on a small SaltFinger grid.
+"""Time integration of FluidModel (decs/physics/base.py) on a small SaltFinger grid.
 Run: python -m pytest tests"""
 import numpy as np
 import pytest
 
 de = pytest.importorskip("dedalus.public")
-from physics import SaltFinger, ThermohalineShear
+from decs.physics import SaltFinger, ThermohalineShear
 
 PARAMS = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4}
 T = 0.004            # 20 steps of init_dt
@@ -150,8 +150,8 @@ def test_current_state_matches_get_state_and_is_safe_in_callback(model, states):
 def test_shifted_distance_matches_solver_shift_convention(model, states, axes, shift):
     """ECSSolver solves x0 = S(a) F(x0); shifted_distance(x, y) must return the a with
     S(a) y = x, here for y = S(-a) x built with the model's own translation."""
-    from physics import Symmetry
-    from tools.poincare import shifted_distance
+    from decs.physics import Symmetry
+    from decs.tools.poincare import shifted_distance
     x = model.flow_map(states[0], T)                 # smooth state
     y = model.apply_symmetry(x, Symmetry(**{k: -v for k, v in shift.items()}))
     d, found = shifted_distance(model, x, y, axes)
@@ -162,8 +162,8 @@ def test_shifted_distance_matches_solver_shift_convention(model, states, axes, s
 def test_find_symmetries_recovers_imposed_symmetry(model, states):
     """A state made symmetric under a shifted x-z reflection: find_symmetries must return that
     symmetry first, and the centering shift must remove its shifts."""
-    from physics import Symmetry
-    from tools import find_symmetries
+    from decs.physics import Symmetry
+    from decs.tools import find_symmetries
     sigma = Symmetry(sx=-1, sz=-1, ax=0.3, az=-0.15)   # involution: sigma(sigma(x)) = x
     x = model.flow_map(states[0], T)                   # smooth state
     x = 0.5*(x + model.apply_symmetry(x, sigma))
@@ -180,7 +180,7 @@ def test_find_symmetries_recovers_imposed_symmetry(model, states):
 def test_change_grid_round_trip_and_values(model, states):
     """Spectral interpolation 32^2 -> 48x40 (other Lx) -> 32^2 returns the state, and on the
     finer grid it equals the old state at the shared grid points."""
-    from tools import change_grid
+    from decs.tools import change_grid
     x = model.flow_map(states[0], T)                   # smooth state
     fine = SaltFinger(PARAMS, sizes=(64, 48), bounds=(0.6, 1.0), build=False)
     x_fine = change_grid(model, fine)
@@ -195,7 +195,7 @@ def test_change_grid_round_trip_and_values(model, states):
 
 def test_change_grid_2d_to_3d(model, states):
     """A 2-D state on a 3-D grid is y-independent with v = 0."""
-    from tools import change_grid
+    from decs.tools import change_grid
     x = model.flow_map(states[0], T)
     model3 = SaltFinger(PARAMS, sizes=(32, 4, 32), bounds=(0.6, 0.3, 1.0), build=False)
     x3 = change_grid(model, model3)
@@ -210,8 +210,8 @@ def test_change_grid_2d_to_3d(model, states):
 def test_change_grid_2d_to_3d_matches_fields_by_name():
     """Fields are matched by name, not position: the 3-D magnetoconvection model has the extra
     field Phi ([u, Phi, te] against [u, te] in 2-D), which is set to zero, and te stays te."""
-    from tools import change_grid
-    from physics import BoundedQuasiStaticMagnetoConvection as Magneto
+    from decs.tools import change_grid
+    from decs.physics import BoundedQuasiStaticMagnetoConvection as Magneto
     params = {'Ra': 2.0, 'Pr': 1.0, 'Q': 100.0, 'scale_Ra_c': True, 'stress-free': True}
     m2 = Magneto(params, sizes=(16, 16), bounds=(1.0, 1.0), bounded=True)
     m3 = Magneto(params, sizes=(16, 4, 16), bounds=(1.0, 0.5, 1.0), bounded=True)

@@ -1,9 +1,9 @@
 """
 Helpers around the solver: find first guesses, compare states, change the grid.
 
-They need a flow model of physics/, but (except search_branches) no solver.
+They need a flow model of decs/physics/, but (except search_branches) no solver.
 
-    from tools import PoincareSection, recurrence_search, EdgeTracker, find_symmetries
+    from decs.tools import PoincareSection, recurrence_search, EdgeTracker, find_symmetries
 
     edge.py             the edge between laminar and turbulent flow
     poincare.py         near-repeats of a running simulation: guesses for periodic orbits

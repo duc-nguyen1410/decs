@@ -1,4 +1,4 @@
-"""Equilibria and travelling waves with stokes_precond_dt (ecs_core/newton.py, FluidModel.step_map): Newton
+"""Equilibria and travelling waves with stokes_precond_dt (decs/ecs_core/newton.py, FluidModel.step_map): Newton
 on one first-order time step instead of the flow map over Tp (Stokes preconditioning), accepted on
 the usual residual over Tp, with fallback to the flow map. 32^2 SaltFinger, guess = the 128^2
 examples Lx0.6_WF (equilibrium) and Lx0.6_TM1 (wave travelling in z) put on the coarse grid.
@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from ecs_core import krylov
+from decs.ecs_core import krylov
 
 ROOT = Path(__file__).resolve().parent.parent
 PARAMS = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4, 'ext': '.nc'}
@@ -28,7 +28,7 @@ def test_gmres_relative_tolerance():
 
 
 def make_solver(model, **params):
-    from ecs_core import ECSSolver
+    from decs import ECSSolver
     solver = ECSSolver(model, {'max_iter': 10, 'tol': TOL, 'trust_radius': 20.0,
                                'odir': tempfile.mkdtemp() + '/', **params})
     solver.sigma.load_from_file(str(ROOT/'examples'/'symmetry_pixz.sym'))
@@ -38,7 +38,7 @@ def make_solver(model, **params):
 @pytest.fixture(scope='module')
 def model():
     pytest.importorskip("dedalus.public")
-    from physics import SaltFinger
+    from decs.physics import SaltFinger
     model = SaltFinger(PARAMS, sizes=(32, 32), bounds=(0.6, 1.0))
     model.use_CFL = False
     return model
@@ -46,8 +46,8 @@ def model():
 
 @pytest.fixture(scope='module')
 def guess(model):
-    from physics import SaltFinger
-    from tools.change_grid import change_grid
+    from decs.physics import SaltFinger
+    from decs.tools.change_grid import change_grid
     fine = SaltFinger(PARAMS, sizes=(128, 128), bounds=(0.6, 1.0))
     fine.load_state(str(ROOT/'examples'/'Lx0.6_WF'/'solution'))
     return change_grid(fine, model)
@@ -113,8 +113,8 @@ TP_WAVE, AZ = 0.2, -0.2447                                       # examples/Lx0.
 
 
 def wave_solver(stokes_precond_dt, x0, az, **params):
-    from ecs_core import ECSSolver
-    from physics import SaltFinger
+    from decs import ECSSolver
+    from decs.physics import SaltFinger
     model = SaltFinger(WAVE, sizes=(32, 32), bounds=(0.6, 1.0))
     solver = ECSSolver(model, {'max_iter': 12, 'tol': 1e-8, 'trust_radius': 20.0, 'stokes_precond_dt': stokes_precond_dt,
                                'odir': tempfile.mkdtemp() + '/', **params})
@@ -126,8 +126,8 @@ def wave_solver(stokes_precond_dt, x0, az, **params):
 @pytest.fixture(scope='module')
 def wave():
     pytest.importorskip("dedalus.public")
-    from physics import SaltFinger
-    from tools.change_grid import change_grid
+    from decs.physics import SaltFinger
+    from decs.tools.change_grid import change_grid
     fine = SaltFinger(WAVE, sizes=(128, 128), bounds=(0.6, 1.0))
     fine.load_state(str(ROOT/'examples'/'Lx0.6_TM1'/'solution'))
     x0 = change_grid(fine, SaltFinger(WAVE, sizes=(32, 32), bounds=(0.6, 1.0)))
@@ -163,7 +163,7 @@ def test_wave_does_not_depend_on_the_step_or_the_speed_guess(wave):
 
 
 def test_earlier_option_names(model):
-    from ecs_core import ECSSolver
+    from decs import ECSSolver
     solver = ECSSolver(model, {'steady_dt': 0.1, 'steady_krylov_dim': 30, 'salt_solve': True, 'krylov_reuse': 40})
     assert (solver.stokes_precond_dt, solver.stokes_krylov_dim, solver.advdiff_precond, solver.krylov_recycle) == (0.1, 30, True, 40)
     solver.steady_dt = None
@@ -199,7 +199,7 @@ def test_recycling_helps_along_a_branch(model, steady, monkeypatch):
 
 def test_when_recycled_vectors_are_kept(model):
     """Only in a continuation, and only while the vectors have the right length."""
-    from ecs_core import Continuation
+    from decs import Continuation
     solver = make_solver(model, krylov_recycle=10)
 
     def stores():

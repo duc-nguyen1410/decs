@@ -1,6 +1,6 @@
 # Tools
 
-These functions help you around the solver: they find first guesses, read saved simulations and compare states. Import them from `tools`. They need only a model.
+These functions help you around the solver: they find first guesses, read saved simulations and compare states. Import them from `decs.tools`. They need only a model.
 
 | I want to... | Section |
 |---|---|
@@ -11,12 +11,12 @@ These functions help you around the solver: they find first guesses, read saved 
 
 ## Edge tracking
 
-**Idea.** At some parameters a flow can be laminar or turbulent, depending on how it starts. The boundary between the two sets of starting states (the *basins of attraction*) is the **edge of chaos**. A flow that starts exactly on it goes neither way. `EdgeTracker(model, params)` ([edge.py](../tools/edge.py)) follows this boundary by repeated bisection (Skufca, Yorke & Eckhardt 2006).
+**Idea.** At some parameters a flow can be laminar or turbulent, depending on how it starts. The boundary between the two sets of starting states (the *basins of attraction*) is the **edge of chaos**. A flow that starts exactly on it goes neither way. `EdgeTracker(model, params)` ([edge.py](../decs/tools/edge.py)) follows this boundary by repeated bisection (Skufca, Yorke & Eckhardt 2006).
 
 **Laminar or turbulent?** The cross-flow energy $E_{cf} = \tfrac12\langle w^2\rangle$ (`model.cross_flow_energy(x)`) decides. A state is integrated until $E_{cf} < E_{lo}$ (laminar) or $E_{cf} > E_{hi}$ (turbulent).
 
 ```python
-from tools import EdgeTracker
+from decs.tools import EdgeTracker
 tracker = EdgeTracker(model, {'E_lo': 1e-8, 'E_hi': 1e-3, 'T_max': 50.0, 'dt_check': 1.0,
                               'delta_max': 1e-2, 'bisect_tol': 1e-6, 'odir': 'edge/'})
 x_edge = tracker.track(x_lam, x_turb, T_track=200.0)
@@ -45,13 +45,13 @@ x_edge = tracker.track(x_lam, x_turb, T_track=200.0)
 
 ## Poincaré sections and recurrence search
 
-**Idea.** A flow that almost comes back to an earlier state may be close to a periodic orbit. To find such moments, we do not compare every state with every other. We compare only the states at which a chosen quantity $g$ passes a fixed value. This is a **Poincaré section** ([poincare.py](../tools/poincare.py)).
+**Idea.** A flow that almost comes back to an earlier state may be close to a periodic orbit. To find such moments, we do not compare every state with every other. We compare only the states at which a chosen quantity $g$ passes a fixed value. This is a **Poincaré section** ([poincare.py](../decs/tools/poincare.py)).
 
 1. `PoincareSection` runs the flow and records the *crossings* of $g(x) =$ `level`.
 2. `recurrence_search` compares the crossings in pairs. The best pairs are first guesses for `ECSSolver`.
 
 ```python
-from tools import PoincareSection, recurrence_search
+from decs.tools import PoincareSection, recurrence_search
 section = PoincareSection(model, lambda m: m.cross_flow_energy(), level=E_mean, direction=1)
 crossings = section.run(x0, T=50.0, odir='section/')      # [{'t', 'x', 'g'}, ...]
 best = recurrence_search(model, [c['x'] for c in crossings], [c['t'] for c in crossings],
@@ -96,14 +96,14 @@ as dicts with `i`, `j`, `Tp` $= t_j - t_i$, `distance` and the shifts (`ax`, `az
 
 ## Snapshot series: recurrences, slow points and visits
 
-**Idea.** A simulation that has saved snapshots (`model.set_snapshots`, as in [simulate.py](../examples/simulate.py)) gives guesses without running it again ([timeseries.py](../tools/timeseries.py)). Three questions help:
+**Idea.** A simulation that has saved snapshots (`model.set_snapshots`, as in [simulate.py](../examples/simulate.py)) gives guesses without running it again ([timeseries.py](../decs/tools/timeseries.py)). Three questions help:
 
 - When does the flow **come back** close to an earlier snapshot? Guess for a periodic orbit.
 - When does it **hardly change**? Guess for an equilibrium or a traveling wave.
 - When does it **visit** a solution that we already know?
 
 ```python
-from tools import load_snapshots, lag_distances, recurrences, slow_points, reference_distances, reflections
+from decs.tools import load_snapshots, lag_distances, recurrences, slow_points, reference_distances, reflections
 T, X = load_snapshots(model, 'run/snapshots', (20, 300))       # X[i].ravel() is a state vector
 dist, shifts = lag_distances(model, X, max_lag=50, shift_axes=('x', 'z'))
 returns = recurrences(T, dist, shifts, leave=0.5)              # [{'t', 'Tp', 'ax', 'az', 'distance', ...}]
@@ -130,7 +130,7 @@ d = reference_distances(model, X, [model.apply_symmetry(x_sol, s) for s in refle
 - The period is known only to within a snapshot interval; Newton refines it.
 - Every multiple of a period recurs too, so bound `max_lag`.
 
-**One state only.** To compare one state with known solutions, up to reflections and shifts, use `symmetry_distance(model, x, y)` or `nearest_solution(model, x, catalogue)` ([symmetry_search.py](../tools/symmetry_search.py)).
+**One state only.** To compare one state with known solutions, up to reflections and shifts, use `symmetry_distance(model, x, y)` or `nearest_solution(model, x, catalogue)` ([symmetry_search.py](../decs/tools/symmetry_search.py)).
 
 ### Approach to and escape from an equilibrium
 

@@ -1,11 +1,11 @@
-"""Tests of the flow on a sphere (physics/sphere_flow.py) against exact and published results.
+"""Tests of the flow on a sphere (decs/physics/sphere_flow.py) against exact and published results.
 Run: python -m pytest tests/test_sphere_flow.py"""
 import numpy as np
 import pytest
 from scipy.special import lpmv
-from physics import SphereFlow, Symmetry
-from ecs_core import ECSSolver
-from ecs_core.stability import _stability_arnoldi
+from decs.physics import SphereFlow, Symmetry
+from decs import ECSSolver
+from decs.ecs_core.stability import _stability_arnoldi
 
 
 def single_harmonic(model, l, m):

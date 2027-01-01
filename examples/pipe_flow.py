@@ -2,7 +2,7 @@
 Finds a traveling wave of pipe flow, starting from a state on the edge between laminar and turbulent flow.
 
 The laminar flow in a pipe is stable, so this wave does not branch off from it. The start,
-pipe_flow_edge.nc, was found with tools/edge.py: this tool looks for the flow that becomes neither laminar nor
+pipe_flow_edge.nc, was found with decs/tools/edge.py: this tool looks for the flow that becomes neither laminar nor
 turbulent. On the edge the flow comes close to the wave, and Newton's method does the rest.
 
 docs/pipe_flow.md explains the example.
@@ -12,10 +12,10 @@ Run from the examples folder:  mpiexec -n 8 python pipe_flow.py   (20 to 30 minu
 On this small grid the speed of the wave is 1 % off. On 24 x 32 x 24 points it is 0.7613.
 """
 import sys
-sys.path.insert(0, '..')   # the folder that holds physics/, ecs_core/ and tools/
+sys.path.insert(0, '..')   # the folder that holds decs/physics/, decs/ecs_core/ and decs/tools/
 import numpy as np
-from physics import PipeFlow, Symmetry, SymmetryGroup
-from ecs_core import ECSSolver
+from decs.physics import PipeFlow, Symmetry, SymmetryGroup
+from decs import ECSSolver
 
 # 1. the model: Reynolds number and length of Willis, Cvitanovic and Avila (2013)
 length = 2*np.pi/1.25

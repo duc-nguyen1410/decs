@@ -33,7 +33,7 @@ recommended in general.
 import copy
 import logging
 import numpy as np
-from physics.symmetry import Symmetry, SymmetryGroup
+from decs.physics.symmetry import Symmetry, SymmetryGroup
 from .arnoldi import neutral_basis
 from .two_grid import _coarse_model, _mover
 from .advdiff_precond import AdvDiffPreconditioner

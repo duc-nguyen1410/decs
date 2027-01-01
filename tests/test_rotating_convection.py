@@ -1,9 +1,9 @@
-"""Tests of rotating convection in a shell and in a ball (physics/rotating_convection.py) against exact
+"""Tests of rotating convection in a shell and in a ball (decs/physics/rotating_convection.py) against exact
 solutions. docs/rotating_convection.md holds the comparison with the published benchmarks.
 Run: python -m pytest tests/test_rotating_convection.py"""
 import numpy as np
 import pytest
-from physics import ShellConvection, BallConvection
+from decs.physics import ShellConvection, BallConvection
 
 SIZES = (8, 4, 12)
 MODELS = {'shell': (ShellConvection, {'E': 1e-2, 'Ra': 20., 'Pr': 2.}), 'ball': (BallConvection, {'E': 1e-2, 'Ra': 20., 'Pr': 2.})}

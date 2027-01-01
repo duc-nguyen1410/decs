@@ -29,7 +29,7 @@ This costs nothing and saves GMRES vectors with `stokes_precond_dt` (measured be
 **How to.** One symmetry is often not all. Each 2-D solution in the table below has a group of at least four, usually $(x,z)\to(-x,-z)$ and a reflection combined with a half-box shift. `find_symmetries` lists them for a converged solution, and a list in `solver.sigma` imposes them together:
 
 ```python
-from tools.symmetry_search import find_symmetries
+from decs.tools.symmetry_search import find_symmetries
 found = [r for r in find_symmetries(model, x) if r['distance'] < 1e-6]   # x: a converged solution
 for r in found: print(r['symmetry'], r['distance'], r['center'])
 solver.sigma = [r['symmetry'] for r in found]                            # becomes a SymmetryGroup

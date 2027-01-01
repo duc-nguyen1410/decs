@@ -5,7 +5,7 @@ import pytest
 
 de = pytest.importorskip("dedalus.public")
 h5py = pytest.importorskip("h5py")
-import physics
+from decs import physics
 
 N = 8
 DT = 1e-3

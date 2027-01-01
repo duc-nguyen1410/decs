@@ -1,11 +1,11 @@
 # Parameter continuation
 
-Continuation follows a solution while a parameter of the problem changes, such as the Rayleigh number or the width of the box. Use it when you have one converged solution and want the whole branch. The code is [`ecs_core/continuation.py`](../ecs_core/continuation.py).
+Continuation follows a solution while a parameter of the problem changes, such as the Rayleigh number or the width of the box. Use it when you have one converged solution and want the whole branch. The code is [`decs/ecs_core/continuation.py`](../decs/ecs_core/continuation.py).
 
 A solution at one value of the parameter $\mu$ is a good first guess for a value nearby. So the code changes $\mu$ in small steps and solves again after each one. The solutions found in this way form a curve, the **branch**.
 
 ```python
-from ecs_core import Continuation
+from decs import Continuation
 
 # model and solver as for a single solution, see "ECS solver"
 cont = Continuation(solver, {'mu_name': 'Lx', 'odir': 'ContLx/', 'Tp': 0.2})

@@ -10,10 +10,10 @@ docs/taylor_couette.md explains the example.
 Run from the examples folder:  python taylor_couette.py   (about 1 minute on one core)
 """
 import sys
-sys.path.insert(0, '..')   # the folder that holds physics/, ecs_core/ and tools/
+sys.path.insert(0, '..')   # the folder that holds decs/physics/, decs/ecs_core/ and decs/tools/
 import numpy as np
-from physics import TaylorCouette, Symmetry
-from ecs_core import ECSSolver
+from decs.physics import TaylorCouette, Symmetry
+from decs import ECSSolver
 
 # 1. the model: the radius ratio, the wavelength and the speed of Jones (1985)
 wavenumber = 3.1631

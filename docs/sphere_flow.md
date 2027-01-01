@@ -42,8 +42,8 @@ The jets are $\zeta=Y_l^0(\mu)$. This is a solution for every $Re$. $Y_l^0$ is s
 ```python
 import numpy as np
 import scipy.io
-from physics import SphereFlow
-from ecs_core import ECSSolver
+from decs.physics import SphereFlow
+from decs import ECSSolver
 
 model = SphereFlow({'Re': 26.0, 'Omega': 0.0, 'jets': 3, 'init_dt': 0.04}, sizes=(32, 16))
 jets = np.zeros(model.size())       # the state is the deviation from the three jets
@@ -106,7 +106,7 @@ These values are for the wave with two equal parts, on 32×16 points for 70.6 an
 
 | File | Content |
 |---|---|
-| [`physics/sphere_flow.py`](../physics/sphere_flow.py) | the model |
+| [`decs/physics/sphere_flow.py`](../decs/physics/sphere_flow.py) | the model |
 | [`tests/test_sphere_flow.py`](../tests/test_sphere_flow.py) | exact waves, the critical Reynolds number |
 | [`examples/sphere_flow.py`](../examples/sphere_flow.py) | from the jets to the wave |
 

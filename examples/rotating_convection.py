@@ -9,10 +9,10 @@ docs/rotating_convection.md explains the example, and shows the spherical shell 
 Run from the examples folder:  mpiexec -n 8 python rotating_convection.py
 """
 import sys
-sys.path.insert(0, '..')   # the folder that holds physics/, ecs_core/ and tools/
+sys.path.insert(0, '..')   # the folder that holds decs/physics/, decs/ecs_core/ and decs/tools/
 import numpy as np
-from physics import BallConvection, Symmetry
-from ecs_core import ECSSolver
+from decs.physics import BallConvection, Symmetry
+from decs import ECSSolver
 
 sizes = (32, 16, 16)       # phi, theta, r. With 24 x 12 points the flow did not settle
 model = BallConvection({'E': 3e-4, 'Ra': 95.0, 'Pr': 1.0, 'init_dt': 2e-4}, sizes)

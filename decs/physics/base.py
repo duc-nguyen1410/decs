@@ -3,7 +3,7 @@ FluidModel: the class that every flow model of DECS inherits.
 
 The idea
 --------
-The solver in ecs_core/ does not know any physics. It only asks a model to run the flow for some
+The solver in decs/ecs_core/ does not know any physics. It only asks a model to run the flow for some
 time and to hand back the result as one long vector, the state x. FluidModel does all of this once,
 for every flow. A model such as SaltFinger only adds its own grid, fields and equations.
 
@@ -142,7 +142,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         params  : dictionary of physical parameters (Ra, Pr, ...) and options; the options are in
                   _set_run_options
         sizes   : number of grid points, (Nx, Nz) or (Nx, Ny, Nz). In other domains than a box: one number
-                  for each direction of the grid, see physics/domain.py
+                  for each direction of the grid, see decs/physics/domain.py
         bounds  : size of the box, (Lx, Lz) or (Lx, Ly, Lz)
         bounded : True: walls below and above (Chebyshev polynomials in z). False: periodic in z
                   (Fourier modes)
@@ -307,7 +307,7 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
 
     @property
     def directions(self):
-        """The directions of the grid, read from self.bases: see physics/domain.py."""
+        """The directions of the grid, read from self.bases: see decs/physics/domain.py."""
         return directions_of(self.bases)
 
     @property

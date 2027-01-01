@@ -1,7 +1,7 @@
-"""ecs_core.krylov on small dense matrices (no Dedalus needed)."""
+"""decs.ecs_core.krylov on small dense matrices (no Dedalus needed)."""
 import numpy as np
 import pytest
-from ecs_core import krylov
+from decs.ecs_core import krylov
 
 rng = np.random.default_rng(0)
 n = 8
@@ -23,7 +23,7 @@ def test_residual_updated_from_vector_to_vector(caplog):
     m = 120
     rates = np.linspace(-1, 1, m//2)
     waves = np.block([[0.05*np.eye(m//2), -np.diag(rates)], [np.diag(rates), 0.05*np.eye(m//2)]])
-    with caplog.at_level('INFO', logger='ecs_core.krylov'):
+    with caplog.at_level('INFO', logger='decs.ecs_core.krylov'):
         Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(lambda v: waves @ v, rng.standard_normal(m), kmax=m,
                                                          radius=1e6, rel_tol=1e-6)
     logged = [float(r.getMessage().split()[-1]) for r in caplog.records if 'relative residual' in r.getMessage()]

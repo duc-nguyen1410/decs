@@ -20,8 +20,8 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 import logging
 logger = logging.getLogger(__name__)
 import numpy as np
-from physics import SaltFinger
-from ecs_core import MultiShootECSSolver
+from decs.physics import SaltFinger
+from decs import MultiShootECSSolver
 
 # 1. the flow
 sizes = (128, 128)

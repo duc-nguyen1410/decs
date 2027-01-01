@@ -20,8 +20,8 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 import logging
 logger = logging.getLogger(__name__)
 import dedalus.public as de
-from physics import SaltFinger
-from tools import (load_snapshots, load_snapshot, lag_distances, recurrences, slow_points,
+from decs.physics import SaltFinger
+from decs.tools import (load_snapshots, load_snapshot, lag_distances, recurrences, slow_points,
                    reference_distances, reflections, nearest_solution)
 
 # settings

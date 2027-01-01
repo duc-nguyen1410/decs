@@ -20,7 +20,7 @@ symmetry.
 import itertools
 import logging
 import numpy as np
-from physics.symmetry import Symmetry
+from decs.physics.symmetry import Symmetry
 from .poincare import shifted_distance
 
 logger = logging.getLogger(__name__)

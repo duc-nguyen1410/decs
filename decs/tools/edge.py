@@ -44,7 +44,7 @@ class EdgeTracker:
         tracker = EdgeTracker(model, {'E_lo': 1e-8, 'E_hi': 1e-3, ...})
         x_edge = tracker.track(x_lam, x_turb, T_track=200.0)
 
-    model: a flow model of physics/, or any object with flow_map(x, T, callback),
+    model: a flow model of decs/physics/, or any object with flow_map(x, T, callback),
     cross_flow_energy(x=None), l2norm(x) and save_state(name, x).
 
     Required in params:

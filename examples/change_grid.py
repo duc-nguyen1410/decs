@@ -16,8 +16,8 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 
 import logging
 logger = logging.getLogger(__name__)
-from physics import SaltFinger
-from tools import change_grid
+from decs.physics import SaltFinger
+from decs.tools import change_grid
 
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'ext': '.nc'}
 

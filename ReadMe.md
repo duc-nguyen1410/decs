@@ -67,15 +67,15 @@ If you also want to change DECS, use your copy of step 3 instead. In the folder 
 pip install -e .
 ```
 
-Then `from physics import ...` and `from ecs_core import ...` work in every script, and changes to the code count at once. Your own equations can stay in your own folder: see [Keep your model outside DECS](docs/new_problem.md#keep-your-model-outside-decs). The names `physics`, `ecs_core` and `tools` are then taken, so do not use them for folders of your own.
+The installed package is called `dedalus-ecs` in the list of pip, and `decs` in your scripts. Then `from decs import ...` and `from decs.physics import ...` work in every script, and changes to the code count at once. Your own equations can stay in your own folder: see [Keep your model outside DECS](docs/new_problem.md#keep-your-model-outside-decs). The names `physics`, `ecs_core` and `tools` are then taken, so do not use them for folders of your own.
 
 ## Quick start
 
 This script finds an equilibrium of salt-finger convection. It starts from a stored solution that was made 5 % too strong, and Newton's method corrects it:
 
 ```python
-from physics import SaltFinger
-from ecs_core import ECSSolver
+from decs.physics import SaltFinger
+from decs import ECSSolver
 
 # the flow, on a 128 x 128 grid
 model = SaltFinger(params={'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4},
@@ -184,7 +184,7 @@ Starting values, memory, and what to do when a solve stalls: [Guide](docs/guide.
 | Find its symmetries, compare it with known solutions | [`find_symmetries`, `nearest_solution`](docs/symmetries.md#finding-the-symmetry-of-a-solution) | [find_symmetry.py](examples/find_symmetry.py) |
 | Measure how a flow approaches and leaves it | [`reference_distances`, `exponential_rate`](docs/tools.md#approach-to-and-escape-from-an-equilibrium) | [approach_escape.py](examples/approach_escape.py), [approach_escape_snapshots.py](examples/approach_escape_snapshots.py) |
 
-The solver classes come from `ecs_core`, the models from `physics`, and all other functions from `tools`, e.g. `from tools import PoincareSection, find_symmetries`.
+The solver classes come from `decs`, the models from `decs.physics`, and all other functions from `decs.tools`, e.g. `from decs.tools import PoincareSection, find_symmetries`.
 
 ## Models
 
@@ -200,7 +200,7 @@ The solver classes come from `ecs_core`, the models from `physics`, and all othe
 | `SphereFlow` | validated | jets on the surface of a sphere, see the [example](docs/sphere_flow.md) |
 | `ShellConvection`, `BallConvection` | validated | convection in a rotating shell or ball, see the [example](docs/rotating_convection.md) |
 
-All models are imported from the package, e.g. `from physics import SaltFinger`.
+All models are imported from the package, e.g. `from decs.physics import SaltFinger`.
 
 ## Documentation
 

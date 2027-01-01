@@ -42,7 +42,7 @@ class DoubleDiffusion(FluidModel):
     """
 
     def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
-        """Same arguments as FluidModel (physics/base.py)."""
+        """Same arguments as FluidModel (decs/physics/base.py)."""
         super().__init__(params, sizes, bounds, bounded, dealias, comm)
         # the fields, created in build_fields (*_eq: base state of the eigenvalue problem)
         self.p = None

@@ -50,7 +50,7 @@ The wall is cold ($T=0$) and has no friction. Note the factor 2 in front of the 
 ## 2. The models
 
 ```python
-from physics import ShellConvection, BallConvection
+from decs.physics import ShellConvection, BallConvection
 
 shell = ShellConvection({'E': 1e-3, 'Ra': 100.0, 'Pr': 1.0, 'eta': 0.35, 'init_dt': 2e-4}, sizes=(32, 16, 16))
 ball = BallConvection({'E': 3e-4, 'Ra': 95.0, 'Pr': 1.0, 'init_dt': 2e-4}, sizes=(32, 16, 16))
@@ -126,7 +126,7 @@ Gonzalez Sembla et al. (2025) show how to do better: they put the Coriolis force
 
 | File | Content |
 |---|---|
-| [`physics/rotating_convection.py`](../physics/rotating_convection.py) | both models |
+| [`decs/physics/rotating_convection.py`](../decs/physics/rotating_convection.py) | both models |
 | [`tests/test_rotating_convection.py`](../tests/test_rotating_convection.py) | the exact solutions of step 2 |
 | [`examples/rotating_convection.py`](../examples/rotating_convection.py) | the ball, from the start to the comparison |
 

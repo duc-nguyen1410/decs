@@ -18,7 +18,7 @@ def on_files(files, config):
     text = (Path(config.config_file_path).parent/'ReadMe.md').read_text(encoding='utf-8')
     link = r'(\]\(|(?:src|href)=")'         # start of a link, in Markdown or HTML
     text = re.sub(link + r'docs/', r'\1', text)
-    text = re.sub(link + r'(?=(?:examples|physics|ecs_core|tools|tests)/|LICENSE|CITATION|CONTRIBUTING)', rf'\1{CODE}', text)
+    text = re.sub(link + r'(?=(?:examples|decs|tests)/|LICENSE|CITATION|CONTRIBUTING)', rf'\1{CODE}', text)
     files.append(File.generated(config, 'index.md', content=text))
     return files
 

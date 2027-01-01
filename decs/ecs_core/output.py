@@ -15,7 +15,7 @@ names, columns or number formats. docs/ecs_solver.md lists all output files.
 import os
 import json
 import logging
-from physics.symmetry import SymmetryGroup
+from decs.physics.symmetry import SymmetryGroup
 
 logger = logging.getLogger(__name__)
 

@@ -1,4 +1,4 @@
-"""Neutral directions removed in stability (ecs_core/stability.neutral_basis): a shift is
+"""Neutral directions removed in stability (decs/ecs_core/stability.neutral_basis): a shift is
 removed only where it is a symmetry of the model. ThermohalineShear has a background shear
 sin(2 pi z), so its z shift is no symmetry and d/dz must stay in the perturbation space.
 Run: python -m pytest tests"""
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from ecs_core.stability import neutral_basis
+from decs.ecs_core.stability import neutral_basis
 
 PARAMS = {'Pe': 10.0, 'Pr': 10.0, 'tau': 0.01, 'Ri': 10.0, 'Lambda': 2.0,
           'Ra': 1e5, 'Rrho': 40.0, 'init_dt': 1e-3, 'ext': '.nc'}
@@ -27,7 +27,7 @@ def removed(basis, v):
 
 def test_z_shift_removed_where_it_is_a_symmetry():
     pytest.importorskip("dedalus.public")
-    from physics import SaltFinger
+    from decs.physics import SaltFinger
     basis, dx, dz = directions(SaltFinger)
     assert len(basis) == 2
     assert removed(basis, dx) == pytest.approx(1.0)
@@ -36,7 +36,7 @@ def test_z_shift_removed_where_it_is_a_symmetry():
 
 def test_z_shift_kept_with_background_shear():
     pytest.importorskip("dedalus.public")
-    from physics import ThermohalineShear
+    from decs.physics import ThermohalineShear
     basis, dx, dz = directions(ThermohalineShear)
     assert len(basis) == 1
     assert removed(basis, dx) == pytest.approx(1.0)

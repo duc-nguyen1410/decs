@@ -26,7 +26,7 @@ A new flow is one Python class.
 
 1. Read [Adding a new problem](docs/new_problem.md).
 2. Follow the complete example, [plane Couette flow](docs/plane_couette.md). It ends with a [checklist](docs/plane_couette.md#checklist-for-your-own-model).
-3. Put the class in `physics/`, its import in `physics/__init__.py`, and its tests in `tests/`.
+3. Put the class in `decs/physics/`, its import in `decs/physics/__init__.py`, and its tests in `tests/`.
 4. Add a row to the table in [the models page](docs/models.md). Write *validated* only if the model reproduces a published result, and name the paper.
 
 ## Change the code

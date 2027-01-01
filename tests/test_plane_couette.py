@@ -1,12 +1,12 @@
-"""Plane Couette flow (physics/plane_couette.py): exact solutions, energy balance and symmetries.
+"""Plane Couette flow (decs/physics/plane_couette.py): exact solutions, energy balance and symmetries.
 Run: python -m pytest tests"""
 import numpy as np
 import pytest
 
 pytest.importorskip("dedalus.public")
 from mpi4py import MPI
-from physics import PlaneCouette, Symmetry
-from physics.base import _ReusedCommunicators
+from decs.physics import PlaneCouette, Symmetry
+from decs.physics.base import _ReusedCommunicators
 
 
 @pytest.fixture(scope='module')

@@ -12,7 +12,7 @@ values only change places, so the result is exact, with no interpolation. The ro
 
 The horizontal velocity (u, v) is an arrow, so it must turn with the points.
 
-Used by SymmetryOps.rotation_z (physics/symmetry.py). This file needs only numpy, not Dedalus or MPI,
+Used by SymmetryOps.rotation_z (decs/physics/symmetry.py). This file needs only numpy, not Dedalus or MPI,
 so it can be tested on plain arrays.
 """
 import numpy as np

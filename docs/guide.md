@@ -50,7 +50,7 @@ Starting values:
 To choose yourself, make a small subclass in your own script and use it in place of the model. This one treats both scalars of `SaltFinger`:
 
 ```python
-from physics import SaltFinger
+from decs.physics import SaltFinger
 
 class SaltFingerBoth(SaltFinger):
     @property

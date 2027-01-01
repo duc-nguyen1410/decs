@@ -45,8 +45,8 @@ Two sets of units are in use. $Re=Ua/\nu$ is the same number as $U_mD/\nu$ with 
 ```python
 import numpy as np
 import scipy.io
-from physics import PipeFlow
-from ecs_core import ECSSolver
+from decs.physics import PipeFlow
+from decs import ECSSolver
 
 model = PipeFlow({'Re': 100.0, 'init_dt': 0.02}, sizes=(4, 4, 24), bounds=(2*np.pi, 2*np.pi, 1))
 ```
@@ -98,7 +98,7 @@ Give the laminar flow a small push and it dies out; a large push, and it becomes
 
 **a) Choose the case.** Willis, Cvitanović & Avila (2013) list several waves at $Re=2400$ in a pipe of length $2\pi/1.25$, with two equal parts around the pipe and the shift-and-mirror symmetry of step 2. We use the same length and impose the same symmetries. This makes the search much easier, because it removes most unstable directions.
 
-**b) Track the edge.** [`tools/edge.py`](tools.md) needs one start that dies out and one that becomes turbulent. We took streamwise rolls with a small wave on them, in two sizes. After $t=390$ the size of the flow changed only slowly. This took about 40 minutes with 16×24×16 points on 8 processes. The state is stored as `examples/pipe_flow_edge.nc`.
+**b) Track the edge.** [`decs/tools/edge.py`](tools.md) needs one start that dies out and one that becomes turbulent. We took streamwise rolls with a small wave on them, in two sizes. After $t=390$ the size of the flow changed only slowly. This took about 40 minutes with 16×24×16 points on 8 processes. The state is stored as `examples/pipe_flow_edge.nc`.
 
 **c) Newton's method.** [`examples/pipe_flow.py`](../examples/pipe_flow.py) starts from this state. From two states of the simulation we saw that the pattern moves with a speed of about 0.745; moved back by this speed, the flow changed by only 3 % during $T_p=10$. Newton's method converged in six steps, in 20 minutes on 8 processes:
 
@@ -124,7 +124,7 @@ The small grid is good enough to find the wave, but not to judge it: the speed i
 
 | File | Content |
 |---|---|
-| [`physics/pipe_flow.py`](../physics/pipe_flow.py) | the model |
+| [`decs/physics/pipe_flow.py`](../decs/physics/pipe_flow.py) | the model |
 | [`tests/test_pipe_flow.py`](../tests/test_pipe_flow.py) | laminar flow, flow rate, energy balance, decay rates |
 | [`examples/pipe_flow.py`](../examples/pipe_flow.py) | the traveling wave, from the edge state to the comparison |
 

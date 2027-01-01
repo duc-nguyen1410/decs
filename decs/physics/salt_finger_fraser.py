@@ -78,7 +78,7 @@ class SaltFingerFraser(DoubleDiffusion):
     salt_diffusivity = 1.0
 
     def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
-        """Check the parameters, then build the model. Same arguments as FluidModel (physics/base.py)."""
+        """Check the parameters, then build the model. Same arguments as FluidModel (decs/physics/base.py)."""
         params = dict(params)
         if 'Sc' not in params:
             if 'Pr' not in params:

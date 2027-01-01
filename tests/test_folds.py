@@ -9,10 +9,10 @@ import numpy as np
 import pytest
 import dedalus.public as de
 
-from ecs_core import ECSSolver, Continuation
-from ecs_core.continuation import BranchStep
-from ecs_core.multishoot import MultiShootECSSolver
-from physics import FluidModel
+from decs import ECSSolver, Continuation
+from decs.ecs_core.continuation import BranchStep
+from decs.ecs_core.multishoot import MultiShootECSSolver
+from decs.physics import FluidModel
 
 FOLD = 3.513830719
 FAST = {'tol': 1e-9, 'max_iter': 15, 'trust_radius': 10., 'krylov_dim_min': 3, 'gmres_rel_tol': 1e-3}

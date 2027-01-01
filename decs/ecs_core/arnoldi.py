@@ -114,7 +114,7 @@ def start_vector(n, guess=None, noise=1e-4):
         v = np.asarray(v)
         if v.size != n:
             raise ValueError(f"stability_guess: vector of length {v.size}, the state has {n} "
-                             "(interpolate modes from another grid with tools.change_grid)")
+                             "(interpolate modes from another grid with decs.tools.change_grid)")
         for part in (v.real, v.imag):
             norm = np.linalg.norm(part)
             if norm > 0:

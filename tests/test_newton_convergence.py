@@ -1,4 +1,4 @@
-"""Newton convergence bookkeeping (ecs_core/newton.py, ECSSolver.solve): a step that brings the residual
+"""Newton convergence bookkeeping (decs/ecs_core/newton.py, ECSSolver.solve): a step that brings the residual
 below tol on the last allowed iteration (max_iter) counts as converged, its solution is saved and its
 stability computed. Before the fix the loop only tested convergence at the top of an iteration, so such a
 solve returned success=False (seen as "Failed to initialize continuation" with a residual of 1e-10).
@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 pytest.importorskip("dedalus.public")
-from ecs_core import newton
-from ecs_core.newton import ECSSolver
+from decs.ecs_core import newton
+from decs.ecs_core.newton import ECSSolver
 
 
 class FakeModel:

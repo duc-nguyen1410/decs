@@ -34,7 +34,7 @@ docs/how_newton_works.md explains the same steps in plain words, with the equati
 """
 import logging
 import numpy as np
-from physics.symmetry import Symmetry, SymmetryGroup, as_symmetry
+from decs.physics.symmetry import Symmetry, SymmetryGroup, as_symmetry
 from . import krylov
 from . import output
 from . import stability as stability_mod
@@ -68,7 +68,7 @@ class ECSSolver:
     keep_recycled = False   # True: the vectors of krylov_recycle stay for the next solve (set by Continuation)
 
     def __init__(self, model, params=None):
-        """model: a flow model of physics/. params: dictionary of options; those left out keep the
+        """model: a flow model of decs/physics/. params: dictionary of options; those left out keep the
         default values below. All options are explained in docs/ecs_solver.md."""
         params = {OLD_NAMES.get(name, name): value for name, value in (params or {}).items()}
         self.model = model

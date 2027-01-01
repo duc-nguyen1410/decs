@@ -38,7 +38,7 @@ class PipeFlow(FluidModel):
     rebuild_params = ('Re',)
 
     def __init__(self, params, sizes, bounds, bounded=True, dealias=3/2, comm=None):
-        """Same arguments as FluidModel (physics/base.py)."""
+        """Same arguments as FluidModel (decs/physics/base.py)."""
         if len(sizes) != 3 or not bounded or not np.allclose(bounds[1:], (2*np.pi, 1)):
             raise ValueError("PipeFlow needs three sizes, bounds=(Lz, 2*pi, 1) and bounded=True.")
         super().__init__(params, sizes, bounds, bounded, dealias, comm)

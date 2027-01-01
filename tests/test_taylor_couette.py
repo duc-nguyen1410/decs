@@ -12,10 +12,10 @@ import scipy.io
 from scipy.optimize import brentq
 from scipy.special import j1, y1
 
-from ecs_core import ECSSolver
-from ecs_core.stability import _stability_arnoldi
-from physics import Symmetry, TaylorCouette
-from tools.change_grid import change_grid
+from decs import ECSSolver
+from decs.ecs_core.stability import _stability_arnoldi
+from decs.physics import Symmetry, TaylorCouette
+from decs.tools.change_grid import change_grid
 
 ETA = 0.5                    # the circles are r = 1 and r = 2
 SIZES = (16, 16)

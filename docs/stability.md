@@ -103,7 +103,7 @@ solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True
 Modes from a coarser grid can be used after interpolation:
 
 ```python
-from tools import change_grid
+from decs.tools import change_grid
 coarse = SaltFinger(params, sizes=(32, 16, 32), bounds=bounds, build=False)
 fine = SaltFinger(params, sizes=model.sizes, bounds=bounds, build=False)  # change_grid writes into it
 guess = []
@@ -210,10 +210,10 @@ A shift mode noticeably away from 0 indicates an under-resolved base state.
 | real | steady | equilibria (traveling waves if $x$ is a traveling wave) |
 | complex, $\lambda = \lambda_r \pm i\omega$ | Hopf | periodic orbits with $T_p \approx 2\pi/\omega$ (relative periodic orbits if $x$ is a traveling wave) |
 
-[branches.py](../tools/branches.py) builds the guesses and runs Newton from them, for any model:
+[branches.py](../decs/tools/branches.py) builds the guesses and runs Newton from them, for any model:
 
 ```python
-from tools import load_unstable_modes, branch_guesses, unstable_manifold_guesses, search_branches
+from decs.tools import load_unstable_modes, branch_guesses, unstable_manifold_guesses, search_branches
 modes = load_unstable_modes(model, 'EQ/stability')                   # [(lambda, v)], v complex
 guesses = branch_guesses(model, x, modes, eps=(1e-2, 1e-1), n_phases=4, odir='branches/')
 guesses += unstable_manifold_guesses(model, x, modes, eps=1e-3, T=1.0)  # optional, see below

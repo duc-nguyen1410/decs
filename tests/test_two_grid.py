@@ -1,4 +1,4 @@
-"""stability_method='two-grid' (ecs_core/two_grid.py): the coarse-grid preconditioned iteration finds the
+"""stability_method='two-grid' (decs/ecs_core/two_grid.py): the coarse-grid preconditioned iteration finds the
 leading eigenvalues of the same fine-grid operator as Arnoldi, for the return map of every solution
 type: equilibrium, traveling wave (shift) and relative periodic orbit (shift and d/dt removed).
 Run: python -m pytest tests"""
@@ -8,10 +8,10 @@ import numpy as np
 import pytest
 
 pytest.importorskip("dedalus.public")
-from physics import ThermohalineShear
-from ecs_core import ECSSolver
-from ecs_core.stability import _stability_arnoldi, neutral_basis
-from ecs_core.two_grid import _Basis, coarse_grid, stability_two_grid
+from decs.physics import ThermohalineShear
+from decs import ECSSolver
+from decs.ecs_core.stability import _stability_arnoldi, neutral_basis
+from decs.ecs_core.two_grid import _Basis, coarse_grid, stability_two_grid
 
 SHEAR = {'Pe': 10.0, 'Pr': 10.0, 'tau': 0.01, 'Lambda': 2.0, 'Ri': 10.0, 'init_dt': 1e-2, 'ext': '.nc'}
 TYPES = {'EQ': {}, 'TW': dict(Rxsearch=True, ax=0.05),

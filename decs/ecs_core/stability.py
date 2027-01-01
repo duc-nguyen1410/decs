@@ -34,8 +34,8 @@ import logging
 import numpy as np
 import scipy.io
 import scipy.linalg
-from physics.symmetry import Symmetry
-from physics.base import EVPTooLargeError
+from decs.physics.symmetry import Symmetry
+from decs.physics.base import EVPTooLargeError
 from .krylov import is_root, bcast_value, bcast_array
 from .arnoldi import add_to_history, arnoldi, neutral_basis, ritz, start_history, start_vector
 from .two_grid import stability_two_grid

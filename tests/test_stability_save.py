@@ -1,11 +1,11 @@
-"""Which unstable modes the stability step saves (ecs_core/stability.py, modes_to_save; solver option
+"""Which unstable modes the stability step saves (decs/ecs_core/stability.py, modes_to_save; solver option
 Nsave_modes): the most unstable first, at most Nsave_modes of them, all of them with nsave=None (the solver default is Nsave_modes=5).
 Run: python -m pytest tests"""
 import numpy as np
 import pytest
 
 pytest.importorskip("dedalus.public")
-from ecs_core.stability import modes_to_save
+from decs.ecs_core.stability import modes_to_save
 
 GROWTH = np.array([0.05 + 0j, 0.30 + 0.1j, 0.30 - 0.1j, -0.2 + 0j, 0.01 + 0j, 0.12 + 0j, -0.01 + 0j])
 

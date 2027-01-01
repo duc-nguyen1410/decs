@@ -1,13 +1,13 @@
-"""Rotation about z (physics/rotation.py, Symmetry(rz=...)) and helical tools (tools/helical.py).
+"""Rotation about z (decs/physics/rotation.py, Symmetry(rz=...)) and helical tools (decs/tools/helical.py).
 The first tests are pure numpy; the others need Dedalus and use a small 3-D SaltFinger box."""
 import importlib.util
 from pathlib import Path
 import numpy as np
 import pytest
 
-# load physics/rotation.py on its own: importing the physics package needs Dedalus
+# load decs/physics/rotation.py on its own: importing the physics package needs Dedalus
 _spec = importlib.util.spec_from_file_location(
-    'decs_rotation', Path(__file__).resolve().parent.parent/'physics'/'rotation.py')
+    'decs_rotation', Path(__file__).resolve().parent.parent/'decs'/'physics'/'rotation.py')
 rotation = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rotation)
 rotate_z_grid = rotation.rotate_z_grid
@@ -78,7 +78,7 @@ T = 0.002            # 10 steps of init_dt
 @pytest.fixture(scope='module')
 def model():
     pytest.importorskip("dedalus.public")
-    from physics import SaltFinger
+    from decs.physics import SaltFinger
     m = SaltFinger(PARAMS, sizes=(16, 16, 16), bounds=(L, L, 1.0))
     return m
 
@@ -89,7 +89,7 @@ def smooth(model):
 
 
 def test_symmetry_rz_matches_reflections(model, smooth):
-    from physics import Symmetry
+    from decs.physics import Symmetry
     x = smooth
     r2 = model.apply_symmetry(model.apply_symmetry(x, Symmetry(rz=1)), Symmetry(rz=1))
     assert np.allclose(r2, model.apply_symmetry(x, Symmetry(sx=-1, sy=-1)), atol=1e-13)
@@ -98,7 +98,7 @@ def test_symmetry_rz_matches_reflections(model, smooth):
 
 def test_flow_map_commutes_with_rotation(model, smooth):
     """The equations are invariant under R_90: F(R x) = R F(x)."""
-    from physics import Symmetry
+    from decs.physics import Symmetry
     R = Symmetry(rz=1)
     a = model.flow_map(model.apply_symmetry(smooth, R), T)
     b = model.apply_symmetry(model.flow_map(smooth, T), R)
@@ -106,7 +106,7 @@ def test_flow_map_commutes_with_rotation(model, smooth):
 
 
 def test_screw_projection_is_invariant_and_idempotent(model, smooth):
-    from tools import screw_symmetry
+    from decs.tools import screw_symmetry
     sigma = screw_symmetry(+1)
     xs = model.symmetrize(smooth, sigma, 4)
     assert np.linalg.norm(model.apply_symmetry(xs, sigma) - xs) < 1e-12*np.linalg.norm(xs)
@@ -117,7 +117,7 @@ def test_screw_projection_is_invariant_and_idempotent(model, smooth):
 def test_screw_projection_turns_planar_shear_into_helix(model, h):
     """A planar shear sin(2 pi z) e_x projects onto a helix of half its amplitude, with the
     handedness of the screw; the diagnostics see it."""
-    from tools import screw_symmetry, helical_diagnostics
+    from decs.tools import screw_symmetry, helical_diagnostics
     shape = model.get_grid_shape()
     Z = np.broadcast_to(np.arange(shape[2])/shape[2], shape)
     u = np.zeros((3,) + shape)
@@ -145,7 +145,7 @@ def test_screw_projection_turns_planar_shear_into_helix(model, h):
 
 def test_grid_screw_matches_apply_symmetry(model, smooth):
     """The numpy screw (usable in 'sim' mode) equals model.apply_symmetry with screw_symmetry."""
-    from tools import screw_symmetry, screw_image_grid, screw_project_grid
+    from decs.tools import screw_symmetry, screw_image_grid, screw_project_grid
     shape = model.get_grid_shape()
     for h in (1, -1):
         a = screw_image_grid(smooth, shape, h)
@@ -157,7 +157,7 @@ def test_grid_screw_matches_apply_symmetry(model, smooth):
 
 def test_best_screw_center_finds_shifted_axis(model, smooth):
     """A screw-symmetric state moved off the axis is found again by best_screw_center."""
-    from tools import screw_project_grid, shift_grid, best_screw_center
+    from decs.tools import screw_project_grid, shift_grid, best_screw_center
     shape = model.get_grid_shape()
     xs = screw_project_grid(smooth, shape, 1)
     moved = shift_grid(xs, shape, 3, 5.5)
@@ -169,8 +169,8 @@ def test_best_screw_center_finds_shifted_axis(model, smooth):
 def test_c2x_grid_matches_reflections_and_group(model, smooth):
     """C2x equals Symmetry(sy=-1, sz=-1), commutes with the flow, and C2x sigma C2x = sigma^-1,
     so the group projection is invariant under both."""
-    from physics import Symmetry
-    from tools import c2x_image_grid, screw_image_grid, helical_group_project_grid
+    from decs.physics import Symmetry
+    from decs.tools import c2x_image_grid, screw_image_grid, helical_group_project_grid
     shape = model.get_grid_shape()
     assert np.allclose(c2x_image_grid(smooth, shape), model.apply_symmetry(smooth, Symmetry(sy=-1, sz=-1)), atol=1e-13)
     a = c2x_image_grid(screw_image_grid(c2x_image_grid(smooth, shape), shape, 1), shape)

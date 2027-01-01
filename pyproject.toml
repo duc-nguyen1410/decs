@@ -19,4 +19,7 @@ Homepage = "https://github.com/duc-nguyen1410/decs"
 Documentation = "https://duc-nguyen1410.github.io/decs/"
 
 [tool.setuptools]
-packages = ["physics", "ecs_core", "tools"]
+packages = ["decs", "decs.physics", "decs.ecs_core", "decs.tools"]
+py-modules = ["physics", "ecs_core", "tools"]     # the names before 0.3.0; each points to the package in decs
+# With this line, "pip install -e ." finds the package also from the folder above a clone that is itself named "decs".
+package-dir = {"" = "."}

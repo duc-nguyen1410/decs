@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 
 de = pytest.importorskip("dedalus.public")
-import physics
-from ecs_core import Continuation, ECSSolver, MultiShootECSSolver, krylov
-from ecs_core.arnoldi import arnoldi
-from ecs_core.output import search_values
+from decs import physics
+from decs.ecs_core import Continuation, ECSSolver, MultiShootECSSolver, krylov
+from decs.ecs_core.arnoldi import arnoldi
+from decs.ecs_core.output import search_values
 
 DD = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0}
 THS = {'Pe': 10.0, 'Pr': 10.0, 'tau': 0.01, 'Lambda': 2.0, 'Ri': 10.0, 'infinite-Pr': True}
@@ -177,7 +177,7 @@ def test_pack_xi_warns_about_values_that_are_not_used(cube, caplog):
     """The run length comes from the options, not from pack_xi, unless it is searched."""
     model, x = cube
     solver = ECSSolver(model, {'Tp': 0.5})
-    with caplog.at_level('WARNING', logger='ecs_core.newton'):
+    with caplog.at_level('WARNING', logger='decs.ecs_core.newton'):
         solver.pack_xi(x, 0.5)
         assert not caplog.records
         solver.pack_xi(x, 5.0)

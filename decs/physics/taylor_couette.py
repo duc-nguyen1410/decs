@@ -46,7 +46,7 @@ class TaylorCouette(FluidModel):
     rebuild_params = ('Re_i', 'Re_o')      # they set the laminar flow
 
     def __init__(self, params, sizes, bounds=(2*np.pi, 1.0), bounded=True, dealias=3/2, comm=None):
-        """Same arguments as FluidModel (physics/base.py)."""
+        """Same arguments as FluidModel (decs/physics/base.py)."""
         if len(sizes) != len(bounds) or not bounded or not np.allclose(bounds[-2:], (2*np.pi, 1)):
             raise ValueError("TaylorCouette needs bounded=True and bounds=(2*pi, 1) in 2-D, "
                              "(Lz, 2*pi, 1) in 3-D.")

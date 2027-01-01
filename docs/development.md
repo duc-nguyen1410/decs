@@ -5,16 +5,19 @@ This page is for people who want to read or change the code. To use DECS, you do
 ## Where to start reading
 
 1. [How DECS finds a solution](how_newton_works.md): the main idea, in plain words.
-2. `ecs_core/newton.py`: the solver. Its first lines tell how to read the file.
-3. `physics/base.py` and `physics/salt_finger.py`: what a flow model is, and a complete one.
-4. `ecs_core/stability.py` and `ecs_core/continuation.py`: what can be done with a solution.
+2. `decs/ecs_core/newton.py`: the solver. Its first lines tell how to read the file.
+3. `decs/physics/base.py` and `decs/physics/salt_finger.py`: what a flow model is, and a complete one.
+4. `decs/ecs_core/stability.py` and `decs/ecs_core/continuation.py`: what can be done with a solution.
 
 Each file starts with a short text that says what it is for. Most functions say what goes in and what comes out.
 
 ## Package layout
 
 ```
-physics/                    physical models (Dedalus problems)
+decs/__init__.py                 from decs import ECSSolver, Continuation
+physics.py, ecs_core.py, tools.py   the names before 0.3.0; each stands for the package in decs/
+
+decs/physics/                    physical models (Dedalus problems)
   base.py                   FluidModel: state <-> vector, time integration, derivatives
   domain.py                 the directions of a domain, read from the Dedalus bases: periodic, angle, wall
   state_io.py               save_state / load_state (.h5, .nc)
@@ -29,7 +32,7 @@ physics/                    physical models (Dedalus problems)
   pipe_flow.py              PipeFlow
   sphere_flow.py            SphereFlow: surface of a sphere
   rotating_convection.py    ShellConvection, BallConvection
-ecs_core/                   ECS solver
+decs/ecs_core/                   ECS solver
   newton.py                 ECSSolver: Newton-Krylov hookstep solver
   multishoot.py             MultiShootECSSolver: multiple shooting for PO / RPO
   krylov.py                 GMRES, hookstep and trust region (pure numpy)
@@ -40,7 +43,7 @@ ecs_core/                   ECS solver
   stokes_stability.py       Stokes-preconditioned eigenvalue solver (experimental, 2-D equilibria)
   continuation.py           Continuation: natural / pseudo-arclength continuation
   output.py                 logs, CSV and parameter files
-tools/                      tools around the solver (need only a model)
+decs/tools/                      tools around the solver (need only a model)
   poincare.py               PoincareSection, recurrence_search: initial guesses for PO / RPO
   edge.py                   EdgeTracker: edge tracking by bisection
   symmetry_search.py        find_symmetries, symmetry_distance, nearest_solution
@@ -70,6 +73,7 @@ python -m pytest tests
 - `test_poincare.py`: Poincaré crossings and recurrences of a toy limit cycle.
 - `test_multishoot.py`: multiple shooting (one segment equals single shooting exactly; Jacobian against finite differences).
 - `test_edge.py`: edge tracking on a bistable toy model with a known edge state.
+- `test_old_names.py`: scripts with the names before 0.3.0 (`physics`, `ecs_core`, `tools`) still run, and get the same classes.
 - `test_folds.py`: continuation around a fold on an equation with a known exact solution (Bratu), with both predictors, Stokes preconditioning, a changing box size and a restart.
 - `test_branches.py`: reading unstable modes (real and complex), branch guesses and the classification of Newton results.
 - `test_tools.py`: snapshot reading, batched distances of a snapshot series (against `shifted_distance`), recurrences, slow points and `symmetry_distance`.

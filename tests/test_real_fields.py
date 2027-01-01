@@ -1,5 +1,5 @@
 """Real fields (float64, RealFourier) in the ECS solver, against the complex-field copy of the model that solve_evp uses. The symmetry operations
-(physics/symmetry.py) act on Fourier coefficients, stored differently for real and complex
+(decs/physics/symmetry.py) act on Fourier coefficients, stored differently for real and complex
 fields; both must give the same state. The flow map and a Newton solve must agree too.
 Run: python -m pytest tests"""
 import tempfile
@@ -38,7 +38,7 @@ SYMMETRIES = [dict(sx=-1), dict(sy=-1), dict(sz=-1), dict(ax=0.3), dict(ay=0.25)
 @pytest.mark.parametrize('sizes,bounds', [((16, 12), (0.6, 1.0)), ((12, 8, 16), (0.6, 0.4, 1.0))])
 def test_symmetries_agree_for_real_and_complex_fields(sizes, bounds):
     pytest.importorskip("dedalus.public")
-    from physics import SaltFinger, Symmetry
+    from decs.physics import SaltFinger, Symmetry
     cplx, real = pair(SaltFinger, PARAMS, sizes, bounds, build=False)
     assert real.dist.dtype == np.float64 and cplx.dist.dtype == np.complex128
     x = smooth_state(cplx)
@@ -55,7 +55,7 @@ def test_symmetries_agree_for_real_and_complex_fields(sizes, bounds):
 
 def test_flow_map_agrees_for_real_and_complex_fields():
     pytest.importorskip("dedalus.public")
-    from physics import SaltFinger
+    from decs.physics import SaltFinger
     cplx, real = pair(SaltFinger, PARAMS, (32, 32), (0.6, 1.0))
     x = 1e-2*smooth_state(cplx)
     for m in (cplx, real):
@@ -66,9 +66,9 @@ def test_flow_map_agrees_for_real_and_complex_fields():
 
 def test_newton_converges_to_the_same_equilibrium_with_real_fields():
     pytest.importorskip("dedalus.public")
-    from physics import SaltFinger
-    from ecs_core import ECSSolver
-    from tools.change_grid import change_grid
+    from decs.physics import SaltFinger
+    from decs import ECSSolver
+    from decs.tools.change_grid import change_grid
     cplx, real = pair(SaltFinger, PARAMS, (32, 32), (0.6, 1.0))
     fine = SaltFinger(PARAMS, sizes=(128, 128), bounds=(0.6, 1.0))
     fine.load_state(str(ROOT/'examples'/'Lx0.6_WF'/'solution'))
@@ -87,7 +87,7 @@ def test_newton_converges_to_the_same_equilibrium_with_real_fields():
 
 def test_neutral_directions_agree_for_real_and_complex_fields():
     pytest.importorskip("dedalus.public")
-    from physics import ThermohalineShear
+    from decs.physics import ThermohalineShear
     cplx, real = pair(ThermohalineShear, THS, (16, 16), (1.0, 1.0), build=False)
     x = smooth_state(cplx)
     for name in ('x_derivative', 'z_derivative'):
@@ -97,7 +97,7 @@ def test_neutral_directions_agree_for_real_and_complex_fields():
 
 def test_solve_evp_from_a_real_model_uses_a_complex_copy():
     pytest.importorskip("dedalus.public")
-    from physics import SaltFinger
+    from decs.physics import SaltFinger
     cplx, real = pair(SaltFinger, PARAMS, (16, 16), (0.6, 1.0))
     assert SaltFinger(PARAMS, sizes=(16, 16), bounds=(0.6, 1.0), build=False).dist.dtype == np.float64   # default
     zero = np.zeros(cplx.size())

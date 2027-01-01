@@ -18,7 +18,7 @@ The steps (a Davidson iteration)
 
 M^-1 stands for the inverse of DG - s, with s = mu, which we cannot compute. It is approximated: small
 scales decay during Tp, so DG v ~ 0 there, and only the large scales need the coarse grid. Let R cut a
-state to the coarse grid, P fill it up with zeros again (tools.change_grid), and DG_c be the linearised
+state to the coarse grid, P fill it up with zeros again (decs.tools.change_grid), and DG_c be the linearised
 return map on the coarse grid. Then
 
     M^-1 v = P (DG_c - s)^-1 R v - (v - P R v)/s
@@ -49,7 +49,7 @@ import logging
 import os
 import numpy as np
 import scipy.linalg
-from tools.change_grid import change_grid
+from decs.tools.change_grid import change_grid
 from .arnoldi import add_to_history, arnoldi, neutral_basis, ritz, start_history, start_vector
 from .krylov import is_root, bcast_value, bcast_array
 

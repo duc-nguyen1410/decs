@@ -11,11 +11,11 @@ docs/sphere_flow.md explains the example.
 Run from the examples folder:  python sphere_flow.py   (about 2 minutes on one core)
 """
 import sys
-sys.path.insert(0, '..')   # the folder that holds physics/, ecs_core/ and tools/
+sys.path.insert(0, '..')   # the folder that holds decs/physics/, decs/ecs_core/ and decs/tools/
 import numpy as np
 import scipy.io
-from physics import SphereFlow, Symmetry
-from ecs_core import ECSSolver
+from decs.physics import SphereFlow, Symmetry
+from decs import ECSSolver
 
 model = SphereFlow({'Re': 26.0, 'Omega': 0.0, 'jets': 3, 'init_dt': 0.04}, sizes=(32, 16))     # phi, theta
 jets = np.zeros(model.size())       # the state is the deviation from the three jets

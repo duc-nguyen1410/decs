@@ -40,7 +40,7 @@ class SphereFlow(FluidModel):
     rebuild_params = ('Re', 'Omega')
 
     def __init__(self, params, sizes, bounds=(2*np.pi, np.pi), bounded=True, dealias=3/2, comm=None):
-        """Same arguments as FluidModel (physics/base.py)."""
+        """Same arguments as FluidModel (decs/physics/base.py)."""
         if len(sizes) != 2 or not bounded:
             raise ValueError("SphereFlow needs two sizes and bounded=True.")
         super().__init__(params, sizes, bounds, bounded, dealias, comm)

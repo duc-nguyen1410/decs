@@ -11,8 +11,8 @@ docs/new_problem.md explains the parts of the class.
 """
 import numpy as np
 import dedalus.public as de
-from physics.base import FluidModel
-from ecs_core import ECSSolver
+from decs.physics.base import FluidModel
+from decs import ECSSolver
 
 
 class SineFlow(FluidModel):

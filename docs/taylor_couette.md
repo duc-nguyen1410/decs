@@ -30,7 +30,7 @@ There are three numbers: the speeds of the two cylinders, $Re_i$ and $Re_o$, and
 
 ```python
 import numpy as np
-from physics import TaylorCouette
+from decs.physics import TaylorCouette
 
 wavenumber = 3.1631
 model = TaylorCouette({'Re_i': 72.4569, 'Re_o': 0.0, 'eta': 0.5, 'init_dt': 2e-3},
@@ -54,7 +54,7 @@ A growth rate tests the linear terms, the walls and the units, before any search
 
 ```python
 import scipy.io
-from ecs_core import ECSSolver
+from decs import ECSSolver
 
 model = TaylorCouette({'Re_i': 80.0, 'Re_o': 0.0, 'eta': 1/1.444, 'init_dt': 1e-3},
                       sizes=(4, 4, 16), bounds=(2*np.pi/3.13, 2*np.pi, 1))
@@ -115,7 +115,7 @@ Now the flow depends on the angle, and the pattern turns about the axis. King et
 
 | File | Content |
 |---|---|
-| [`physics/taylor_couette.py`](../physics/taylor_couette.py) | the model, in 2-D and 3-D |
+| [`decs/physics/taylor_couette.py`](../decs/physics/taylor_couette.py) | the model, in 2-D and 3-D |
 | [`tests/test_taylor_couette.py`](../tests/test_taylor_couette.py) | exact solutions, the growth rate and the vortices of this page |
 | [`examples/taylor_couette.py`](../examples/taylor_couette.py) | Taylor vortices, from the start to the comparison |
 

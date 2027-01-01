@@ -1,4 +1,4 @@
-"""Arnoldi stability (ecs_core/stability.py, _stability_arnoldi): stopping once the leading modes
+"""Arnoldi stability (decs/ecs_core/stability.py, _stability_arnoldi): stopping once the leading modes
 have converged (arnoldi_tol, arnoldi_nconv) and starting from guess modes (stability_guess,
 arnoldi_warm_start). The linearised flow map is a fixed matrix with known multipliers.
 Run: python -m pytest tests"""
@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("dedalus.public")
-from ecs_core.stability import _stability_arnoldi
+from decs.ecs_core.stability import _stability_arnoldi
 
 N = 300
 LEADING = np.array([2.0, 1.6, 1.3])          # multipliers mu of the wanted modes (Tp = 1)

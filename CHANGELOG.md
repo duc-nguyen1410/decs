@@ -2,6 +2,7 @@
 
 ## 0.3.0 (in work)
 
+- **All code is now in one package, `decs`**: `from decs import ECSSolver, Continuation`, `from decs.physics import ...`, `from decs.tools import ...`. Scripts with the older names `physics`, `ecs_core` and `tools` still run. In a folder of your own, any name is now free, also `physics` or `tools`.
 - Models in every domain of Dedalus: boxes, disks, pipes, spheres, shells and balls. A model only creates its bases; Newton, Arnoldi and two-grid stability, symmetries, files and `change_grid` work there. In round domains, `turn` is the shift along the angle (`Symmetry(turn=1/3)`, `solver.solve(x, Tp, turn=0.1)`), and `az` is the shift along a pipe. See [Domains](docs/domains.md).
 - New model `TaylorCouette`: the flow between two turning cylinders, in 2-D and 3-D, compared with published results. See [the example](docs/taylor_couette.md).
 - New models `PipeFlow`, `SphereFlow`, `ShellConvection` and `BallConvection`, each with a page that goes from the equations to the comparison with published results: [pipe](docs/pipe_flow.md), [sphere](docs/sphere_flow.md), [shell and ball](docs/rotating_convection.md).

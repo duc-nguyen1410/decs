@@ -12,7 +12,7 @@ How to read this file
                              BoundedQuasiStaticMagnetoConvection    equations and output (validated)
 
 The physics is in the docstring of the Bounded... class. "Tau terms" are extra unknowns that make
-room for the boundary conditions; physics/double_diffusion_base.py explains them.
+room for the boundary conditions; decs/physics/double_diffusion_base.py explains them.
 """
 import dedalus.public as de
 import numpy as np
@@ -59,7 +59,7 @@ class MagnetoConvection(FluidModel):
     pseudoscalars = ('Phi',)
 
     def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
-        """Same arguments as FluidModel (physics/base.py)."""
+        """Same arguments as FluidModel (decs/physics/base.py)."""
         super().__init__(params, sizes, bounds, bounded, dealias, comm)
         # the fields, created in build_fields (*_eq: base state of an eigenvalue problem)
         self.p = None

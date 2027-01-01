@@ -32,7 +32,7 @@ class PlaneCouette(FluidModel):
     """
 
     def __init__(self, params, sizes, bounds, bounded=True, dealias=3/2, comm=None):
-        """Same arguments as FluidModel (physics/base.py)."""
+        """Same arguments as FluidModel (decs/physics/base.py)."""
         if not bounded or bounds[-1] != 2:
             raise ValueError("PlaneCouette needs bounded=True and the height Lz = 2.")
         super().__init__(params, sizes, bounds, bounded, dealias, comm)

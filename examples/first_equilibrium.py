@@ -10,9 +10,9 @@ You get: test_first_equilibrium/solution.nc (the solution) and output.log (the r
 Run from the examples folder:  python first_equilibrium.py   (about 2 minutes on one core)
 """
 import sys
-sys.path.insert(0, '..')   # the folder that holds physics/ and ecs_core/
-from physics import SaltFinger
-from ecs_core import ECSSolver
+sys.path.insert(0, '..')   # the folder that holds decs/physics/ and decs/ecs_core/
+from decs.physics import SaltFinger
+from decs import ECSSolver
 
 # 1. the flow: salt fingers on a 128 x 128 grid
 model = SaltFinger(params={'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4},

@@ -6,7 +6,7 @@ The idea
 --------
 With Stokes preconditioning, Newton uses one large implicit time step (newton.py, part 6). The step
 inverts the linear terms only. The transport by the flow of the state, u.grad(s), is explicit. For a
-scalar s that diffuses slowly (salinity, or temperature at high Pr: model.slow_scalars, physics/base.py)
+scalar s that diffuses slowly (salinity, or temperature at high Pr: model.slow_scalars, decs/physics/base.py)
 this term is large, and GMRES stalls (docs/preconditioning.md).
 
 GMRES solves a system with the matrix A = DG - I, G being the single step. A preconditioner gives it a
@@ -40,7 +40,7 @@ import time
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import splu
-from physics.symmetry import _affine_map
+from decs.physics.symmetry import _affine_map
 from .krylov import is_root
 
 logger = logging.getLogger(__name__)
@@ -261,7 +261,7 @@ def _mapped_points(g, points, sizes, bounded):
         shift[-1] = -1
     if any(v % N for row in L for v, N in zip(row, sizes)) or any(v % 1 for v in shift):
         raise ValueError(f"advdiff_precond: the symmetry {g} does not map grid points to grid points; "
-                         "move the state so that its shifts are 0 or 1/2 (tools/symmetry_search.py).")
+                         "move the state so that its shifts are 0 or 1/2 (decs/tools/symmetry_search.py).")
     target = (L//np.array(sizes, dtype=object)).astype(int) @ points + shift.astype(int)[:, None]
     return np.ravel_multi_index(tuple(target % np.array(sizes)[:, None]), sizes)
 
