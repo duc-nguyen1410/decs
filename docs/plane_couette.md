@@ -359,12 +359,14 @@ The lowest Re that DECS reached, compared with the published start:
 | EQ6 | 327.3 | 326 |
 | EQ7 | 234.4 | 235 |
 | EQ8 | 234.3 | 235 |
-| EQ10 | 349.8 | 348 |
+| EQ10, EQ11 | 348.2 | 348 |
 <!-- /BRANCHES -->
 
 The last points lie close to the start, not exactly on it: there the two solutions of a pair are almost equal, and Newton's method finds it hard to tell them apart. DECS can end a little below the published value, because both numbers depend on the grid.
 
-**Where our lines end early.** Upwards we followed EQ8 only to Re = 362: at larger Re, Newton's method did not converge on this grid. EQ10 stopped at Re = 349.8, a little before its start; we did not follow its partner EQ11.
+**Where our lines end early.** Upwards we followed EQ8 only to Re = 362: at larger Re, Newton's method did not converge on this grid. EQ11 has reached Re = 376 so far, and its run goes on to 400, where the published D is 3.432.
+
+**Past the start with `'pseudo-arclength'`.** The first run of EQ10, with the standard method `'arclength'`, stopped at Re = 349.8, a little before its start. We continued it with `'continuation_type': 'pseudo-arclength'`, which is made for such places ([Continuation](continuation.md)). The next point was at Re = 348.2, and from there the branch goes up again as EQ11.
 
 **EQ9 starts in another way.** It does not appear with a partner, but splits off from EQ4 and loses the symmetries $s_1$ and $s_2$. We can see this in the solutions themselves:
 
