@@ -194,7 +194,7 @@ The solver classes come from `decs`, the models from `decs.physics`, and all oth
 | `SaltFingerFraser` | validated | salt-finger convection in the units of Fraser et al. (2025), with their reduced models LPN, IFSC and MIFSC; checked against `SaltFinger` |
 | `ThermohalineShear` | validated | thermohaline-shear instability (Radko 2019) |
 | `BoundedQuasiStaticMagnetoConvection` | validated | quasi-static magnetoconvection; 2-D simulations checked against Bader & Zhu (2023) |
-| `PlaneCouette` | validated | flow between two moving walls; the equilibria EQ1 to EQ10 checked against published values, see the [complete example](docs/plane_couette.md) |
+| `PlaneCouette` | validated | flow between two moving walls; the equilibria EQ1 to EQ11 checked against published values, see the [complete example](docs/plane_couette.md) |
 | `TaylorCouette` | validated | flow between two turning cylinders; Taylor vortices and wavy vortices, see the [example](docs/taylor_couette.md) |
 | `PipeFlow` | validated | flow through a round pipe, see the [example](docs/pipe_flow.md) |
 | `SphereFlow` | validated | jets on the surface of a sphere, see the [example](docs/sphere_flow.md) |

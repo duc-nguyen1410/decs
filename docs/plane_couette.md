@@ -193,7 +193,7 @@ S = SymmetryGroup(Symmetry(sy=-1, ax=0.5), Symmetry(sx=-1, sz=-1, ax=0.5, ay=0.5
 |---|---|
 | $s_1, s_2$ | EQ1 to EQ6 |
 | $s_1, s_2, \tau_{xz}$ | EQ7, EQ8 |
-| $s_3$ | EQ9, EQ10 |
+| $s_3$ | EQ9, EQ10, EQ11 |
 
 See [Symmetries](symmetries.md) if you do not know the symmetries of your solution.
 
@@ -267,6 +267,13 @@ We took the ten fields EQ1 to EQ10 of the Channelflow database, on its grid of 3
 
 The *change of the field* is relative to its size. "..." means that the run is not finished. The database holds EQ6 at Re = 330 and EQ8 at Re = 270; the paper does not list EQ8 at this Re.
 
+**EQ11 without a field from others.** The paper has an eleventh equilibrium. We did not take it from the database, but followed EQ10 through its start to EQ11 ([step 8](#8-follow-the-solutions-in-re)):
+
+| EQ11, Re = 400 | norm | E | D |
+|---|---|---|---|
+| DECS | 0.4049 | 0.0803 | 3.4322 |
+| paper | 0.4049 | 0.0803 | 3.432 |
+
 ![The ten equilibria](media/couette_equilibria.png)
 
 *Deviation of the velocity along x in the plane half-way between the walls. Red: faster than the laminar flow, blue: slower.*
@@ -275,7 +282,7 @@ The *change of the field* is relative to its size. "..." means that the run is n
 
 A growth rate describes how fast a small disturbance grows. It tests the linearised flow, so it can find errors that the comparison of D misses. We use Arnoldi iteration ([Stability](stability.md)) with runs of 8 time units.
 
-The letters give the symmetry of the disturbance under $s_1$, $s_2$, $s_3$: S for symmetric, A for antisymmetric. (EQ9 and EQ10 have only $s_3$.) Compare each mode with the published mode **of the same symmetry**, not only by its place in the list.
+The letters give the symmetry of the disturbance under $s_1$, $s_2$, $s_3$: S for symmetric, A for antisymmetric. (EQ9, EQ10 and EQ11 have only $s_3$.) Compare each mode with the published mode **of the same symmetry**, not only by its place in the list.
 
 <!-- STABILITY -->
 |  | symmetry | DECS | Halcrow 2008 |
@@ -320,6 +327,10 @@ The letters give the symmetry of the disturbance under $s_1$, $s_2$, $s_3$: S fo
 |  | A | 0.11502 ± 0.08569i | 0.11502 ± 0.08568i |
 |  | A | 0.07449 | 0.07437 |
 |  | S | 0.05572 ± 0.08149i | 0.05571 ± 0.08149i |
+| EQ11 | S | 0.14085 ± 0.10426i | 0.14084 ± 0.10428i |
+|  | A | 0.13441 ± 0.09646i | 0.13443 ± 0.09651i |
+|  | S | 0.09662 ± 0.12339i | 0.09663 ± 0.12339i |
+|  | A | 0.03451 ± 0.35318i | 0.03450 ± 0.27511i (folded) |
 <!-- /STABILITY -->
 
 ![Growth rates and frequencies](media/couette_spectra.png)
@@ -364,9 +375,9 @@ The lowest Re that DECS reached, compared with the published start:
 
 The last points lie close to the start, not exactly on it: there the two solutions of a pair are almost equal, and Newton's method finds it hard to tell them apart. DECS can end a little below the published value, because both numbers depend on the grid.
 
-**Where our lines end early.** Upwards we followed EQ8 only to Re = 362: at larger Re, Newton's method did not converge on this grid. EQ11 has reached Re = 376 so far, and its run goes on to 400, where the published D is 3.432.
+**Where our lines end early.** Upwards we followed EQ8 only to Re = 362: at larger Re, Newton's method did not converge on this grid.
 
-**Past the start with `'pseudo-arclength'`.** The first run of EQ10, with the standard method `'arclength'`, stopped at Re = 349.8, a little before its start. We continued it with `'continuation_type': 'pseudo-arclength'`, which is made for such places ([Continuation](continuation.md)). The next point was at Re = 348.2, and from there the branch goes up again as EQ11.
+**Past the start with `'pseudo-arclength'`.** The first run of EQ10, with the standard method `'arclength'`, stopped at Re = 349.8, a little before its start. We continued it with `'continuation_type': 'pseudo-arclength'`, which is made for such places ([Continuation](continuation.md)). The next point was at Re = 348.2, and from there the branch goes up again as EQ11. Five points and one last solve lead to Re = 400, where D agrees with the published value.
 
 **EQ9 starts in another way.** It does not appear with a partner, but splits off from EQ4 and loses the symmetries $s_1$ and $s_2$. We can see this in the solutions themselves:
 

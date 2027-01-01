@@ -133,7 +133,7 @@ Then a real flow in each kind of domain was compared with published results. Eac
 
 | Domain | Flow | Solution | Page |
 |---|---|---|---|
-| box between walls | plane Couette flow | equilibria EQ1 to EQ10 | [plane Couette flow](plane_couette.md) |
+| box between walls | plane Couette flow | equilibria EQ1 to EQ11 | [plane Couette flow](plane_couette.md) |
 | two cylinders | Taylor-Couette flow | Taylor vortices, wavy vortices | [Taylor-Couette flow](taylor_couette.md) |
 | pipe, disk | Hagen-Poiseuille flow | decay rates, traveling wave | [pipe flow](pipe_flow.md) |
 | surface of a sphere | jets driven by a force | critical Reynolds number, rotating wave | [jets on a sphere](sphere_flow.md) |
