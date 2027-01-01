@@ -1771,7 +1771,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tr>
 <tr>
 <td><span class="arithmatex">\(s_3\)</span></td>
-<td>EQ9, EQ10</td>
+<td>EQ9, EQ10, EQ11</td>
 </tr>
 </tbody>
 </table>
@@ -1962,11 +1962,36 @@ python<span class="w"> </span>plane_couette.py
 <!-- /TABLE -->
 
 <p>The <em>change of the field</em> is relative to its size. "..." means that the run is not finished. The database holds EQ6 at Re = 330 and EQ8 at Re = 270; the paper does not list EQ8 at this Re.</p>
+<p><strong>EQ11 without a field from others.</strong> The paper has an eleventh equilibrium. We did not take it from the database, but followed EQ10 through its start to EQ11 (<a href="#8-follow-the-solutions-in-re">step 8</a>):</p>
+<table>
+<thead>
+<tr>
+<th>EQ11, Re = 400</th>
+<th>norm</th>
+<th>E</th>
+<th>D</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DECS</td>
+<td>0.4049</td>
+<td>0.0803</td>
+<td>3.4322</td>
+</tr>
+<tr>
+<td>paper</td>
+<td>0.4049</td>
+<td>0.0803</td>
+<td>3.432</td>
+</tr>
+</tbody>
+</table>
 <p><img alt="The ten equilibria" src="media/couette_equilibria.png" /></p>
 <p><em>Deviation of the velocity along x in the plane half-way between the walls. Red: faster than the laminar flow, blue: slower.</em></p>
 <h2 id="7-compare-the-stability">7. Compare the stability<a class="headerlink" href="#7-compare-the-stability" title="Permanent link">&para;</a></h2>
 <p>A growth rate describes how fast a small disturbance grows. It tests the linearised flow, so it can find errors that the comparison of D misses. We use Arnoldi iteration (<a href="stability.html">Stability</a>) with runs of 8 time units.</p>
-<p>The letters give the symmetry of the disturbance under <span class="arithmatex">\(s_1\)</span>, <span class="arithmatex">\(s_2\)</span>, <span class="arithmatex">\(s_3\)</span>: S for symmetric, A for antisymmetric. (EQ9 and EQ10 have only <span class="arithmatex">\(s_3\)</span>.) Compare each mode with the published mode <strong>of the same symmetry</strong>, not only by its place in the list.</p>
+<p>The letters give the symmetry of the disturbance under <span class="arithmatex">\(s_1\)</span>, <span class="arithmatex">\(s_2\)</span>, <span class="arithmatex">\(s_3\)</span>: S for symmetric, A for antisymmetric. (EQ9, EQ10 and EQ11 have only <span class="arithmatex">\(s_3\)</span>.) Compare each mode with the published mode <strong>of the same symmetry</strong>, not only by its place in the list.</p>
 <!-- STABILITY -->
 <table>
 <thead>
@@ -2218,6 +2243,30 @@ python<span class="w"> </span>plane_couette.py
 <td>0.05572 ± 0.08149i</td>
 <td>0.05571 ± 0.08149i</td>
 </tr>
+<tr>
+<td>EQ11</td>
+<td>S</td>
+<td>0.14085 ± 0.10426i</td>
+<td>0.14084 ± 0.10428i</td>
+</tr>
+<tr>
+<td></td>
+<td>A</td>
+<td>0.13441 ± 0.09646i</td>
+<td>0.13443 ± 0.09651i</td>
+</tr>
+<tr>
+<td></td>
+<td>S</td>
+<td>0.09662 ± 0.12339i</td>
+<td>0.09663 ± 0.12339i</td>
+</tr>
+<tr>
+<td></td>
+<td>A</td>
+<td>0.03451 ± 0.35318i</td>
+<td>0.03450 ± 0.27511i (folded)</td>
+</tr>
 </tbody>
 </table>
 <!-- /STABILITY -->
@@ -2322,8 +2371,8 @@ python<span class="w"> </span>plane_couette.py
 <!-- /BRANCHES -->
 
 <p>The last points lie close to the start, not exactly on it: there the two solutions of a pair are almost equal, and Newton's method finds it hard to tell them apart. DECS can end a little below the published value, because both numbers depend on the grid.</p>
-<p><strong>Where our lines end early.</strong> Upwards we followed EQ8 only to Re = 362: at larger Re, Newton's method did not converge on this grid. EQ11 has reached Re = 376 so far, and its run goes on to 400, where the published D is 3.432.</p>
-<p><strong>Past the start with <code>'pseudo-arclength'</code>.</strong> The first run of EQ10, with the standard method <code>'arclength'</code>, stopped at Re = 349.8, a little before its start. We continued it with <code>'continuation_type': 'pseudo-arclength'</code>, which is made for such places (<a href="continuation.html">Continuation</a>). The next point was at Re = 348.2, and from there the branch goes up again as EQ11.</p>
+<p><strong>Where our lines end early.</strong> Upwards we followed EQ8 only to Re = 362: at larger Re, Newton's method did not converge on this grid.</p>
+<p><strong>Past the start with <code>'pseudo-arclength'</code>.</strong> The first run of EQ10, with the standard method <code>'arclength'</code>, stopped at Re = 349.8, a little before its start. We continued it with <code>'continuation_type': 'pseudo-arclength'</code>, which is made for such places (<a href="continuation.html">Continuation</a>). The next point was at Re = 348.2, and from there the branch goes up again as EQ11. Five points and one last solve lead to Re = 400, where D agrees with the published value.</p>
 <p><strong>EQ9 starts in another way.</strong> It does not appear with a partner, but splits off from EQ4 and loses the symmetries <span class="arithmatex">\(s_1\)</span> and <span class="arithmatex">\(s_2\)</span>. We can see this in the solutions themselves:</p>
 <table>
 <thead>
