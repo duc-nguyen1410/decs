@@ -189,6 +189,11 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
     def _set_run_options(self, option):
         """The options in params that are not physics. option(name, default) reads one of them."""
         self.init_dt = option('init_dt', 2e-4)     # time step (with use_CFL: the first one)
+        # Time scheme: only Runge-Kutta schemes, which remember nothing from earlier steps. The solver
+        # is used again for every run, and a scheme with a memory (SBDF2, ...) would mix the runs.
+        self.time_scheme = option('time_scheme', 'RK222')
+        if self.time_scheme not in ('RK222', 'RK443'):
+            raise ValueError(f"time_scheme must be 'RK222' or 'RK443', got {self.time_scheme!r}")
         self.odir = option('odir', "sim_output/")  # output folder
         self.ext = option('ext', '.nc')            # type of the state files: '.nc' or '.h5'
 
@@ -433,19 +438,20 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         self._integrate(solver, Tp, callback)
         return self.get_state()
 
-    def _new_ivp_solver(self, x0, stop_time, reuse=False, scheme=de.RK222):
+    def _new_ivp_solver(self, x0, stop_time, reuse=False, scheme=None):
         """A Dedalus solver that starts from the state x0 at t = 0 and stops at stop_time.
 
         reuse=True takes the solver of the last call, because building one is slow (it factorises
-        large matrices). The result is the same as with a new solver: the scheme RK222 (Runge-Kutta,
-        second order) remembers nothing from earlier steps. set_param drops the stored solver.
+        large matrices). The result is the same as with a new solver: Runge-Kutta schemes
+        remember nothing from earlier steps. set_param drops the stored solver.
         Use reuse=False when adding output files, which would otherwise stay on the stored solver.
 
-        scheme is the time-stepping scheme: RK222, or SBDF1 for step_map.
+        scheme is the time-stepping scheme: None for the option time_scheme, or SBDF1 for step_map.
 
         Do not build solvers from model.ivp_problem yourself between flow_map calls: a new solver
         spoils the earlier ones of the same problem (their steps no longer match those of a fresh
         solver). For the same reason, a new solver built here also drops the stored one."""
+        scheme = scheme or getattr(de, self.time_scheme)
         if not reuse:
             self._ivp_cache = None
             solver = self.ivp_problem.build_solver(scheme)

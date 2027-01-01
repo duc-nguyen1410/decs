@@ -40,6 +40,7 @@ The directions $x$ and $y$ are always periodic. The fields are real (real Fourie
 | Option | Default | Meaning |
 |---|---|---|
 | `init_dt` | `2e-4` | time step |
+| `time_scheme` | `'RK222'` | `'RK222'` (second order, 2 stages) or `'RK443'` (third order, 4 stages). A step of `'RK443'` costs about twice as much, so it saves time only if it allows steps more than twice as large. Try both on your flow |
 | `odir` | `'sim_output/'` | output folder |
 | `ext` | `'.nc'` | format of saved states. `'.nc'` is preferred: it opens directly in ParaView and is fast to post-process. The other choice is `'.h5'` |
 | `use_CFL` | `False` | choose the time step during the run, from the speed of the flow |

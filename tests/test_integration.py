@@ -40,6 +40,35 @@ def test_reused_solver_matches_fresh_solver(model, states):
     assert np.array_equal(reused, fresh_flow_map(model, x1, T))
 
 
+@pytest.mark.parametrize('scheme, order', [('RK222', 2), ('RK443', 3)])
+def test_time_scheme_has_its_order(states, scheme, order):
+    """Halving the time step divides the error by 2^order. The reference uses much smaller steps."""
+    model = make_model(time_scheme=scheme)
+    x0 = model.flow_map(states[0], 0.01)     # smooth state: the noise of the start has decayed
+
+    def run(dt):
+        model.init_dt = dt
+        return model.flow_map(x0, 0.0128)
+    exact = run(1e-4)
+    error = [np.linalg.norm(run(dt) - exact) for dt in (1.6e-3, 0.8e-3)]
+    print(error)
+    assert abs(np.log2(error[0]/error[1]) - order) < 0.4
+
+
+def test_time_scheme_with_reused_solver(states):
+    model = make_model(time_scheme='RK443')
+    reference = fresh_flow_map(make_model(time_scheme='RK443'), states[1], T)
+    model.flow_map(states[0], T)
+    model.step_map(states[0], 0.1)           # another scheme in between
+    assert np.array_equal(model.flow_map(states[1], T), reference)
+
+
+def test_time_scheme_default_and_wrong_name(model):
+    assert model.time_scheme == 'RK222'
+    with pytest.raises(ValueError, match='time_scheme'):
+        make_model(time_scheme='SBDF2')
+
+
 def test_t_derivative_matches_fresh_solver(model, states):
     x0, x1 = states
     dt = 1e-6

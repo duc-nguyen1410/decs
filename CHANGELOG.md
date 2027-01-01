@@ -10,6 +10,7 @@
 - `krylov_recycle` now helps along a whole branch: `Continuation` keeps the stored vectors from one point to the next, and they are also used with `stokes_precond_dt` alone. Preparing them is about 20 times faster. See [the measurements](docs/preconditioning.md#along-a-branch).
 - GMRES with `gmres_rel_tol` or `stokes_precond_dt` is faster when it needs many vectors: the test that stops it solved a growing least-squares problem after every vector (0.6 s each at 1000 vectors) and now only when GMRES is about to stop. The step inside the trust region is computed with a direct formula instead of a general optimiser: 0.5 s instead of 47 s at 800 vectors.
 - Fixed: long continuations on several processes stopped with "Too many communicators" when the parameter is in `rebuild_params` or is a box size. Each new point made about 60 MPI communicators that were never released; now they are made once and shared.
+- New model option `time_scheme`: `'RK443'` instead of the default `'RK222'`. It allows larger time steps, each about twice as expensive. See [Models](docs/models.md).
 - `pack_xi` warns when a run length or shift that you give is not used. The solver takes these values from its options or from the last `solve`, so `solver.stability(solver.pack_xi(x, 5.0))` silently used the default 0.2.
 
 ## 0.2.0 (2026-12-31)
