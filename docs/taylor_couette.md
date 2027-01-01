@@ -37,14 +37,14 @@ model = TaylorCouette({'Re_i': 72.4569, 'Re_o': 0.0, 'eta': 0.5, 'init_dt': 2e-3
                       sizes=(24, 4, 16), bounds=(2*np.pi/wavenumber, 2*np.pi, 1))
 ```
 
-The grid has the directions **z, phi, r**: first the axis, then the angle, then the radius. The solver calls them x, y and z ([Domains](domains.md#the-names-x-y-and-z)):
+The grid has the directions **z, phi, r**: first the axis, then the angle, then the radius. Waves and symmetries are given with `turn` and `az` ([Domains](domains.md#the-names-of-the-directions)):
 
 | You want | Option |
 |---|---|
-| a wave that moves along the axis | `Rxsearch`, start value `ax` |
-| a wave that turns about the axis | `Rysearch`, start value `ay` |
-| a mirror along the axis | `Symmetry(sx=-1)` |
-| six equal parts around the axis | `Symmetry(ay=1/6)` |
+| a wave that moves along the axis | `Rzsearch=True`, start value `az` |
+| a wave that turns about the axis | start value `turn`, which also turns on the search |
+| a mirror along the axis | `Symmetry(sz=-1)` |
+| six equal parts around the axis | `Symmetry(turn=1/6)` |
 
 Taylor vortices do not depend on the angle, so 4 points in $\phi$ are enough for them.
 
@@ -94,6 +94,10 @@ Now the flow depends on the angle, and the pattern turns about the axis. King et
 
 *Speed outwards in the middle of the gap, three pairs of rolls. The pattern turns about the axis without changing its shape.*
 
+![Wavy vortices turning about the axis](media/wavy_vortices.gif)
+
+*The same wave in time. It turns in the direction of the inner cylinder, with 0.344 of its angular velocity. One loop is a sixth of a turn, because there are six waves around the cylinder.*
+
 | Grid | Angular velocity of the wave / that of the inner cylinder |
 |---|---|
 | 16×48×12 | 0.3432 |
@@ -104,7 +108,7 @@ Now the flow depends on the angle, and the pattern turns about the axis. King et
 
 **Two things to watch if you give such a wave to Newton's method.**
 
-- **The sign of the first shift.** `Symmetry(ay=a)` replaces $\phi$ by $\phi+2\pi a$. A wave with the angular velocity $\omega>0$ needs the start value `ay` $=+\omega T_p/2\pi$. With the wrong sign the first residual is large.
+- **The sign of the first turn.** `Symmetry(turn=a)` replaces $\phi$ by $\phi+2\pi a$. A wave with the angular velocity $\omega>0$ needs the start value `turn` $=+\omega T_p/2\pi$. With the wrong sign the first residual is large.
 - **The length of the first step.** The Taylor vortices without waves are a solution at the same parameters. In our test on the coarse grid, with a large `trust_radius`, Newton's method left the wave and found the plain vortices. Look at the result: a speed near zero means that this happened. Start with a `trust_radius` of about a tenth of `np.linalg.norm(x)`.
 
 ## Files

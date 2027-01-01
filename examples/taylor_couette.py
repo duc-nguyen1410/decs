@@ -35,7 +35,7 @@ x = model.flow_map(x, 3.0)
 # 4. Newton's method, with the mirror along the axis as symmetry
 solver = ECSSolver(model, {'max_iter': 12, 'tol': 1e-9, 'stokes_precond_dt': 0.1, 'trust_radius': 1e4,
                            'odir': 'test_taylor_couette/'})
-solver.sigma = Symmetry(sx=-1)
+solver.sigma = Symmetry(sz=-1)
 xi, success, residual, norm, properties = solver.solve(x, Tp=0.1)
 
 # 5. the fastest flow away from the inner cylinder, in the middle of the gap

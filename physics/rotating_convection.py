@@ -18,8 +18,8 @@ class RotatingConvection(FluidModel):
     state of rest. phi is the longitude, theta the angle from the north pole, r the radius.
     sizes = (Nphi, Ntheta, Nr), with Nphi = 2*Ntheta.
 
-    The solver calls phi its x: a wave that turns about the axis is searched with Rxsearch, and cx in the
-    output is its angular velocity.
+    Waves that turn about the axis: solver.solve(x, Tp, turn=...). In the output, the turn is called ax, and
+    cx is the angular velocity.
     """
 
     rebuild_params = ('E', 'Ra', 'Pr')

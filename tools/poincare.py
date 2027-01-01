@@ -155,7 +155,7 @@ def shifted_distance(model, x, y, shift_axes=('x',)):
     Returns (distance, shifts): min over a of ||S(a) y - x|| / ||x||, and the best shifts
     {'ax': .., 'az': ..} as fractions of the box. The best shift by whole grid points is found first
     and then refined between grid points with Newton's method."""
-    names = ('x', 'y', 'z') if model.dim == 3 else ('x', 'z')
+    names = model.letters
     if model.bounded and names[-1] in shift_axes:
         raise ValueError(f"cannot shift along the bounded direction {names[-1]}")
     shift_axes = sorted(shift_axes, key=names.index)

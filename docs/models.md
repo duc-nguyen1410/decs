@@ -254,14 +254,14 @@ model = TaylorCouette(params, sizes=(24, 32, 16),                   # 3-D: 24 po
                       bounds=(2*np.pi/3.1631, 2*np.pi, 1.0))        # length along the axis, full turn, gap
 ```
 
-**Directions.** The solver's names x, y, z stand for the first, second and last direction ([Domains](domains.md)):
+**Directions** ([Domains](domains.md)):
 
 | | 2-D | 3-D |
 |---|---|---|
 | grid | phi, r | z, phi, r |
-| turn about the axis | `ax`, `Rxsearch` | `ay`, `Rysearch` |
-| shift along the axis | | `ax`, `Rxsearch` |
-| length along the axis | | `set_param('Lx', ...)` |
+| turn about the axis | `turn` | `turn` |
+| shift along the axis | | `az`, `Rzsearch` |
+| length along the axis | | `set_param('Lz', ...)` |
 
 Not available there: `solve_evp` (`stability_method='evp'`) and `advdiff_precond`.
 

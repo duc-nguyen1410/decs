@@ -6,6 +6,10 @@ Pipe flow is where the study of turbulence began (Reynolds 1883). The laminar fl
 
 *The traveling wave that we find on this page. Color: speed along the pipe compared with the laminar flow; red is faster, blue is slower. (a, b) Two cross-sections, with arrows for the flow within them. (c) At a fixed radius, along the pipe. Fast and slow streaks run along the pipe, as in many exact solutions of shear flows.*
 
+![The traveling wave moving along the pipe](media/pipe_wave.gif)
+
+*The same wave in time, in one cross-section and unrolled. It moves along the pipe with the speed 0.761 and keeps its shape. One loop is the time in which it moves by one length.*
+
 | Step | What you do | How you know that it is right |
 |---|---|---|
 | [1](#1-the-equations) | write down the equations and units | they are those of the paper you compare with |
@@ -51,10 +55,10 @@ The grid has the directions **z, phi, r**: along the pipe, around it, and the ra
 
 | You want | Option |
 |---|---|
-| a wave that moves along the pipe | `Rxsearch`, start value `ax` |
-| a wave that turns | `Rysearch`, start value `ay` |
-| two equal parts around the pipe | `Symmetry(ay=1/2)` |
-| shift by half a length, and mirror in the angle | `Symmetry(sy=-1, ax=1/2)` |
+| a wave that moves along the pipe | `Rzsearch=True`, start value `az` |
+| a wave that turns | start value `turn`, which also turns on the search |
+| two equal parts around the pipe | `Symmetry(turn=1/2)` |
+| shift by half a length, and mirror in the angle | `Symmetry(sy=-1, az=1/2)` |
 
 `get_flow_properties()` returns the energy `E` and the dissipation `D`, both divided by those of the laminar flow. The laminar flow has $E=D=1$.
 

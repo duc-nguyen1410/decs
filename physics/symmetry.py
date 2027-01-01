@@ -9,6 +9,7 @@ makes the search easier.
 
     Symmetry(sx=-1, sz=-1)            mirror in x and in z
     Symmetry(sz=-1, ax=0.5)           mirror in z, then a shift by half the box length in x
+    Symmetry(turn=1/3)                round domains: a third of a full turn about the axis
     SymmetryGroup(sym1, sym2)         both symmetries at once
 
 How to read this file
@@ -34,7 +35,7 @@ class Symmetry:
     """One symmetry. It only holds the numbers; model.apply_symmetry(x, symmetry) applies it."""
 
     def __init__(self, s:int=1, sx:int=1, sy:int=1, sz:int=1, ax:float=0, ay:float=0, az:float=0,
-                 rz:int=0):
+                 rz:int=0, turn:float=0):
         """
         Defines a symmetry operation: S [u(x,y,z)] = s * u(sx*x + ax, sy*y + ay, sz*z + az),
         applied as  shift o rotation o reflections  (reflections first, shifts last).
@@ -51,16 +52,29 @@ class Symmetry:
              seen from +z (3-D only, needs Lx == Ly and Nx == Ny). The rotation moves the points
              and turns (u, v) with them: [R q](x, y, z) = Q q(Q^-1 (x, y), z), Q (x, y) = (-y, x).
              Screw (helical) symmetry: Symmetry(rz=1, az=0.25), see tools/helical.py.
+        turn : only in round domains: turn about the axis, as a fraction of a full turn. It is the shift
+             along the angle, which is ax or ay, depending on the domain. for_model() puts it there.
+             The shift along the axis of a pipe is az, because the axis is z.
         """
         self.s = s
         self.sx, self.sy, self.sz = sx, sy, sz
         self.ax, self.ay, self.az = ax, ay, az
         self.rz = int(round(rz)) % 4
+        self.turn = turn
+
+    def for_model(self, model):
+        """The same symmetry with `turn` written as the shift ax or ay that it is in this model."""
+        if not self.turn:
+            return self
+        shifts = {'ax': self.ax, 'ay': self.ay, 'az': self.az}
+        shifts['a' + model.angle_letter] += self.turn
+        return Symmetry(self.s, self.sx, self.sy, self.sz, **shifts, rz=self.rz)
 
     def __str__(self):
         """The numbers as in a .sym file. The rotation is shown only if there is one."""
         rot = f" {self.rz}" if self.rz else ""
-        return f"[{self.s} {self.sx} {self.sy} {self.sz} {self.ax} {self.ay} {self.az}{rot}]"
+        turn = f", turn {self.turn}" if self.turn else ""
+        return f"[{self.s} {self.sx} {self.sy} {self.sz} {self.ax} {self.ay} {self.az}{rot}{turn}]"
 
     def load_from_file(self, filename:str):
         """Read one symmetry `s sx sy sz ax ay az [rz]` from a .sym file (lines starting with
@@ -87,7 +101,8 @@ class Symmetry:
     def is_nontrivial(self):
         """True unless the symmetry leaves every state unchanged."""
         return not (self.s == 1 and self.sx == 1 and self.sy == 1 and self.sz == 1 and
-                    self.ax == 0 and self.ay == 0 and self.az == 0 and self.rz == 0)
+                    self.ax == 0 and self.ay == 0 and self.az == 0 and self.rz == 0 and
+                    self.turn == 0)
 
     def directions(self, dim=3):
         """3 x 3 matrix of 0, 1 and -1: row i says how the direction i (x, y, z) of a shift is turned
@@ -159,6 +174,15 @@ class SymmetryGroup:
         logger.info("Loaded symmetry group: " + str(self))
         return self
 
+    def for_model(self, model):
+        """The same group with every `turn` written as ax or ay, see Symmetry.for_model."""
+        if not any(g.turn for g in self.generators):
+            return self
+        group = SymmetryGroup()
+        for g, n in zip(self.generators, self.orders):
+            group.add(g.for_model(model), n)
+        return group
+
     def __iter__(self):
         return iter(self.generators)
 
@@ -188,9 +212,9 @@ class SymmetryGroup:
 
     def impose(self, model, x):
         """The map applied by ECSSolver.return_map: the projection P x."""
-        dim, bounded = model.dim, model.bounded
-        self.check_commuting(dim, bounded)
-        for g, n in zip(self.generators, self.group_orders(dim, bounded)):
+        group, dim, bounded = self.for_model(model), model.dim, not model.can_shift_z
+        group.check_commuting(dim, bounded)
+        for g, n in zip(group.generators, group.group_orders(dim, bounded)):
             if g.is_nontrivial():
                 x = model.symmetrize(x, g, n)
         return x
@@ -224,6 +248,7 @@ class SymmetryOps:
     def apply_symmetry(self, x, sigma:Symmetry):
         """Return sigma x for a state vector x: first the reflections, then the rotation, then the
         shifts. The fields of the model hold the result afterwards."""
+        sigma = sigma.for_model(self)
         self.set_state(x)
         for field in self.fields:
             if sigma.sx == -1:
@@ -238,7 +263,7 @@ class SymmetryOps:
                 self.translation_ax(field, sigma.ax)
             if sigma.ay != 0:
                 self.translation_ay(field, sigma.ay)
-            if sigma.az != 0 and not self.bounded:   # between walls a shift in z is not possible
+            if sigma.az != 0 and self.can_shift_z:   # between walls a shift in z is not possible
                 self.translation_az(field, sigma.az)
         return self.get_state()
 
@@ -254,7 +279,7 @@ class SymmetryOps:
             total += y
         return total/order
 
-    # The solver's x, y and z are the first, second and last direction of the grid; what can be done along a
+    # FluidModel.letters says which direction of the grid is x, y and z; what can be done along a
     # direction depends on its kind (physics/domain.py). Along an angle, a shift is a turn about the axis:
     # the components of a vector follow the angle, so they turn with the flow by themselves.
 
@@ -271,7 +296,7 @@ class SymmetryOps:
 
     def translation_az(self, field, az:float):
         """Shift field by dz = az*Lz in the z-direction. Only for models periodic in z."""
-        if self.bounded:
+        if not self.can_shift_z:
             raise NotImplementedError("Cannot use phase-shift for bounded (Chebyshev) z-basis.")
         self._shift(field, self.direction('z'), az)
 
@@ -380,6 +405,8 @@ def _affine_map(sigma, dim, bounded):
     (sigma u)(p) = (sign) u(g(p)), as applied by SymmetryOps.apply_symmetry: reflections M, then
     rotation R, then shift T(a) give g(p) = M Q^-1 (p + a). The entries are exact (Fraction)."""
     from fractions import Fraction
+    if sigma.turn:
+        raise ValueError(f"{sigma}: call for_model(model) first, because the direction of `turn` depends on the domain.")
     refl, shift = [sigma.sx, sigma.sy, sigma.sz], [sigma.ax, sigma.ay, sigma.az]
     if dim == 2:                                # no y direction
         refl[1], shift[1] = 1, 0

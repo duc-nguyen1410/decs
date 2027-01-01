@@ -24,7 +24,7 @@ model.load_state('pipe_flow_edge')
 x = model.get_state()
 
 # 2. the symmetries: a shift by half a length with a mirror in the angle, and two equal parts around the pipe
-symmetries = SymmetryGroup(Symmetry(sy=-1, ax=0.5), Symmetry(ay=0.5))
+symmetries = SymmetryGroup(Symmetry(sy=-1, az=0.5), Symmetry(turn=0.5))
 
 # 3. Newton's method for a wave that moves along the pipe
 Tp, speed = 10.0, 0.745                             # speed: a first estimate, from two states of the simulation
@@ -32,7 +32,7 @@ size = np.linalg.norm(x)
 solver = ECSSolver(model, {'max_iter': 15, 'tol': 1e-8, 'gmres_rel_tol': 1e-2, 'krylov_dim': 150,
                            'trust_radius': 0.1*size, 'trust_radius_max': 0.3*size, 'odir': 'test_pipe_flow/'})
 solver.sigma = symmetries
-xi, success, residual, norm, properties = solver.solve(x, Tp=Tp, Rxsearch=True, ax=speed*Tp/length)
+xi, success, residual, norm, properties = solver.solve(x, Tp=Tp, Rzsearch=True, az=speed*Tp/length)
 
 # 4. compare with the published wave
 model.set_state(xi)

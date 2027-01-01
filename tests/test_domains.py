@@ -15,7 +15,7 @@ from scipy.special import jv, yv, spherical_jn, spherical_yn
 from ecs_core import ECSSolver
 from ecs_core.arnoldi import neutral_basis
 from ecs_core.stability import _stability_arnoldi
-from physics import FluidModel, Symmetry
+from physics import FluidModel, Symmetry, SymmetryGroup
 from physics.domain import components
 from tools.change_grid import change_grid
 
@@ -221,6 +221,51 @@ def test_shifts_and_mirrors_go_with_the_flow(name):
         there, back = (model.apply_symmetry(x, Symmetry(**{f'a{a}': v})) for v in (e, -e))
         derivative = getattr(model, f'{a}_derivative')(x)*model.direction(a).length
         assert close((there - back)/(2*e), derivative, 1e-6)
+
+
+@pytest.mark.parametrize('name, letter', [('disk', 'x'), ('sphere', 'x'), ('cylinders', 'y')])
+def test_turn_is_the_shift_along_the_angle(name, letter):
+    """`turn` is another name for ax on a disk or sphere, and for ay between cylinders."""
+    model = build(name)
+    x = smooth_state(model)
+    for with_turn, with_shift in [(Symmetry(turn=0.3), Symmetry(**{'a' + letter: 0.3})),
+                                  (Symmetry(sz=-1, turn=0.5), Symmetry(sz=-1, **{'a' + letter: 0.5}))]:
+        if name != 'sphere' and with_turn.sz == -1:
+            continue                           # no mirror along a radius
+        assert np.array_equal(model.apply_symmetry(x, with_turn), model.apply_symmetry(x, with_shift))
+    half, shift = Symmetry(turn=0.5), Symmetry(**{'a' + letter: 0.5})
+    assert np.array_equal(SymmetryGroup(half).impose(model, x), SymmetryGroup(shift).impose(model, x))
+
+    solver = ECSSolver(model, {'max_iter': 0})
+    for sigma in (half, [half], SymmetryGroup(half)):
+        solver.sigma = sigma
+        assert str(solver.sigma) == str(shift)
+    solver.solve(x, Tp=0.01, turn=0.2)
+    assert (solver.Rxsearch, solver.Rysearch) == ((1, 0) if letter == 'x' else (0, 1))
+    assert getattr(solver, 'a' + letter) == 0.2
+
+
+def test_the_axis_of_a_pipe_is_z():
+    """Along a pipe the names are az, Rzsearch and cz, as the axis is called z."""
+    model = build('pipe')
+    x = smooth_state(model)
+    assert [(a, model.direction(a).kind) for a in 'xyz'] == [('x', 'radius'), ('y', 'angle'), ('z', 'periodic')]
+    half = Symmetry(az=0.5)
+    shifted = np.roll(x.reshape(-1, *SIZES['pipe']), SIZES['pipe'][0]//2, axis=1).ravel()
+    assert close(model.apply_symmetry(x, half), shifted, 1e-10)
+    assert close(SymmetryGroup(half).impose(model, x), (x + shifted)/2, 1e-10)
+    solver = ECSSolver(model, {'max_iter': 0})
+    solver.solve(x, Tp=0.01, Rzsearch=True, az=0.1, turn=0.2)
+    assert (solver.Rysearch, solver.Rzsearch, solver.ay, solver.az) == (1, 1, 0.2, 0.1)
+
+
+def test_turn_needs_an_axis():
+    model = build('box')
+    x = smooth_state(model)
+    with pytest.raises(ValueError, match="only possible in round domains"):
+        model.apply_symmetry(x, Symmetry(turn=0.5))
+    with pytest.raises(ValueError, match="only possible in round domains"):
+        ECSSolver(model).solve(x, turn=0.5)
 
 
 @pytest.mark.parametrize('name', CURVED)

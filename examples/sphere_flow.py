@@ -33,7 +33,7 @@ print(f"critical Reynolds number: {critical:.2f}   (published: 26.13)", flush=Tr
 
 # 2. a small disturbance grows into a wave with two equal parts around the axis
 model.set_param('Re', 40.0)
-two_parts = Symmetry(ax=0.5)
+two_parts = Symmetry(turn=0.5)
 noise = model.flow_map(np.random.default_rng(0).standard_normal(model.size()), 0.2)
 x = model.flow_map(two_parts.impose(model, 1e-2*noise), 200.0)
 
@@ -47,7 +47,7 @@ print(f"simulation: angular velocity {speed:.4f}", flush=True)
 solver = ECSSolver(model, {'max_iter': 15, 'tol': 1e-9, 'stokes_precond_dt': 2.0,
                            'trust_radius': 0.1*np.linalg.norm(x), 'odir': 'test_sphere_flow/wave/'})
 solver.sigma = two_parts
-xi, success, residual, norm, properties = solver.solve(x, Tp=T, Rxsearch=True, ax=speed*T/(2*np.pi))
+xi, success, residual, norm, properties = solver.solve(x, Tp=T, turn=speed*T/(2*np.pi))
 model.set_state(xi)
 print(f"Newton: found {success}, residual {residual:.1e}, angular velocity {2*np.pi*xi[-1]/T:.5f}")
 print(f"kinetic energy {model.get_flow_properties()['E']:.6f}   (three jets: {1/24:.6f})")

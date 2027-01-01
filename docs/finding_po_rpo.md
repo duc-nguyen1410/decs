@@ -33,6 +33,12 @@ A worked example on a real turbulent run is at the [end of this page](#worked-ex
 
 ---
 
+| Periodic orbit PO3, $L_x=0.8$ | Relative periodic orbit RPO2, $L_x=0.8$ |
+|---|---|
+| ![Periodic orbit PO3](media/PO3_Lx0.8.webp) | ![Relative periodic orbit RPO2](media/RPO2_Lx0.8.webp) |
+
+*Two orbits found in this way in salt-finger convection. PO3 repeats itself after one period. RPO2 repeats itself shifted by half the box length.*
+
 ## Why this works
 
 Turbulence wanders among unstable solutions. Again and again it passes close to an unstable periodic orbit and follows it for a while. During such a pass the flow almost comes back to an earlier state (up to a shift) after a time $T$. This is a **near-recurrence**. It tells us that an orbit with a period of about $T$ is nearby.

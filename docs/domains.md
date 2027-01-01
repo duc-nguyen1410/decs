@@ -33,36 +33,71 @@ What works where:
 | `advdiff_precond`, `solve_evp`, `stability_method='evp'` | yes | no, an error says so |
 | quarter turns `Symmetry(rz=1)` | square boxes | no: use a turn, 0.25 of a full one |
 
-## The names x, y and z
+## The names of the directions
 
-The solver has three names for directions, as in `ax`, `Rxsearch`, `sx`, `cx`. They stand for the **first, second and last** direction of the grid. In 2-D there is no y.
+In a box, the shifts are `ax`, `ay` and `az`, as fractions of the box lengths. The same letters are used for the mirrors (`sx`), the searches (`Rxsearch`) and the wave speeds (`cx`). In 2-D there is no y.
 
-| | x | y | z |
-|---|---|---|---|
-| 3-D box | x | y | z |
-| disk, two circles | phi | | r |
-| pipe, two cylinders | z, the axis | phi | r |
-| sphere | phi | | theta |
-| shell, ball | phi | theta | r |
-
-Along an angle, a shift is a **turn** about the axis:
+In a round domain, a shift along the angle is a **turn** about the axis, and its name is `turn`: 1 is a full turn. The axis of a pipe is called z, so a shift along the pipe is `az`.
 
 ```python
-Symmetry(ax=0.25)          # box: shift by a quarter of the length. Disk, sphere, ball: a quarter turn
-Symmetry(ay=1/6)           # pipe: a sixth of a turn, for a flow with six equal parts
-Symmetry(sx=-1, ay=1/12)   # pipe: mirror along the axis, then a turn by half a wave
+Symmetry(turn=1/6)             # six equal parts around the axis
+Symmetry(az=0.5)               # pipe: a shift by half the length
+Symmetry(sz=-1, turn=1/12)     # pipe: mirror along the axis, then a turn by half a wave
 
-ECSSolver(model, {'Rxsearch': True, ...})   # disk, sphere, ball: a wave that turns
-ECSSolver(model, {'Rysearch': True, ...})   # pipe: a wave that turns; Rxsearch: one that moves along the pipe
+solver.solve(x, Tp=2.0, turn=0.1)                   # a wave that turns; first guess: 0.1 of a full turn in the time 2
+solver.solve(x, Tp=2.0, Rzsearch=True, az=0.1)      # pipe: a wave that moves along the axis
 ```
 
-The wave speed in the output (`cx`, `cy`) is then the angular velocity, $2\pi a/T_p$.
+Inside the solver, in its output and for mirrors, every direction has one of the three letters:
 
-If you are not sure, ask the model:
+| | angle | the others |
+|---|---|---|
+| disk, two circles | x | z = r |
+| pipe, two cylinders | y | z = z, x = r |
+| sphere | x | z = theta |
+| shell, ball | x | y = theta, z = r |
+
+So a turn appears in the output as `ax` (in a pipe `ay`), and `cx` (`cy`) is the angular velocity, $2\pi a/T_p$. `Continuation` also uses these letters.
+
+## How DECS handles the domains
+
+Almost nothing in the solver is written for one domain. It works in three steps:
+
+1. **The model creates its Dedalus bases**, e.g. a `DiskBasis`, in `create_domain`. This is the only code that you write for the domain, apart from the equations.
+2. **[`physics/domain.py`](../physics/domain.py) reads the bases** and makes a list with one entry for each direction of the grid. Each entry has a *kind*.
+3. **The rest of DECS only looks at the kind:**
+
+| Kind | Example | Shift | Mirror |
+|---|---|---|---|
+| `periodic` | x in a box, z along a pipe | yes, by a part of the length | yes |
+| `angle` | phi | yes: a turn about the axis | yes |
+| `interval` | z between two walls | no | yes, about the middle |
+| `latitude` | theta | no | yes, north and south |
+| `radius` | r | no | no |
+
+The equations are written with Dedalus operators (`grad`, `div`, `lap`), which know the curved coordinates. Newton's method, GMRES and Arnoldi only see the state as one long vector, so they are the same in every domain:
+
+| Part of DECS | What changes with the domain |
+|---|---|
+| Newton, GMRES, Arnoldi | nothing |
+| search for waves (`ax`, `turn`) | only a direction of the kind `periodic` or `angle` can be searched |
+| symmetries | how the shift or the mirror is done, by kind |
+| averages, e.g. the energy | the integral uses the true volume, so cells near the axis count less |
+| `change_grid` | boxes copy coefficients, the other domains copy the values on a common finer grid |
+
+To see the list of your model:
 
 ```python
 for d in model.directions:
-    print(d.name, d.kind, d.length, d.can_shift)
+    print(d.name, d.kind, d.length)
+```
+
+A pipe prints
+
+```
+z periodic 5.026548245743669
+phi angle 6.283185307179586
+r radius None
 ```
 
 ## A model in another domain

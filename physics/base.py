@@ -252,12 +252,8 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         if name == 'Ly' and self.dim == 2:
             raise ValueError("A 2-D model has no Ly.")
         bounds_list = list(self.bounds)
-        if name == 'Lx':
-            bounds_list[0] = value
-        elif name == 'Ly':
-            bounds_list[1] = value
-        elif name == 'Lz':
-            bounds_list[-1] = value
+        if name in ('Lx', 'Ly', 'Lz'):
+            bounds_list[self.letters.index(name[1].lower())] = value
         elif name == 'Aspect':
             lz = bounds_list[-1]
             bounds_list[0] = value * lz
@@ -288,12 +284,34 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         """The directions of the grid, read from self.bases: see physics/domain.py."""
         return directions_of(self.bases)
 
+    @property
+    def letters(self):
+        """The solver's names for the directions of the grid (in ax, Rxsearch, sx, ...), in the order of the
+        grid. In a pipe or between cylinders, the grid is (z, phi, r), and z keeps its name."""
+        if self.dim == 1:
+            return ('z',)
+        if self.is_curved and self.directions[0].kind == 'periodic':
+            return ('z', 'y', 'x')
+        return ('x', 'z') if self.dim == 2 else ('x', 'y', 'z')
+
     def direction(self, letter):
-        """The direction that the solver calls 'x', 'y' or 'z' (in ax, Rxsearch, sx, ...): the first, the
-        second and the last one of the grid. In a pipe (z, phi, r), 'x' is along the pipe and 'y' the angle."""
-        if letter == 'y' and self.dim < 3:
-            raise ValueError("There is no y direction in 2-D.")
-        return self.directions[{'x': 0, 'y': 1, 'z': -1}[letter]]
+        """The direction of the grid that the solver calls 'x', 'y' or 'z', see letters."""
+        if letter not in self.letters:
+            raise ValueError(f"There is no {letter} direction in {self.dim}-D.")
+        return self.directions[self.letters.index(letter)]
+
+    @property
+    def angle_letter(self):
+        """The letter of the angle about the axis of a round domain: 'y' in a pipe, 'x' in the others."""
+        for letter, direction in zip(self.letters, self.directions):
+            if direction.kind == 'angle':
+                return letter
+        raise ValueError("`turn` is only possible in round domains. In a box, use the shifts ax, ay and az.")
+
+    @property
+    def can_shift_z(self):
+        """True if the flow can be shifted in z: in a box without walls, and along a pipe."""
+        return self.direction('z').can_shift if self.is_curved else not self.bounded
 
     @property
     def is_curved(self):

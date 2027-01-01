@@ -131,11 +131,11 @@ def neutral_basis(solver, x_base):
     model = solver.model
     if np.linalg.norm(x_base) < 1e-6:  # the zero state: a shift does nothing
         return []
-    candidates = [model.x_derivative(x_base)]
-    if model.dim == 3 and model.direction('y').can_shift:   # not in a shell, where y is the latitude
-        candidates.append(model.y_derivative(x_base))
-    if not model.bounded and model.z_shift_symmetry:
-        candidates.append(model.z_derivative(x_base))
+    shifts = [letter for letter in model.letters if model.direction(letter).can_shift]
+    if not model.z_shift_symmetry:
+        shifts = [letter for letter in shifts if letter != 'z']
+    derivative = {'x': model.x_derivative, 'y': model.y_derivative, 'z': model.z_derivative}
+    candidates = [derivative[letter](x_base) for letter in shifts]
     if solver.Tsearch:
         candidates.append(model.t_derivative(x_base, solver.eps_t))
 

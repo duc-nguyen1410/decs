@@ -33,8 +33,8 @@ if root:
 
 # 3. Newton's method for a wave with three equal parts around the axis
 solver = ECSSolver(model, {'max_iter': 8, 'tol': 1e-6, 'gmres_rel_tol': 1e-2, 'odir': 'test_rotating_convection/'})
-solver.sigma = Symmetry(ax=1/3)
-xi, success, residual, norm, properties = solver.solve(x, Tp=T, Rxsearch=True, ax=speed*T/(2*np.pi))
+solver.sigma = Symmetry(turn=1/3)
+xi, success, residual, norm, properties = solver.solve(x, Tp=T, turn=speed*T/(2*np.pi))
 model.set_state(xi)
 values = model.get_flow_properties()
 if root:

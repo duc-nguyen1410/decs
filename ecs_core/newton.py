@@ -159,7 +159,7 @@ class ECSSolver:
 
     @sigma.setter
     def sigma(self, value):
-        self._sigma = as_symmetry(value)
+        self._sigma = as_symmetry(value).for_model(self.model)
 
     @property
     def comm(self):
@@ -171,14 +171,20 @@ class ECSSolver:
     # 2. The Newton loop
     # ==================================================================
     def solve(self, x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False,
-              Tp=20.0, ax=0.0, ay=0.0, az=0.0):
+              Tp=20.0, ax=0.0, ay=0.0, az=0.0, turn=None):
         """Find a solution, starting from the state x0.
 
         Tsearch                       True: search for the period Tp (periodic orbits)
         Rxsearch, Rysearch, Rzsearch  True: search for the shift in x, y, z (travelling waves)
         Tp, ax, ay, az                first values; what is not searched stays fixed (shifts at 0)
+        turn                          only in round domains: search for a wave that turns about the axis. The
+                                      value is the first guess: the part of a full turn made in the time Tp
 
         Returns (xi, success, residual norm, ||x||, properties of the flow)."""
+        if turn is not None and self.model.angle_letter == 'x':
+            Rxsearch, ax = True, turn
+        elif turn is not None:
+            Rysearch, ay = True, turn
         self._set_unknowns(Tsearch, Rxsearch, Rysearch, Rzsearch, Tp, ax, ay, az)
         self._prepare_preconditioners()
         self._check_input(x0)

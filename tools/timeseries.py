@@ -36,7 +36,7 @@ import numpy as np
 
 def _shift_axes(model, shift_axes):
     """Sort shift_axes in the order of the grid. Returns them and the names of all directions."""
-    names = ('x', 'y', 'z') if model.dim == 3 else ('x', 'z')
+    names = model.letters
     if model.bounded and names[-1] in shift_axes:
         raise ValueError(f"cannot shift along the bounded direction {names[-1]}")
     return sorted(shift_axes, key=names.index), names

@@ -112,13 +112,14 @@ The linear system describes the flow only near the current state, so a long corr
 
 Each step is logged as `Trust region: used ..., actual/predicted reduction ..., next ...`.
 
-### `solver.solve(x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False, Tp=20.0, ax=0.0, ay=0.0, az=0.0)`
+### `solver.solve(x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False, Tp=20.0, ax=0.0, ay=0.0, az=0.0, turn=None)`
 
 - `x0`: initial state, e.g. `model.get_state()` after `model.load_state(...)`.
 - `Tp`: integration time for equilibria, initial period for orbits.
 - `Tsearch`: `True` to search for the period (PO, RPO).
 - `Rxsearch`, `Rysearch`, `Rzsearch`: `True` to search for the shift in $x$, $y$, $z$ (TW, RPO).
 - `ax`, `ay`, `az`: initial shifts as fractions of the domain length (used when the matching `R*search` is on).
+- `turn`: only in round domains: search for a wave that turns about the axis. The value is the first guess, the part of a full turn made in the time `Tp` ([Domains](domains.md)).
 
 Returns `(xi, success, residual, norm, properties)`: the final unknowns, whether `tol` was reached, the residual norm, $\lVert x\rVert$, and a dict of searched parameters plus the model's flow properties. Use `solver.unpack_xi(xi)` to get `(x, Tp, ax, ay, az)`.
 

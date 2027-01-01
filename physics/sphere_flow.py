@@ -33,8 +33,8 @@ class SphereFlow(FluidModel):
     north pole, so u_theta > 0 is a wind to the south.
     sizes = (Nphi, Ntheta), with Nphi = 2*Ntheta. There are no walls.
 
-    The solver calls phi its x: a wave that travels along the circles of latitude is searched with Rxsearch,
-    and cx in the output is its angular velocity. sz = -1 is the mirror at the equator.
+    Waves that travel along the circles of latitude: solver.solve(x, Tp, turn=...). In the output, the turn
+    is called ax, and cx is the angular velocity. Symmetry(sz=-1) is the mirror at the equator.
     """
 
     rebuild_params = ('Re', 'Omega')

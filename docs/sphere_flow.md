@@ -6,6 +6,10 @@ A steady force drives jets along the circles of latitude on the surface of a sph
 
 *Vorticity seen from latitude 30° north. (a) The three jets. (b) The wave at* $Re=40$. *(c) The same at* $Re=60$. *Without rotation of the sphere.*
 
+![The wave on the sphere turning](media/sphere_wave.gif)
+
+*The wave at* $Re=40$ *in time. It turns to the east with the angular velocity 0.0773. One loop is half a turn, because the wave has two equal parts.*
+
 | Step | What you do | How you know that it is right |
 |---|---|---|
 | [1](#1-the-equations) | write down the equations and units | they are those of the paper you compare with |
@@ -45,7 +49,7 @@ model = SphereFlow({'Re': 26.0, 'Omega': 0.0, 'jets': 3, 'init_dt': 0.04}, sizes
 jets = np.zeros(model.size())       # the state is the deviation from the three jets
 ```
 
-The grid has the directions **phi, theta**: the longitude, and the angle from the north pole. Use twice as many points in phi as in theta. The solver calls phi its x, so a wave that turns is found with `Rxsearch`, and `cx` in the output is its angular velocity. `Symmetry(ax=1/2)` means two equal parts around the axis, `Symmetry(sz=-1)` is the mirror at the equator.
+The grid has the directions **phi, theta**: the longitude, and the angle from the north pole. Use twice as many points in phi as in theta. A wave that turns is found with the start value `turn`, the part of a full turn that it makes in the time `Tp`. In the output this number is called `ax`, and `cx` is the angular velocity. `Symmetry(turn=1/2)` means two equal parts around the axis, `Symmetry(sz=-1)` is the mirror at the equator.
 
 A sphere gives a very good test for free: a single spherical harmonic is an exact solution of the *full* equations. It turns with the angular velocity $-2\Omega/(l(l+1))$, to the west, and decays with the rate $(l(l+1)-2)/Re$. This checks the sign of the rotation, the viscosity and the units at once (`tests/test_sphere_flow.py`).
 

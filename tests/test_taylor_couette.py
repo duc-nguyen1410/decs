@@ -205,17 +205,17 @@ def test_taylor_vortices(tmp_path):
                                (-k*np.cos(k*z)*wall/r*one).ravel()])
     solver = ECSSolver(model, {'max_iter': 15, 'tol': 1e-8, 'krylov_dim': 50, 'trust_radius': 1e4,
                                'stokes_precond_dt': 0.1, 'odir': f'{tmp_path}/'})
-    solver.sigma = Symmetry(sx=-1)
+    solver.sigma = Symmetry(sz=-1)
     x, success, *_ = solver.solve(x0=model.flow_map(guess, 0.4), Tp=0.1)
     model.set_state(x)
     middle = model.u(r=1.5).evaluate()
     middle.change_scales(1)
     assert success and middle.allgather_data('g')[2].max() == pytest.approx(17.9705, rel=1e-3)
     # the length along the axis can change, eta cannot
-    model.set_param('Lx', 2.0)
-    assert model.direction('x').length == 2.0
+    model.set_param('Lz', 2.0)
+    assert model.direction('z').length == 2.0
     with pytest.raises(ValueError):
-        model.set_param('Lz', 2.0)
+        model.set_param('eta', 0.6)
 
 
 def test_wrong_input():

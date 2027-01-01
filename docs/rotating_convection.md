@@ -9,6 +9,10 @@ The liquid core of a planet is heated and rotates. Warm fluid rises in columns a
 
 *The plane of the equator, seen from the north. (a, b) The shell with four columns, (c, d) the ball with three. In (b, d), red fluid rises and blue fluid sinks.*
 
+![The columns drifting around the axis](media/rotating_convection.gif)
+
+*The same flows in time, seen by an observer who rotates with the shell or the ball. Both patterns drift to the east: with the angular velocity 0.182 in the shell and 25.9 in the ball, each in the units of its benchmark. One loop is a quarter turn in the shell and a third of a turn in the ball.*
+
 | Step | What you do | How you know that it is right |
 |---|---|---|
 | [1](#1-the-equations) | write down the equations and units | they are those of the benchmark |
@@ -52,7 +56,7 @@ shell = ShellConvection({'E': 1e-3, 'Ra': 100.0, 'Pr': 1.0, 'eta': 0.35, 'init_d
 ball = BallConvection({'E': 3e-4, 'Ra': 95.0, 'Pr': 1.0, 'init_dt': 2e-4}, sizes=(32, 16, 16))
 ```
 
-The grid has the directions **phi, theta, r**: longitude, angle from the north pole, radius. The solver calls phi its x: a rotating wave is found with `Rxsearch`, `cx` is its angular velocity, and `Symmetry(ax=1/3)` means three equal parts around the axis.
+The grid has the directions **phi, theta, r**: longitude, angle from the north pole, radius. A rotating wave is found with the start value `turn`, the part of a full turn that it makes in the time `Tp`. In the output this number is called `ax`, and `cx` is the angular velocity. `Symmetry(turn=1/3)` means three equal parts around the axis.
 
 Before the benchmark, [`tests/test_rotating_convection.py`](../tests/test_rotating_convection.py) checks each part of the equations alone, against exact solutions:
 
@@ -106,13 +110,13 @@ A grid of 32×16×16 points is too small here: the simulation did not settle on 
 ```python
 # x: the settled state, speed: its angular velocity, both from the simulation (see the example script)
 solver = ECSSolver(ball, {'tol': 1e-6, 'gmres_rel_tol': 1e-2, 'odir': 'ball/'})
-solver.sigma = Symmetry(ax=1/3)
-solver.solve(x, Tp=0.02, Rxsearch=True, ax=speed*0.02/(2*np.pi))
+solver.sigma = Symmetry(turn=1/3)
+solver.solve(x, Tp=0.02, turn=speed*0.02/(2*np.pi))
 ```
 
 Gonzalez Sembla et al. (2025) show how to do better: they put the Coriolis force into the implicit step. DECS does not do this yet.
 
-**The first shift.** `Symmetry(ax=a)` replaces $\phi$ by $\phi+2\pi a$, so a pattern with the angular velocity $\omega>0$ (to the east) needs the start value `ax` $=+\omega T_p/2\pi$. Measure $\omega$ from two states of the simulation, as in the example script.
+**The first turn.** `Symmetry(turn=a)` replaces $\phi$ by $\phi+2\pi a$, so a pattern with the angular velocity $\omega>0$ (to the east) needs the start value `turn` $=+\omega T_p/2\pi$. Measure $\omega$ from two states of the simulation, as in the example script.
 
 **Processes.** These are three-dimensional runs. Use `mpiexec`.
 

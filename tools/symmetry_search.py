@@ -26,11 +26,6 @@ from .poincare import shifted_distance
 logger = logging.getLogger(__name__)
 
 
-def _axis_names(model):
-    """Names of the directions of the model."""
-    return ('x', 'y', 'z') if model.dim == 3 else ('x', 'z')
-
-
 def _distance(model, x, sigma):
     """How much sigma changes x: ||sigma(x) - x|| / ||x|| (0: sigma is a symmetry of x)."""
     return np.linalg.norm(model.apply_symmetry(x, sigma) - x)/np.linalg.norm(x)
@@ -46,7 +41,7 @@ def find_symmetries(model, x):
                    x_c = Symmetry(**center)(x) has the same symmetry, but without a shift along the
                    reflected periodic directions.
     """
-    names = _axis_names(model)
+    names = model.letters
     periodic = names[:-1] if model.bounded else names
     results = []
     for flips in itertools.product((1, -1), repeat=model.dim):
@@ -80,7 +75,7 @@ def find_symmetries(model, x):
 
 def reflections(model):
     """List all combinations of reflections of the directions of the model, "no reflection" first."""
-    names = _axis_names(model)
+    names = model.letters
     return [Symmetry(**{'s' + n: f for n, f in zip(names, flips)})
             for flips in itertools.product((1, -1), repeat=model.dim)]
 
@@ -91,7 +86,7 @@ def symmetry_distance(model, x, y):
     Use it to tell whether a converged solution x is only a copy of a known one y. Returns
     (distance, sigma): min over reflections R and shifts a (in the periodic directions) of
     ||S(a) R y - x|| / ||x||, and the Symmetry sigma that brings y closest to x."""
-    names = _axis_names(model)
+    names = model.letters
     periodic = names[:-1] if model.bounded else names
     best = (np.inf, None)
     for refl in reflections(model):

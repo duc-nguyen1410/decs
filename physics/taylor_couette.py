@@ -38,14 +38,9 @@ class TaylorCouette(FluidModel):
     State vector: the components of u in the order of the directions, (u_phi, u_r) or (u_z, u_phi, u_r).
     Boundary conditions: u = 0 at both cylinders, periodic along z.
 
-    The solver calls the first direction x, the second y (3-D only) and the last z:
-
-              turn about the axis        shift along the axis
-        2-D   ax, Rxsearch, sx           -
-        3-D   ay, Rysearch, sy           ax, Rxsearch, sx
-
-    A wave that turns is searched like a travelling wave. The shift is then the part of a full turn made
-    in the time Tp, and the wave speed in the output, e.g. cy = 2*pi*ay/Tp, is an angular velocity.
+    Waves: solver.solve(x, Tp, turn=...) for a wave that turns about the axis, and (3-D)
+    solver.solve(x, Tp, Rzsearch=True, az=...) for one that moves along it. In the output, the turn is called
+    ax in 2-D and ay in 3-D, and cx = 2*pi*ax/Tp (cy in 3-D) is the angular velocity.
     """
 
     rebuild_params = ('Re_i', 'Re_o')      # they set the laminar flow
@@ -62,9 +57,8 @@ class TaylorCouette(FluidModel):
         self.build_fields()
 
     def set_param(self, name, value):
-        """As in FluidModel. Of the domain, only the length along the axis can be changed, in 3-D. It is
-        'Lx', because the axis is the first direction."""
-        if name in ('eta', 'Ly', 'Lz', 'Aspect') or (name == 'Lx' and self.dim == 2):
+        """As in FluidModel. Of the domain, only the length Lz along the axis can be changed, in 3-D."""
+        if name in ('eta', 'Lx', 'Ly', 'Aspect') or (name == 'Lz' and self.dim == 2):
             raise ValueError(f"TaylorCouette cannot change {name}: build a new model instead.")
         super().set_param(name, value)
 

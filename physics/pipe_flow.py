@@ -31,7 +31,8 @@ class PipeFlow(FluidModel):
     Boundary conditions: u = 0 at the wall r = 1, periodic along z.
     sizes = (Nz, Nphi, Nr), bounds = (Lz, 2*pi, 1) with Lz the length of the pipe.
 
-    The solver calls z its x and phi its y: ax and Rxsearch shift along the pipe, ay and Rysearch turn.
+    Waves: solver.solve(x, Tp, Rzsearch=True, az=...) for a wave that moves along the pipe, and
+    solver.solve(x, Tp, turn=...) for one that turns about the axis.
     """
 
     rebuild_params = ('Re',)
