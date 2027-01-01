@@ -21,6 +21,7 @@ None of them changes the solution: it is always accepted on the residual of the 
 | Traveling wave | the same | `stokes_precond_dt`, `advdiff_precond`, all symmetries |
 | Equilibrium or traveling wave | other models | `stokes_precond_dt`, all symmetries |
 | Periodic or relative periodic orbit | any | `krylov_recycle` with `gmres_rel_tol`; [multiple shooting](ecs_solver.md#multiple-shooting) for long or unstable orbits |
+| Any of these, in a continuation | any | add `krylov_recycle`: each point starts with the vectors of the last one ([measured](preconditioning.md#along-a-branch)) |
 
 Starting values:
 
@@ -112,7 +113,7 @@ The first MPI process (rank 0) holds all Krylov vectors. Using more processes do
 | Item | Vectors on rank 0 |
 |---|---|
 | GMRES | `krylov_dim` (or `stokes_krylov_dim`) + 1 |
-| `krylov_recycle` | a second GMRES basis, and four per pair kept |
+| `krylov_recycle` | a second GMRES basis, and two per pair kept (four while new ones are added) |
 | Arnoldi | `Neigen` + 1 |
 
 One vector takes 8 bytes per unknown: 16 MB for thermohaline shear at 128×64×48. On that grid the solve with `krylov_recycle` 400 and `stokes_krylov_dim` 600 took 102.5 GB on rank 0. If memory is short, reduce `krylov_recycle` first, but not too far: with 100 pairs and 300 vectors the same solve fell back to the flow map.

@@ -69,6 +69,7 @@ class Continuation:
         those left out keep the default values below. See docs/continuation.md."""
         p = params or {}
         self.ECSSolver = ECSSolver
+        ECSSolver.keep_recycled = True  # with krylov_recycle: each point starts with the vectors of the last
         # main settings
         self.mu_name = p.get('mu_name', 'Lx')
         self.continuation_type = p.get('continuation_type', 'arclength')  # 'natural' or 'arclength'

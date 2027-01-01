@@ -298,8 +298,24 @@ The residual that GMRES reports is that of the current Jacobian, so an outdated 
 
 **Limits**
 
-- **Memory.** Rank 0 holds two GMRES bases instead of one, plus four vectors per pair during a solve. With `krylov_dim` 80 and 100 pairs this is about 560 vectors instead of 81: 8.8 GB instead of 1.3 GB for a 128×64×48 thermohaline-shear state.
-- The pairs are discarded at the start of each `solve`, and are used with `stokes_precond_dt` only together with `advdiff_precond`.
+- **Memory.** Rank 0 holds two GMRES bases instead of one, plus two vectors per pair (four for a moment, while new pairs are added). With `krylov_dim` 80 and 100 pairs this is about 560 vectors instead of 81: 8.8 GB instead of 1.3 GB for a 128×64×48 thermohaline-shear state.
+- A separate `solve` starts without pairs. In a continuation they stay, see below.
+
+### Along a branch
+
+Use it in every continuation. Two neighbouring points of a branch have almost the same Jacobian, so `Continuation` keeps the pairs: each point starts with those of the last one. This works with the flow map, with `stokes_precond_dt` alone, and with `advdiff_precond`.
+
+**Measured:** the equilibrium EQ7 of plane Couette flow ($Re = 400$) with stable stratification, 32×32×35, 8 processes, solved at $Ri = 10^{-4}$, 0.01 and 0.02, each from the one before. Time steps (each GMRES vector costs one) and time of all three solves:
+
+| Scalar | Options | Without recycling | `krylov_recycle` 100 | 200 | 400 |
+|---|---|---|---|---|---|
+| one, $Pr = 1$ | `stokes_precond_dt` 2 | 832 steps, 126 s | 412, 115 s | 380, 101 s | – |
+| one, $Pr = 30$ | also `advdiff_precond` | 3227 steps, 598 s | 1484, 271 s | 773, 166 s | 701, 221 s |
+| two, $Pr$ = 7 and 30 | also `advdiff_precond` | 1757 steps | 971 | 676 | 597 |
+
+Without `advdiff_precond` the two cases with slow scalars did not finish in 20 minutes.
+
+The solutions agree to all digits printed (dissipation, 7 digits). The times come from a shared cluster and vary with the load of the node, so compare the counts first. Fewer pairs cost less memory and less work on rank 0, but save fewer steps. Not measured yet: traveling waves.
 
 **Accuracy of the images.** The images are finite differences, $w = [G(x + \epsilon z) - G(x)]/\epsilon - z$, so their quality depends on the step: too small, and round-off dominates; too large, and curvature does. By default the step is $10^{-7}\,\|x\|$, which had the smallest error in all three cases measured:
 

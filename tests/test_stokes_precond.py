@@ -168,3 +168,47 @@ def test_earlier_option_names(model):
     assert (solver.stokes_precond_dt, solver.stokes_krylov_dim, solver.advdiff_precond, solver.krylov_recycle) == (0.1, 30, True, 40)
     solver.steady_dt = None
     assert solver.stokes_precond_dt is None and solver.krylov_reuse == 40
+
+
+def test_recycling_helps_along_a_branch(model, steady, monkeypatch):
+    """Fewer steps with krylov_recycle, and fewer again if the vectors stay for the next point, as in a
+    continuation. The solution is the same."""
+    calls, step_map = [0], model.step_map
+
+    def counted(*args, **kwargs):
+        calls[0] += 1
+        return step_map(*args, **kwargs)
+    monkeypatch.setattr(model, 'step_map', counted)
+    counts, states = [], []
+    for pairs, keep in ((0, False), (100, False), (100, True)):
+        solver = make_solver(model, stokes_precond_dt=0.1, krylov_recycle=pairs, gmres_rel_tol=1e-3, tol=1e-6)
+        solver.keep_recycled = keep
+        x = steady[1][:model.size()]
+        for Ra in (1.01e5, 1.02e5):
+            model.set_param('Ra', Ra)
+            calls[0] = 0
+            x, success, *_ = solver.solve(x, Tp=TP)
+            assert success
+        counts.append(calls[0])
+        states.append(x)
+    model.set_param('Ra', PARAMS['Ra'])
+    assert counts[2] < counts[1] < counts[0], counts
+    for x in states[1:]:
+        assert np.linalg.norm(x - states[0]) < 1e-5*np.linalg.norm(states[0])
+
+
+def test_when_recycled_vectors_are_kept(model):
+    """Only in a continuation, and only while the vectors have the right length."""
+    from ecs_core import Continuation
+    solver = make_solver(model, krylov_recycle=10)
+
+    def stores():
+        solver._prepare_preconditioners()
+        return solver._recycle, solver._step_recycle
+    assert stores()[0] is not stores()[0]
+    Continuation(solver, {'mu_name': 'Ra', 'odir': solver.odir})
+    first = stores()
+    assert first[0] is not first[1]
+    assert all(a is b for a, b in zip(first, stores()))
+    solver.Rxsearch = 1                          # one unknown more
+    assert stores()[0] is not first[0]

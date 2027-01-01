@@ -63,6 +63,8 @@ class ECSSolver:
     # ==================================================================
     # 1. Options
     # ==================================================================
+    keep_recycled = False   # True: the vectors of krylov_recycle stay for the next solve (set by Continuation)
+
     def __init__(self, model, params=None):
         """model: a flow model of physics/. params: dictionary of options; those left out keep the
         default values below. All options are explained in docs/ecs_solver.md."""
@@ -124,7 +126,9 @@ class ECSSolver:
 
         # used by the solver itself
         self._stokes = False   # True while G is the single step of Stokes preconditioning
-        self._recycle = None   # vectors kept for Krylov subspace recycling
+        self._recycle = None          # vectors kept for Krylov subspace recycling, of the flow map ...
+        self._step_recycle = None     # ... and of the single step of Stokes preconditioning
+        self._recycled_size = None    # length of these vectors
         self._advdiff = None   # the advection-diffusion preconditioner
 
     def _set_stability_options(self, option):
@@ -243,10 +247,13 @@ class ECSSolver:
 
     def _prepare_preconditioners(self):
         """Set up the tools that make GMRES faster, as chosen in the options."""
-        def new_store():
-            return krylov.KrylovRecycle(self.krylov_recycle) if self.krylov_recycle else None
-
-        self._recycle = new_store()
+        # Recycling: two stores, because vectors of the single step do not fit the flow map. Vectors of
+        # the last solve are still useful at the next point of a continuation, if xi has the same length
+        size = self.model.size() + self.Tsearch + self.Rxsearch + self.Rysearch + self.Rzsearch
+        if not self.keep_recycled or size != self._recycled_size:
+            self._recycle, self._step_recycle = [
+                krylov.KrylovRecycle(self.krylov_recycle) if self.krylov_recycle else None for _ in range(2)]
+            self._recycled_size = size
         self._advdiff = None
         self._stokes = self.stokes_precond_dt is not None
         self._last_flow_norm = np.inf  # residual of the flow map at the last check (part 6)
@@ -254,9 +261,8 @@ class ECSSolver:
         if self._stokes:
             self._projection = self.sigma if isinstance(self.sigma, SymmetryGroup) else SymmetryGroup(self.sigma)
             if self.advdiff_precond:
-                # it gets its own store: vectors of the single step do not fit the flow map
                 self._advdiff = AdvDiffPreconditioner(self.model, self.stokes_precond_dt, self._projection,
-                                                      new_store())
+                                                      self._step_recycle)
 
     def _check_input(self, x0):
         """Stop with a clear message if the problem cannot be solved as asked."""
@@ -325,6 +331,8 @@ class ECSSolver:
             if preconditioner is not None:
                 x, Tp, *shifts = self.unpack_xi(xi)
                 preconditioner.update(x, [a/Tp for a in shifts])
+            else:
+                preconditioner = self._step_recycle
         else:
             max_vectors, min_error = self.krylov_dim, self.gmres_min_error
             rel_tol = self.gmres_rel_tol

@@ -285,16 +285,20 @@ class KrylovRecycle:
         (AdvDiffPreconditioner)."""
         if self.Z is None:
             return rest
-        norms = np.linalg.norm(self.W, axis=0)
-        U, d, Vt = np.linalg.svd(self.W/norms, full_matrices=False)
-        keep = d > self.rcond*d[0]             # directions repeated in several solves are used once
-        U = U[:, keep]
-        ZV = (self.Z/norms) @ (Vt[keep].T/d[keep])
+        # W^+ = (W^T W)^+ W^T needs only the small matrix W^T W; its eigenvalues are the squares of the
+        # strengths of the directions of W
+        Z, W = self.Z, self.W
+        gram = W.T @ W
+        norms = np.sqrt(np.diag(gram))
+        d2, V = np.linalg.eigh(gram/np.outer(norms, norms))
+        keep = d2 > self.rcond**2*d2[-1]       # directions repeated in several solves are used once
+        V = V[:, keep]/norms[:, None]
+        inverse = (V/d2[keep]) @ V.T
 
         def apply(v):
-            c = U.T @ v     # the part of v in the space of W ...
-            r = v - U @ c   # ... and the rest
-            return ZV @ c + (rest(r) if rest else -r)
+            c = inverse @ (W.T @ v)   # W c is the part of v in the space of W ...
+            r = v - W @ c             # ... and r the rest
+            return Z @ c + (rest(r) if rest else -r)
         return apply
 
 
