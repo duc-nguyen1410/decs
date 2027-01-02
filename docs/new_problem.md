@@ -176,7 +176,7 @@ class MyFamily(FluidModel):
 | `self.fields[0]` must be the velocity | choice of the time step (CFL), and the sign changes of reflections |
 | `build_ivp_problem()` setting `self.ivp_problem` (called when the model is created) | running the flow, `flow_map` |
 | `self.bases`: Dedalus bases of any domain | the grid, files, shifts and mirrors. In a box the first one is Fourier; the last one ($z$) may be Fourier (`bounded=False`) or Chebyshev (`bounded=True`). For disks, pipes, spheres, shells and balls see [Domains](domains.md) |
-| `get_flow_properties()` returning a dictionary of numbers | logs and `flow_properties.csv` |
+| `get_flow_properties()` returning a dictionary of numbers | logs and `flow_properties.csv`. With `mpiexec`, every process must call it, but only process 0 gets the numbers; the others get `{}` |
 | parameters as `<name>_param` fields | continuation in that parameter, through `set_param` |
 | `self.dist` created only once in `create_domain` | continuation in the size of the box creates the domain again; a new distributor each time leaks MPI communicators |
 

@@ -60,11 +60,12 @@ published = {'EQ1': (0.2091, 0.1363, 1.429), 'EQ2': (0.3858, 0.0780, 3.044), 'EQ
 if success:
     model.set_state(xi)
     found = model.get_flow_properties()
+if success and model.comm.rank == 0:      # with mpiexec, only process 0 has these values
     values = [found[name] for name in ('norm', 'E', 'D')]
     distance = lambda name: np.sum(np.abs(np.subtract(published[name], values)))
     nearest = min(published, key=distance)
     print('             norm      E         D')
     print('found       ', '  '.join(f'{v:.4f}' for v in values))
     print(f'{nearest:12s}', '  '.join(f'{v:.4f}' for v in published[nearest]))
-else:
+elif not success:
     print('Newton did not converge: try another seed or another time.')

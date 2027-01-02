@@ -97,11 +97,15 @@ z = model.dist.local_grid(model.bases[1])
 model.u.change_scales(1); model.u['g'][0] = 0.7*np.sin(z)      # a guess, 30 % too weak
 solver = ECSSolver(model, {'tol': 1e-10, 'odir': 'my_result/'})
 solver.solve(model.get_state(), Tp=0.5)
+# compare with the exact solution; with mpiexec, each process holds a part of the flow, and only process 0 prints
 model.u.change_scales(1)
-print('largest error of u:', np.abs(model.u['g'][0] - np.sin(z)).max(), ' E =', model.get_flow_properties()['E'], '(exact 0.5)')
+error = max(model.comm.allgather(np.abs(model.u['g'][0] - np.sin(z)).max()))
+properties = model.get_flow_properties()
+if model.comm.rank == 0:
+    print('largest error of u:', error, ' E =', properties['E'], '(exact 0.5)')
 ```
 
-The last line prints an error of about 1e-15. Copy the script from [`examples/my_own_flow.py`](examples/my_own_flow.py) to any folder and run it with `python my_own_flow.py`.
+The last line prints an error of about 1e-15. Copy the script from [`examples/my_own_flow.py`](examples/my_own_flow.py) to any folder and run it with `python my_own_flow.py`, or on several processes with `mpiexec -n 4 python my_own_flow.py`.
 
 **What you write**
 
@@ -128,8 +132,6 @@ The last line prints an error of about 1e-15. Copy the script from [`examples/my
 | has walls | [Plane Couette flow](docs/plane_couette.md): from the equations to a model checked against published results |
 | is in a cylinder, pipe, sphere or shell | [Domains](docs/domains.md), and the examples for [cylinders](docs/taylor_couette.md), a [pipe](docs/pipe_flow.md), a [sphere](docs/sphere_flow.md), and a [shell or ball](docs/rotating_convection.md) |
 | has temperature and salinity | [`DoubleDiffusion`](docs/new_problem.md#option-1-velocity-temperature-and-salinity), which already has the fields |
-
-To run on several processors: `mpiexec -n 4 python3 my_script.py`.
 
 ## Techniques
 
