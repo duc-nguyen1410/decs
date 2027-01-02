@@ -61,7 +61,7 @@ solver.sigma.load_from_file('examples/symmetry_pixz.sym')
 xi, success, residual, norm, properties = solver.solve(x0, Tp=0.2)
 ```
 
-Run it from the main folder of DECS. `my_run/output.log` then shows (shortened):
+Run it from the main folder of [your copy of DECS](../ReadMe.md#installation), which holds the stored solution. `my_run/output.log` then shows (shortened):
 
 ```
 Initialization, Residual norm: 7.03016e+01

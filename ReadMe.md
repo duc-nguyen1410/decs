@@ -21,26 +21,22 @@ Many flows have solutions that repeat themselves exactly but are unstable, so a 
 
 ## Installation
 
-DECS is plain Python, so there is nothing to compile.
-
-1. Install [Dedalus v3](https://dedalus-project.org/), for example with conda, following the Dedalus instructions. This also installs `numpy`, `scipy`, `h5py`, `mpi4py` and `matplotlib`.
-2. Install `netCDF4`, needed for the stored states of the examples and for `.nc` output.
-3. Get the code, which includes the examples: `git clone https://github.com/duc-nguyen1410/decs.git`
-4. Run scripts from this folder. The scripts in `examples/` find the code themselves.
-
-**Use DECS from any folder (optional).** Install Dedalus first. If you only want to use DECS, one command is enough, without step 3:
+1. Install [Dedalus v3](https://dedalus-project.org/), for example with conda, following the Dedalus instructions.
+2. Install DECS with the Dedalus environment active:
 
 ```bash
+# to use DECS: your scripts and models stay in your own folder
 pip install git+https://github.com/duc-nguyen1410/decs.git
-```
 
-If you also want to change DECS, use your copy of step 3 instead. In the folder of DECS, with the Dedalus environment active:
-
-```bash
+# or, to change DECS itself or to add a model to it: your own copy of the code
+git clone https://github.com/duc-nguyen1410/decs.git
+cd decs
 pip install -e .
 ```
 
-The installed package is called `dedalus-ecs` in the list of pip, and `decs` in your scripts. Then `from decs import ...` and `from decs.physics import ...` work in every script, and changes to the code count at once. Your own equations can stay in your own folder: see [Keep your model outside DECS](docs/new_problem.md#keep-your-model-outside-decs). The names `physics`, `ecs_core` and `tools` are then taken, so do not use them for folders of your own.
+In both cases `from decs import ...` works in every script, in any folder. In your own copy, changes to the code count at once. The list of pip shows the package as `dedalus-ecs`.
+
+The scripts in `examples/` and their stored solutions come only with the copy of the code. Run them from the folder `examples/`.
 
 ## Quick start
 
@@ -222,7 +218,7 @@ The solver classes come from `decs`, the models from `decs.physics`, and all oth
 
 ## Ready-made models
 
-These models come with DECS. Use them as they are, or as a pattern for your own.
+These models come with DECS. Use them as they are, or as a pattern for your own. Do you want to add yours to this list? See [Contributing a model](CONTRIBUTING.md#add-a-model).
 
 | Model | Status | Description |
 |---|---|---|
