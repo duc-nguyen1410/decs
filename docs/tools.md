@@ -7,6 +7,7 @@ These functions help you around the solver: they find first guesses, read saved 
 | find the boundary between laminar and turbulent flow | [Edge tracking](#edge-tracking) |
 | find a periodic orbit in a running simulation | [Poincaré sections and recurrence search](#poincaré-sections-and-recurrence-search) |
 | find guesses in saved snapshots | [Snapshot series](#snapshot-series-recurrences-slow-points-and-visits) |
+| find a periodic orbit before the flow has come back | [Periods from a short window](#periods-from-a-short-window) |
 | see how a flow approaches a solution and leaves it | [Approach to and escape from an equilibrium](#approach-to-and-escape-from-an-equilibrium) |
 
 ## Edge tracking
@@ -132,7 +133,35 @@ d = reference_distances(model, X, [model.apply_symmetry(x_sol, s) for s in refle
 
 **One state only.** To compare one state with known solutions, up to reflections and shifts, use `symmetry_distance(model, x, y)` or `nearest_solution(model, x, catalogue)` ([symmetry_search.py](../decs/tools/symmetry_search.py)).
 
-### Approach to and escape from an equilibrium
+### Periods from a short window
+
+**Idea.** `recurrences` needs a flow that comes back close to an earlier state. Near an unstable orbit the flow may leave before that. `dmd_periods` ([dmd.py](../decs/tools/dmd.py)) needs only a part of the period. In a short window of snapshots it finds the modes that oscillate, grow or decay (*dynamic mode decomposition*, DMD). Close to a periodic orbit, their frequencies are multiples of $2\pi/T_p$. The method for finding orbits is from [Page & Kerswell, J. Fluid Mech. 886, A28 (2020)](https://doi.org/10.1017/jfm.2019.1074).
+
+```python
+from decs.tools import load_snapshots, dmd_periods
+T, X = load_snapshots(model, 'run/snapshots', (20, 300))
+for g in dmd_periods(model, T, X, window=0.2, shift_axes=('x',)):      # best guess first
+    solver.solve(X[g['i']].ravel(), Tsearch=True, Tp=g['Tp'], Rxsearch=True, ax=g['ax'])
+```
+
+Each guess is a dict: `'i'` and `'t'` (the snapshot in the middle of the window, from which Newton starts), `'Tp'`, the shifts over one period (`'ax'`, ...) and `'misfit'`. The misfit says how far the rates of the modes are from multiples of the frequency: 0 for an exact orbit.
+
+- **Window:** 0.7 to 1 times the period that you expect, with at least 15 snapshots. Try a few lengths if you do not know the period.
+- **Drift:** give the directions in which the flow may drift in `shift_axes`. Each window is then shifted to the best match with its middle snapshot.
+- **A jump of half a box:** some orbits, such as RPO2, do not drift but come back shifted by half the box. For them leave `shift_axes` empty; the guess is then the doubled period, without a shift.
+
+**Measured** on the two stored salt-finger orbits. The flow started 5 or 15 % away from the orbit, and Newton started from the best guess (`trust_radius` 5 % of the size of the state, $128^2$ points):
+
+| Orbit | Start | Window | Guess of $T_p$ | Newton converged to |
+|---|---|---|---|---|
+| PO3, $T_p = 0.2152$ | 5 % away | 0.7 $T_p$ | 0.2081 | PO3 |
+| PO3 | 15 % away | 0.7 $T_p$ | 0.2041 | PO3 |
+| RPO2, doubled period 0.1476 | 5 % away | 0.7 of the doubled period | 0.1395 | RPO2 |
+| RPO2 | 5 % away | 0.9 of the doubled period | 0.1539 | RPO2 |
+
+For RPO2, a window of 0.45 of the doubled period did not work. Set `trust_radius` for the size of your states: with the default of 1, the searches that we let finish had not converged after 15 steps.
+
+## Approach to and escape from an equilibrium
 
 **Idea.** Near an equilibrium the dynamics are linear. The distance of a passing trajectory, plotted on a log scale, therefore follows straight lines $e^{\lambda t}$: in along the weakest stable eigenvalue, out along the leading unstable one (as in Zheng, Tuckerman & Schneider, Fig. 7b, for a periodic orbit near a homoclinic bifurcation).
 

@@ -49,6 +49,7 @@ decs/tools/                      tools around the solver (need only a model)
   edge.py                   EdgeTracker: edge tracking by bisection
   symmetry_search.py        find_symmetries, symmetry_distance, nearest_solution
   change_grid.py            change_grid: state on another grid / domain size (spectral)
+  dmd.py                    dmd_periods: periods from less than one period of snapshots
   snapshots.py              load_snapshot(s): states from Dedalus snapshot files
   timeseries.py             lag_distances, recurrences, slow_points, reference_distances, exponential_rate
   branches.py               guesses for new branches from unstable modes, Newton from them
@@ -73,6 +74,7 @@ python -m pytest tests
 - `test_arnoldi_stop.py`, `test_two_grid.py`, `test_stokes_stability.py`, `test_neutral_basis.py`, `test_stability_save.py`: the stability methods.
 - `test_poincare.py`: Poincaré crossings and recurrences of a toy limit cycle.
 - `test_multishoot.py`: multiple shooting (one segment equals single shooting exactly; Jacobian against finite differences).
+- `test_dmd.py`: period and drift of made-up orbits from 0.8 of a period, and the period of PO3 from 0.9 of a period, 5 % off the orbit.
 - `test_edge.py`: edge tracking on a bistable toy model with a known edge state.
 - `test_old_names.py`: scripts with the names before 0.3.0 (`physics`, `ecs_core`, `tools`) still run, and get the same classes.
 - `test_folds.py`: continuation around a fold on an equation with a known exact solution (Bratu), with both predictors, Stokes preconditioning, a changing box size and a restart.

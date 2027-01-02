@@ -7,6 +7,7 @@
 - New model `TaylorCouette`: the flow between two turning cylinders, in 2-D and 3-D, compared with published results. See [the example](docs/taylor_couette.md).
 - New models `PipeFlow`, `SphereFlow`, `ShellConvection` and `BallConvection`, each with a page that goes from the equations to the comparison with published results: [pipe](docs/pipe_flow.md), [sphere](docs/sphere_flow.md), [shell and ball](docs/rotating_convection.md).
 
+- New tool `dmd_periods`: guesses for periodic orbits from a part of one period of snapshots, before the flow has come back. See [the tools page](docs/tools.md#periods-from-a-short-window).
 - Fixed: `stokes_precond_dt` with a searched shift gave a wrong wave, which the flow map then rejected, if a model had linear terms on the right-hand side of its equations. No model of 0.2.0 has such terms. Models with a constant force are now allowed too, also in `stability_method='stokes'`.
 - `krylov_recycle` now helps along a whole branch: `Continuation` keeps the stored vectors from one point to the next, and they are also used with `stokes_precond_dt` alone. Preparing them is about 20 times faster. See [the measurements](docs/preconditioning.md#along-a-branch).
 - GMRES with `gmres_rel_tol` or `stokes_precond_dt` is faster when it needs many vectors: the test that stops it solved a growing least-squares problem after every vector (0.6 s each at 1000 vectors) and now only when GMRES is about to stop. The step inside the trust region is computed with a direct formula instead of a general optimiser: 0.5 s instead of 47 s at 800 vectors.

@@ -218,6 +218,8 @@ This is the converged relative periodic orbit RPO2 (Lx = 0.8, [poincare_recurren
 - **The search** on the crossings returns $T_p = 0.073803$ and $a_x = +0.5000$ at distance $10^{-8}$–$10^{-12}$ (round-off, as the orbit is converged).
 - **Newton** from that crossing converges to $T_p = 0.0738026534$ in two iterations (residual $1.2 \times 10^{-5} \to 3.4 \times 10^{-9} \to 1.7 \times 10^{-10}$).
 
+**If the flow leaves before it comes back**, there is no near-recurrence to find. [`dmd_periods`](tools.md#periods-from-a-short-window) guesses the period from a part of it, from closely spaced snapshots.
+
 ---
 
 ## Step 5. Choose the number of segments

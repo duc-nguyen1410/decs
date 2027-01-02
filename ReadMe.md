@@ -206,6 +206,7 @@ Most example scripts use a ready-made model. With your own model, only the lines
 | Run a simulation | the time stepper of the model | [simulate.py](examples/simulate.py) |
 | Find near-repeats in a simulation | [`PoincareSection`, `recurrence_search`](docs/tools.md#poincaré-sections-and-recurrence-search) | [poincare_recurrence.py](examples/poincare_recurrence.py) |
 | Find slow or repeating moments in saved snapshots | [`load_snapshots`, `lag_distances`, `recurrences`, `slow_points`](docs/tools.md#snapshot-series-recurrences-slow-points-and-visits) | [snapshot_analysis.py](examples/snapshot_analysis.py) |
+| Guess a periodic orbit from less than one period | [`dmd_periods`](docs/tools.md#periods-from-a-short-window) | |
 | Find the edge between two flow states | [`EdgeTracker`](docs/tools.md#edge-tracking) | [edge_tracking.py](examples/edge_tracking.py) |
 | Move a state to another grid or box | `change_grid` | [change_grid.py](examples/change_grid.py) |
 
