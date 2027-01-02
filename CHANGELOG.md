@@ -14,6 +14,7 @@
 - Fixed: after `restart_continuation`, the residual of the first guess was computed with the run time `Tp` of the solver (0.2 by default), not that of the continuation. Only the length of the first step was affected, not the solutions.
 - A model without an optional method, such as `build_evp_problem` or `set_snapshots`, now gives a message that names the missing method. Before, `solve_evp` could end with "maximum recursion depth exceeded". The example `my_own_flow.py` also works for continuation in the box size.
 - The ReadMe and the home page of the website now start with building your own model. The ready-made models come later.
+- Fixed: the examples `my_own_flow.py`, `sphere_flow.py` and `plane_couette.py` ended with `KeyError` when run on several processes.
 - Fixed: a simulation whose time step changes often needed more and more memory, up to more than twice that of the first steps. The memory now stays constant (Linux). Results are the same up to round-off.
 - New `continuation_type` `'pseudo-arclength'`: Newton searches for the parameter too, so a branch can be followed around a fold. The default is unchanged. An unknown `continuation_type` now gives an error; before, it was taken as `'arclength'`. See [Continuation](docs/continuation.md#through-a-fold-pseudo-arclength).
 - New model option `time_scheme`: `'RK443'` instead of the default `'RK222'`. It allows larger time steps, each about twice as expensive. See [Models](docs/models.md).

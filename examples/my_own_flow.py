@@ -7,6 +7,7 @@ The first guess is 30 % too weak; Newton's method must correct it.
 You get: my_result/solution.nc and, at the end, the largest error of the velocity (about 1e-12).
 
 Copy this file to any folder and run:  python my_own_flow.py   (less than a minute on one core)
+On several processes:                 mpiexec -n 4 python my_own_flow.py
 
 What the class needs, and what you can add
     create_domain, build_fields, build_ivp_problem      the grid, the fields and the equations: required
@@ -66,5 +67,9 @@ z = model.dist.local_grid(model.bases[1])
 model.u.change_scales(1); model.u['g'][0] = 0.7*np.sin(z)      # a guess, 30 % too weak
 solver = ECSSolver(model, {'tol': 1e-10, 'odir': 'my_result/'})
 solver.solve(model.get_state(), Tp=0.5)
+# compare with the exact solution; with mpiexec, each process holds a part of the flow, and only process 0 prints
 model.u.change_scales(1)
-print('largest error of u:', np.abs(model.u['g'][0] - np.sin(z)).max(), ' E =', model.get_flow_properties()['E'], '(exact 0.5)')
+error = max(model.comm.allgather(np.abs(model.u['g'][0] - np.sin(z)).max()))
+properties = model.get_flow_properties()
+if model.comm.rank == 0:
+    print('largest error of u:', error, ' E =', properties['E'], '(exact 0.5)')

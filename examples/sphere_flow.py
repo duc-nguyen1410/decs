@@ -49,5 +49,7 @@ solver = ECSSolver(model, {'max_iter': 15, 'tol': 1e-9, 'stokes_precond_dt': 2.0
 solver.sigma = two_parts
 xi, success, residual, norm, properties = solver.solve(x, Tp=T, turn=speed*T/(2*np.pi))
 model.set_state(xi)
-print(f"Newton: found {success}, residual {residual:.1e}, angular velocity {2*np.pi*xi[-1]/T:.5f}")
-print(f"kinetic energy {model.get_flow_properties()['E']:.6f}   (three jets: {1/24:.6f})")
+values = model.get_flow_properties()
+if model.comm.rank == 0:      # with mpiexec, only process 0 has these values
+    print(f"Newton: found {success}, residual {residual:.1e}, angular velocity {2*np.pi*xi[-1]/T:.5f}")
+    print(f"kinetic energy {values['E']:.6f}   (three jets: {1/24:.6f})")
