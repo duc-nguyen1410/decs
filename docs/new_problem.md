@@ -162,7 +162,7 @@ class MyFamily(FluidModel):
 
 You do not have to put your class into the folder of DECS. [Install DECS with pip](../ReadMe.md#installation), then write the class in your own script or in a file next to it. Two things differ from the text above: import the base class with `from decs.physics.base import FluidModel` instead of `from .base import FluidModel`, and skip `decs/physics/__init__.py`.
 
-**Start with** [`examples/my_own_flow.py`](../examples/my_own_flow.py). It is a complete script of this kind: a new flow, a wrong first guess, and Newton's method, which finds the known exact solution. It runs in less than a minute.
+**Start with** [`examples/my_own_flow.py`](../examples/my_own_flow.py). It is a complete script of this kind: a new flow, a wrong first guess, and Newton's method, which finds the known exact solution. It runs in less than a minute. Its class has only the required methods. Simulations, stability and continuation (in `Re` and in the box size `Lx`) already work with them, because they come from `FluidModel`.
 
 **For a flow between walls,** copy [`decs/physics/plane_couette.py`](../decs/physics/plane_couette.py) to your folder, for example as `my_wall_flow.py`. Change the import of the base class as described above:
 
@@ -187,6 +187,8 @@ The class then works from your own folder, with `from my_wall_flow import PlaneC
 `set_param` changes only the field `<name>_param`. If your model computes something else from a parameter, such as a background flow, list the parameter in the class: `rebuild_params = ('Ri',)`. Then `set_param` builds the equations again.
 
 ## Optional parts
+
+The features below need methods that only your model can provide. If you use a feature without its method, DECS stops with a message that names the method.
 
 **Output of simulations.** `set_snapshots`, `set_flowproperties` and `set_meanprofiles(solver, sim_dt, max_writes, mode)` add Dedalus file handlers. Simulations use them. With `save_snapshots` etc. they also save the time history of a converged traveling wave or periodic orbit. See [`decs/physics/salt_finger.py`](../decs/physics/salt_finger.py).
 

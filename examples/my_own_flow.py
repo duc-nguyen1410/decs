@@ -7,7 +7,14 @@ The first guess is 30 % too weak; Newton's method must correct it.
 You get: my_result/solution.nc and, at the end, the largest error of the velocity (about 1e-12).
 
 Copy this file to any folder and run:  python my_own_flow.py   (less than a minute on one core)
-docs/new_problem.md explains the parts of the class.
+
+What the class needs, and what you can add
+    create_domain, build_fields, build_ivp_problem      the grid, the fields and the equations: required
+    get_flow_properties                                 the numbers written to the log: required
+    set_snapshots, set_flowproperties, set_meanprofiles output during a simulation: optional
+    build_evp_problem, and complex fields               only for model.solve_evp: optional
+Everything else (simulation, Newton's method, stability, continuation, files, symmetries) comes from FluidModel.
+docs/new_problem.md explains each part.
 """
 import numpy as np
 import dedalus.public as de
@@ -16,12 +23,22 @@ from decs import ECSSolver
 
 
 class SineFlow(FluidModel):
+    z_shift_symmetry = False     # the force depends on z, so a solution shifted in z is no solution
+
     def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
         super().__init__(params, sizes, bounds, bounded, dealias, comm)
-        self.coords = de.CartesianCoordinates('x', 'z')
-        self.dist = de.Distributor(self.coords, dtype=np.float64, comm=comm)
-        self.bases = tuple(de.RealFourier(self.coords[n], size=N, bounds=(0, L), dealias=dealias)
-                           for n, N, L in zip('xz', sizes, bounds))
+        self.create_domain()
+        self.build_fields()
+
+    def create_domain(self):
+        """The grid. Called again when a continuation changes the size of the box (Lx)."""
+        if self.dist is None:      # only once: every new distributor leaks MPI communicators
+            self.coords = de.CartesianCoordinates('x', 'z')
+            self.dist = de.Distributor(self.coords, dtype=np.float64, comm=self.comm)
+        self.bases = tuple(de.RealFourier(self.coords[n], size=N, bounds=(0, L), dealias=self.dealias)
+                           for n, N, L in zip('xz', self.sizes, self.bounds))
+
+    def build_fields(self):
         self.u = self.dist.VectorField(self.coords, name='u', bases=self.bases)
         self.fields = [self.u]                       # the unknowns of the flow, velocity first
 

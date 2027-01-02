@@ -219,6 +219,29 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         builds it on first use when the model defines build_evp_problem(coupled)."""
         self.build_ivp_problem()
 
+    # Methods that a model writes only if it uses the feature. Without them: a clear error message.
+    def _missing(self, method, feature):
+        raise NotImplementedError(f"{feature} needs the method {method} in the class {type(self).__name__}. "
+                                  f"See docs/new_problem.md.")
+
+    def create_domain(self):
+        self._missing('create_domain', 'Changing the size of the box')
+
+    def build_fields(self):
+        self._missing('build_fields', 'Changing the size of the box')
+
+    def build_evp_problem(self, coupled=True):
+        self._missing('build_evp_problem', 'solve_evp')
+
+    def set_snapshots(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
+        self._missing('set_snapshots', 'The option save_snapshots')
+
+    def set_flowproperties(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
+        self._missing('set_flowproperties', 'The option save_flowproperties')
+
+    def set_meanprofiles(self, solver, sim_dt=1.0, max_writes=1000, mode='overwrite'):
+        self._missing('set_meanprofiles', 'The option save_meanprofiles')
+
     def set_param(self, name, value):
         """Change a parameter of the model, e.g. set_param('Ra', 2e5).
 
@@ -876,6 +899,9 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         if self._evp_complex is None or self._evp_complex[0] != key:
             copy = self._complex_class()(dict(self.params), self.sizes, self.bounds, self.bounded,
                               self.dealias, comm=self.comm)
+            if copy.dist.dtype != np.complex128:
+                raise NotImplementedError(f"solve_evp needs complex fields when self._complex is True, and the method "
+                                          f"build_evp_problem, in the class {type(self).__name__}. See docs/new_problem.md.")
             self._evp_complex = (key, copy)
         return self._evp_complex[1]
 
