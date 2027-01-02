@@ -19,10 +19,17 @@ theme:
 
 nav:
   - Home: index.md
-  - Start:
+  - Build your own model:
+      - Step by step: new_problem.md
+      - 'Complete example: plane Couette flow': plane_couette.md
+      - 'Example in cylinders: Taylor-Couette flow': taylor_couette.md
+      - 'Example in a pipe: Hagen-Poiseuille flow': pipe_flow.md
+      - 'Example on a sphere: unstable jets': sphere_flow.md
+      - 'Example in a shell and a ball: rotating convection': rotating_convection.md
+      - 'Disks, pipes, spheres, shells, balls': domains.md
+  - How it works:
       - How DECS finds a solution: how_newton_works.md
       - Which options to use: guide.md
-      - The models: models.md
   - Find solutions:
       - The solver: ecs_solver.md
       - Symmetries: symmetries.md
@@ -31,13 +38,7 @@ nav:
       - Stability: stability.md
       - Faster solves: preconditioning.md
       - Tools: tools.md
-  - Your own model:
-      - Add a new problem: new_problem.md
-      - 'Complete example: plane Couette flow': plane_couette.md
-      - 'Example in cylinders: Taylor-Couette flow': taylor_couette.md
-      - 'Example in a pipe: Hagen-Poiseuille flow': pipe_flow.md
-      - 'Example on a sphere: unstable jets': sphere_flow.md
-      - 'Example in a shell and a ball: rotating convection': rotating_convection.md
+  - Ready-made models: models.md
   - Code layout and tests: development.md
 
 markdown_extensions:

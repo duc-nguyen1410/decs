@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 from decs import ECSSolver, Continuation
 
-EXAMPLE = (pathlib.Path(__file__).parent.parent/'examples'/'my_own_flow.py').read_text(encoding='utf8')
+FOLDER = pathlib.Path(__file__).parent.parent
+EXAMPLE = (FOLDER/'examples'/'my_own_flow.py').read_text(encoding='utf8')
 exec(EXAMPLE[:EXAMPLE.index('model = SineFlow(')])      # the class without the run
 
 
@@ -36,3 +37,8 @@ def test_message_for_missing_output(option, method):
 def test_message_for_missing_evp():
     model, x = flow_and_solution()
     with pytest.raises(NotImplementedError, match='build_evp_problem'): model.solve_evp(x)
+
+
+def test_readme_shows_the_example():
+    code = EXAMPLE[EXAMPLE.index('import numpy'):].rstrip()
+    assert code in (FOLDER/'ReadMe.md').read_text(encoding='utf8')

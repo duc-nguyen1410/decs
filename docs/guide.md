@@ -64,7 +64,7 @@ class SaltFingerBoth(SaltFinger):
 - **A wrong value does not change the solution.** It only makes the solve slower.
 - **Each scalar costs one more sparse factorisation in every Newton step,** so name only those that need it.
 
-In salt fingers, only salinity matters. Total GMRES vectors to find the equilibrium of the [quick start](../ReadMe.md#quick-start) on a 64×64 grid, with `krylov_dim_min` 1; the four solutions agree:
+In salt fingers, only salinity matters. Total GMRES vectors to find the equilibrium of the [complete example](how_newton_works.md#a-complete-example) on a 64×64 grid, with `krylov_dim_min` 1; the four solutions agree:
 
 | Scalars treated | GMRES vectors | Time |
 |---|---|---|
