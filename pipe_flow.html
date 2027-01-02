@@ -87,17 +87,6 @@
     </div>
     <div data-md-component="announce">
       
-        <aside class="md-banner">
-          <div class="md-banner__inner md-grid md-typeset">
-            
-            
-These pages describe the development version, which is newer than release 0.2.0. Install it with
-<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
-
-          </div>
-          
-        </aside>
-      
     </div>
     
     
@@ -1370,7 +1359,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <p>Give the laminar flow a small push and it dies out; a large push, and it becomes turbulent. In between there is a push for which neither happens. This flow stays on the <strong>edge</strong> between the two. The edge attracts simple solutions with few unstable directions, so the flow there often comes close to a traveling wave without any guess from our side.</p>
 <p><strong>a) Choose the case.</strong> Willis, Cvitanović &amp; Avila (2013) list several waves at <span class="arithmatex">\(Re=2400\)</span> in a pipe of length <span class="arithmatex">\(2\pi/1.25\)</span>, with two equal parts around the pipe and the shift-and-mirror symmetry of step 2. We use the same length and impose the same symmetries. This makes the search much easier, because it removes most unstable directions.</p>
 <p><strong>b) Track the edge.</strong> <a href="tools.html"><code>decs/tools/edge.py</code></a> needs one start that dies out and one that becomes turbulent. We took streamwise rolls with a small wave on them, in two sizes. After <span class="arithmatex">\(t=390\)</span> the size of the flow changed only slowly. This took about 40 minutes with 16×24×16 points on 8 processes. The state is stored as <code>examples/pipe_flow_edge.nc</code>.</p>
-<p><strong>c) Newton's method.</strong> <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/pipe_flow.py"><code>examples/pipe_flow.py</code></a> starts from this state. From two states of the simulation we saw that the pattern moves with a speed of about 0.745; moved back by this speed, the flow changed by only 3 % during <span class="arithmatex">\(T_p=10\)</span>. Newton's method converged in six steps, in 20 minutes on 8 processes:</p>
+<p><strong>c) Newton's method.</strong> <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/pipe_flow.py"><code>examples/pipe_flow.py</code></a> starts from this state. From two states of the simulation we saw that the pattern moves with a speed of about 0.745; moved back by this speed, the flow changed by only 3 % during <span class="arithmatex">\(T_p=10\)</span>. Newton's method converged in six steps, in 20 minutes on 8 processes:</p>
 <table>
 <thead>
 <tr>
@@ -1458,15 +1447,15 @@ These pages describe the development version, which is newer than release 0.2.0.
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/pipe_flow.py"><code>decs/physics/pipe_flow.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/pipe_flow.py"><code>decs/physics/pipe_flow.py</code></a></td>
 <td>the model</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/tests/test_pipe_flow.py"><code>tests/test_pipe_flow.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/tests/test_pipe_flow.py"><code>tests/test_pipe_flow.py</code></a></td>
 <td>laminar flow, flow rate, energy balance, decay rates</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/pipe_flow.py"><code>examples/pipe_flow.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/pipe_flow.py"><code>examples/pipe_flow.py</code></a></td>
 <td>the traveling wave, from the edge state to the comparison</td>
 </tr>
 </tbody>

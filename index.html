@@ -85,17 +85,6 @@
     </div>
     <div data-md-component="announce">
       
-        <aside class="md-banner">
-          <div class="md-banner__inner md-grid md-typeset">
-            
-            
-These pages describe the development version, which is newer than release 0.2.0. Install it with
-<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
-
-          </div>
-          
-        </aside>
-      
     </div>
     
     
@@ -1365,10 +1354,14 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 <span class="n">model</span><span class="o">.</span><span class="n">u</span><span class="o">.</span><span class="n">change_scales</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span> <span class="n">model</span><span class="o">.</span><span class="n">u</span><span class="p">[</span><span class="s1">'g'</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.7</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>      <span class="c1"># a guess, 30 % too weak</span>
 <span class="n">solver</span> <span class="o">=</span> <span class="n">ECSSolver</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="p">{</span><span class="s1">'tol'</span><span class="p">:</span> <span class="mf">1e-10</span><span class="p">,</span> <span class="s1">'odir'</span><span class="p">:</span> <span class="s1">'my_result/'</span><span class="p">})</span>
 <span class="n">solver</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">get_state</span><span class="p">(),</span> <span class="n">Tp</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="c1"># compare with the exact solution; with mpiexec, each process holds a part of the flow, and only process 0 prints</span>
 <span class="n">model</span><span class="o">.</span><span class="n">u</span><span class="o">.</span><span class="n">change_scales</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s1">'largest error of u:'</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">u</span><span class="p">[</span><span class="s1">'g'</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">z</span><span class="p">))</span><span class="o">.</span><span class="n">max</span><span class="p">(),</span> <span class="s1">' E ='</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">get_flow_properties</span><span class="p">()[</span><span class="s1">'E'</span><span class="p">],</span> <span class="s1">'(exact 0.5)'</span><span class="p">)</span>
+<span class="n">error</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">comm</span><span class="o">.</span><span class="n">allgather</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">u</span><span class="p">[</span><span class="s1">'g'</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">z</span><span class="p">))</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
+<span class="n">properties</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_flow_properties</span><span class="p">()</span>
+<span class="k">if</span> <span class="n">model</span><span class="o">.</span><span class="n">comm</span><span class="o">.</span><span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s1">'largest error of u:'</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="s1">' E ='</span><span class="p">,</span> <span class="n">properties</span><span class="p">[</span><span class="s1">'E'</span><span class="p">],</span> <span class="s1">'(exact 0.5)'</span><span class="p">)</span>
 </code></pre></div>
-<p>The last line prints an error of about 1e-15. Copy the script from <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/my_own_flow.py"><code>examples/my_own_flow.py</code></a> to any folder and run it with <code>python my_own_flow.py</code>.</p>
+<p>The last line prints an error of about 1e-15. Copy the script from <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/my_own_flow.py"><code>examples/my_own_flow.py</code></a> to any folder and run it with <code>python my_own_flow.py</code>, or on several processes with <code>mpiexec -n 4 python my_own_flow.py</code>.</p>
 <p><strong>What you write</strong></p>
 <table>
 <thead>
@@ -1446,7 +1439,6 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 </tr>
 </tbody>
 </table>
-<p>To run on several processors: <code>mpiexec -n 4 python3 my_script.py</code>.</p>
 <h2 id="techniques">Techniques<a class="headerlink" href="#techniques" title="Permanent link">&para;</a></h2>
 <p>To correct a state, Newton's method must test how the flow reacts to many small changes. Each test, called a <em>Krylov vector</em>, normally costs one simulation over the time <code>Tp</code> (a <em>flow map</em>). The options below make these tests cheaper or need fewer of them. All are off by default, and none changes the solution.</p>
 <table>
@@ -1570,7 +1562,7 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 <p>Starting values, memory, and what to do when a solve stalls: <a href="guide.html">Guide</a>.</p>
 <h2 id="what-you-can-do">What you can do<a class="headerlink" href="#what-you-can-do" title="Permanent link">&para;</a></h2>
 <p>Most example scripts use a ready-made model. With your own model, only the lines that create the model change.</p>
-<p><strong>Start with these three short scripts:</strong> <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/first_equilibrium.py">find an equilibrium</a>, <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/first_stability.py">compute its growth rates</a>, <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/first_branch.py">follow it while a parameter changes</a>.</p>
+<p><strong>Start with these three short scripts:</strong> <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/first_equilibrium.py">find an equilibrium</a>, <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/first_stability.py">compute its growth rates</a>, <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/first_branch.py">follow it while a parameter changes</a>.</p>
 <p><strong>Find solutions.</strong> The type of solution is chosen by the arguments of <code>solve</code>:</p>
 <table>
 <thead>
@@ -1584,32 +1576,32 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 <tr>
 <td>Equilibrium</td>
 <td><code>Tp</code> (length of the simulation; any value)</td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_eq.py">find_eq.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_eq.py">find_eq.py</a></td>
 </tr>
 <tr>
 <td>Traveling wave</td>
 <td><code>Rxsearch=True</code> and/or <code>Rzsearch=True</code>, first guess of the shift <code>ax</code> / <code>az</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_tw.py">find_tw.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_tw.py">find_tw.py</a></td>
 </tr>
 <tr>
 <td>Periodic orbit</td>
 <td><code>Tsearch=True</code>, first guess of the period <code>Tp</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_po.py">find_po.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_po.py">find_po.py</a></td>
 </tr>
 <tr>
 <td>Relative periodic orbit</td>
 <td><code>Tsearch=True</code> and a shift, e.g. <code>Rxsearch=True</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_rpo.py">find_rpo.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_rpo.py">find_rpo.py</a></td>
 </tr>
 <tr>
 <td>Long or unstable orbits</td>
 <td>the same, with <a href="ecs_solver.html#multiple-shooting">multiple shooting</a>: <code>MultiShootECSSolver</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_po_multishoot.py">find_po_multishoot.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_po_multishoot.py">find_po_multishoot.py</a></td>
 </tr>
 <tr>
 <td>Helical states in 3-D</td>
 <td>a <a href="symmetries.html#rotations-about-z-and-helical-screw-states">screw symmetry</a>: <code>solver.sigma = screw_symmetry(h)</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_helical.py">find_helical.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_helical.py">find_helical.py</a></td>
 </tr>
 </tbody>
 </table>
@@ -1626,12 +1618,12 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 <tr>
 <td>Follow a solution in a parameter</td>
 <td><a href="continuation.html"><code>Continuation</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/continuation.py">continuation.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/continuation.py">continuation.py</a></td>
 </tr>
 <tr>
 <td>Start new branches from unstable modes</td>
 <td><a href="stability.html#new-branches-from-unstable-modes"><code>load_unstable_modes</code>, <code>branch_guesses</code>, <code>search_branches</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_branches.py">find_branches.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_branches.py">find_branches.py</a></td>
 </tr>
 </tbody>
 </table>
@@ -1648,27 +1640,27 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 <tr>
 <td>Run a simulation</td>
 <td>the time stepper of the model</td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/simulate.py">simulate.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/simulate.py">simulate.py</a></td>
 </tr>
 <tr>
 <td>Find near-repeats in a simulation</td>
 <td><a href="tools.html#poincaré-sections-and-recurrence-search"><code>PoincareSection</code>, <code>recurrence_search</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/poincare_recurrence.py">poincare_recurrence.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/poincare_recurrence.py">poincare_recurrence.py</a></td>
 </tr>
 <tr>
 <td>Find slow or repeating moments in saved snapshots</td>
 <td><a href="tools.html#snapshot-series-recurrences-slow-points-and-visits"><code>load_snapshots</code>, <code>lag_distances</code>, <code>recurrences</code>, <code>slow_points</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/snapshot_analysis.py">snapshot_analysis.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/snapshot_analysis.py">snapshot_analysis.py</a></td>
 </tr>
 <tr>
 <td>Find the edge between two flow states</td>
 <td><a href="tools.html#edge-tracking"><code>EdgeTracker</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/edge_tracking.py">edge_tracking.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/edge_tracking.py">edge_tracking.py</a></td>
 </tr>
 <tr>
 <td>Move a state to another grid or box</td>
 <td><code>change_grid</code></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/change_grid.py">change_grid.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/change_grid.py">change_grid.py</a></td>
 </tr>
 </tbody>
 </table>
@@ -1685,18 +1677,18 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 <tr>
 <td>Find its symmetries, compare it with known solutions</td>
 <td><a href="symmetries.html#finding-the-symmetry-of-a-solution"><code>find_symmetries</code>, <code>nearest_solution</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_symmetry.py">find_symmetry.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_symmetry.py">find_symmetry.py</a></td>
 </tr>
 <tr>
 <td>Measure how a flow approaches and leaves it</td>
 <td><a href="tools.html#approach-to-and-escape-from-an-equilibrium"><code>reference_distances</code>, <code>exponential_rate</code></a></td>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/approach_escape.py">approach_escape.py</a>, <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/approach_escape_snapshots.py">approach_escape_snapshots.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/approach_escape.py">approach_escape.py</a>, <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/approach_escape_snapshots.py">approach_escape_snapshots.py</a></td>
 </tr>
 </tbody>
 </table>
 <p>The solver classes come from <code>decs</code>, the models from <code>decs.physics</code>, and all other functions from <code>decs.tools</code>, e.g. <code>from decs.tools import PoincareSection, find_symmetries</code>.</p>
 <h2 id="ready-made-models">Ready-made models<a class="headerlink" href="#ready-made-models" title="Permanent link">&para;</a></h2>
-<p>These models come with DECS. Use them as they are, or as a pattern for your own. Do you want to add yours to this list? See <a href="https://github.com/duc-nguyen1410/decs/blob/development/CONTRIBUTING.md#add-a-model">Contributing a model</a>.</p>
+<p>These models come with DECS. Use them as they are, or as a pattern for your own. Do you want to add yours to this list? See <a href="https://github.com/duc-nguyen1410/decs/blob/main/CONTRIBUTING.md#add-a-model">Contributing a model</a>.</p>
 <table>
 <thead>
 <tr>
@@ -1850,7 +1842,7 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 </tbody>
 </table>
 <h2 id="contributing">Contributing<a class="headerlink" href="#contributing" title="Permanent link">&para;</a></h2>
-<p>Questions, bug reports, corrections and new models are welcome. See <a href="https://github.com/duc-nguyen1410/decs/blob/development/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+<p>Questions, bug reports, corrections and new models are welcome. See <a href="https://github.com/duc-nguyen1410/decs/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
 <h2 id="how-to-cite">How to cite<a class="headerlink" href="#how-to-cite" title="Permanent link">&para;</a></h2>
 <p>If you use DECS, please cite the release with its DOI, <a href="https://doi.org/10.5281/zenodo.23441541">10.5281/zenodo.23441541</a>, or cite our paper:</p>
 <ul>

@@ -87,17 +87,6 @@
     </div>
     <div data-md-component="announce">
       
-        <aside class="md-banner">
-          <div class="md-banner__inner md-grid md-typeset">
-            
-            
-These pages describe the development version, which is newer than release 0.2.0. Install it with
-<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
-
-          </div>
-          
-        </aside>
-      
     </div>
     
     
@@ -1301,17 +1290,17 @@ These pages describe the development version, which is newer than release 0.2.0.
 </table>
 <h2 id="where-to-put-your-model">Where to put your model<a class="headerlink" href="#where-to-put-your-model" title="Permanent link">&para;</a></h2>
 <p>In your own folder. <a href="index.html#installation">Install DECS with pip</a>, then write the class in your script or in a file next to it. Nothing in the folder of DECS has to change.</p>
-<p><strong>Start with</strong> <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/my_own_flow.py"><code>examples/my_own_flow.py</code></a>. It is a complete script: a new flow, a wrong first guess, and Newton's method, which finds the known exact solution. It runs in less than a minute. Its class has only the required methods. Simulations, stability and continuation (in <code>Re</code> and in the box size <code>Lx</code>) already work with them, because they come from <code>FluidModel</code>.</p>
-<p><strong>For a flow between walls,</strong> copy <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/plane_couette.py"><code>decs/physics/plane_couette.py</code></a> to your folder, for example as <code>my_wall_flow.py</code>. Change one line, the import of the base class:</p>
+<p><strong>Start with</strong> <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/my_own_flow.py"><code>examples/my_own_flow.py</code></a>. It is a complete script: a new flow, a wrong first guess, and Newton's method, which finds the known exact solution. It runs in less than a minute. Its class has only the required methods. Simulations, stability and continuation (in <code>Re</code> and in the box size <code>Lx</code>) already work with them, because they come from <code>FluidModel</code>.</p>
+<p><strong>For a flow between walls,</strong> copy <a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/plane_couette.py"><code>decs/physics/plane_couette.py</code></a> to your folder, for example as <code>my_wall_flow.py</code>. Change one line, the import of the base class:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.physics.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">FluidModel</span>      <span class="c1"># instead of: from .base import FluidModel</span>
 </code></pre></div>
 <p>Then <code>from my_wall_flow import PlaneCouette</code> works in your scripts. Now change the equations to yours. The guide <a href="plane_couette.html">A complete example</a> explains every part of this class and shows how to check a model against published results.</p>
 <p>To make your model a part of DECS, see <a href="#contribute-your-model">Contribute your model</a>.</p>
 <h2 id="before-you-start-two-ideas">Before you start: two ideas<a class="headerlink" href="#before-you-start-two-ideas" title="Permanent link">&para;</a></h2>
 <p><strong>Implicit and explicit terms.</strong> Dedalus advances the left side of an equation implicitly and the right side explicitly. Put all linear terms on the left, and the nonlinear terms such as <code>u@grad(u)</code> on the right.</p>
-<p><strong>Tau terms.</strong> Dedalus needs as many unknowns as equations. Each condition that you add, on a wall or on an average, therefore needs one extra unknown. In a periodic box these are constants (<code>tau_u</code>, <code>tau_te</code>, ... below), and each stands in the equation of its field. Between walls each second-order equation needs two of them, which enter through <code>lift(...)</code>. Copy that part from <code>PlaneCouette</code> in <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/plane_couette.py"><code>decs/physics/plane_couette.py</code></a>.</p>
+<p><strong>Tau terms.</strong> Dedalus needs as many unknowns as equations. Each condition that you add, on a wall or on an average, therefore needs one extra unknown. In a periodic box these are constants (<code>tau_u</code>, <code>tau_te</code>, ... below), and each stands in the equation of its field. Between walls each second-order equation needs two of them, which enter through <code>lift(...)</code>. Copy that part from <code>PlaneCouette</code> in <a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/plane_couette.py"><code>decs/physics/plane_couette.py</code></a>.</p>
 <h2 id="option-1-velocity-temperature-and-salinity">Option 1: velocity, temperature and salinity<a class="headerlink" href="#option-1-velocity-temperature-and-salinity" title="Permanent link">&para;</a></h2>
-<p>The class <code>DoubleDiffusion</code> (<a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/double_diffusion_base.py"><code>decs/physics/double_diffusion_base.py</code></a>) already creates the box and the fields <code>p</code>, <code>u</code>, <code>te</code>, <code>sa</code>, and <code>u_eq</code>, <code>te_eq</code>, <code>sa_eq</code> for an eigenvalue problem. <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/salt_finger.py"><code>decs/physics/salt_finger.py</code></a> is a complete example.</p>
+<p>The class <code>DoubleDiffusion</code> (<a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/double_diffusion_base.py"><code>decs/physics/double_diffusion_base.py</code></a>) already creates the box and the fields <code>p</code>, <code>u</code>, <code>te</code>, <code>sa</code>, and <code>u_eq</code>, <code>te_eq</code>, <code>sa_eq</code> for an eigenvalue problem. <a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/salt_finger.py"><code>decs/physics/salt_finger.py</code></a> is a complete example.</p>
 <ol>
 <li><strong>Create the file</strong> <code>my_model.py</code> in your folder with a class that builds on <code>DoubleDiffusion</code>.</li>
 <li><strong>Write <code>build_ivp_problem</code></strong>, the equations, in four parts: tau terms, parameters, names used in the equations, equations.</li>
@@ -1364,7 +1353,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <li><strong>Test it:</strong> see <a href="#test">Test</a>.</li>
 </ol>
 <h2 id="option-2-other-fields">Option 2: other fields<a class="headerlink" href="#option-2-other-fields" title="Permanent link">&para;</a></h2>
-<p>Build on <code>FluidModel</code> (<a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/base.py"><code>decs/physics/base.py</code></a>) and write everything yourself. The example is a flow with velocity <code>u</code> and one scalar <code>b</code>, heated from below, in a periodic box.</p>
+<p>Build on <code>FluidModel</code> (<a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/base.py"><code>decs/physics/base.py</code></a>) and write everything yourself. The example is a flow with velocity <code>u</code> and one scalar <code>b</code>, heated from below, in a periodic box.</p>
 <ol>
 <li><strong><code>__init__</code></strong> takes the arguments shown and calls <code>create_domain</code> and <code>build_fields</code>. Keep <code>comm</code>: <code>solve_evp</code> passes it when it copies the model. Do not call <code>build_ivp_problem</code>; it runs by itself afterwards.</li>
 <li><strong><code>create_domain</code></strong> sets <code>self.coords</code>, <code>self.dist</code> and <code>self.bases</code>. Create <code>self.dist</code> only once.</li>
@@ -1435,7 +1424,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <span class="n">x</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">flow_map</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">get_state</span><span class="p">(),</span> <span class="mf">0.01</span><span class="p">)</span>      <span class="c1"># the state after the time 0.01</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">get_flow_properties</span><span class="p">())</span>
 </code></pre></div>
-<p>For a longer run with output see <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/simulate.py"><code>examples/simulate.py</code></a>.
+<p>For a longer run with output see <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/simulate.py"><code>examples/simulate.py</code></a>.
 2. Compare with a known result, such as the critical Rayleigh number or a published Nusselt number.</p>
 <h2 id="what-the-solver-relies-on">What the solver relies on<a class="headerlink" href="#what-the-solver-relies-on" title="Permanent link">&para;</a></h2>
 <table>
@@ -1464,7 +1453,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tr>
 <tr>
 <td><code>get_flow_properties()</code> returning a dictionary of numbers</td>
-<td>logs and <code>flow_properties.csv</code></td>
+<td>logs and <code>flow_properties.csv</code>. With <code>mpiexec</code>, every process must call it, but only process 0 gets the numbers; the others get <code>{}</code></td>
 </tr>
 <tr>
 <td>parameters as <code>&lt;name&gt;_param</code> fields</td>
@@ -1479,7 +1468,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <p><code>set_param</code> changes only the field <code>&lt;name&gt;_param</code>. If your model computes something else from a parameter, such as a background flow, list the parameter in the class: <code>rebuild_params = ('Ri',)</code>. Then <code>set_param</code> builds the equations again.</p>
 <h2 id="optional-parts">Optional parts<a class="headerlink" href="#optional-parts" title="Permanent link">&para;</a></h2>
 <p>The features below need methods that only your model can provide. If you use a feature without its method, DECS stops with a message that names the method.</p>
-<p><strong>Output of simulations.</strong> <code>set_snapshots</code>, <code>set_flowproperties</code> and <code>set_meanprofiles(solver, sim_dt, max_writes, mode)</code> add Dedalus file handlers. Simulations use them. With <code>save_snapshots</code> etc. they also save the time history of a converged traveling wave or periodic orbit. See <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/salt_finger.py"><code>decs/physics/salt_finger.py</code></a>.</p>
+<p><strong>Output of simulations.</strong> <code>set_snapshots</code>, <code>set_flowproperties</code> and <code>set_meanprofiles(solver, sim_dt, max_writes, mode)</code> add Dedalus file handlers. Simulations use them. With <code>save_snapshots</code> etc. they also save the time history of a converged traveling wave or periodic orbit. See <a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/salt_finger.py"><code>decs/physics/salt_finger.py</code></a>.</p>
 <p><strong>Eigenvalue problem.</strong> <code>build_evp_problem(self, coupled=True)</code> gives the equations linearised about a base state. It is needed for <code>model.solve_evp(...)</code> and <code>stability_method='evp'</code>, and must <strong>return</strong> a <code>de.EVP</code>. To get it from the equations of <code>build_ivp_problem</code>:</p>
 <ol>
 <li>Replace <code>dt(q)</code> by <code>sigma*q - c@grad(q)</code>.</li>
@@ -1487,7 +1476,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <li>Take the base fields from <code>self.evp_base_fields(coupled)</code>: full fields, or copies that depend on <span class="arithmatex">\(z\)</span> only, for base states that do not vary horizontally.</li>
 <li>Take the frame velocity <code>c</code> from <code>self.evp_frame_velocity()</code>.</li>
 </ol>
-<p>See <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/salt_finger.py"><code>decs/physics/salt_finger.py</code></a> and <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/thermohaline_shear.py"><code>decs/physics/thermohaline_shear.py</code></a>.</p>
+<p>See <a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/salt_finger.py"><code>decs/physics/salt_finger.py</code></a> and <a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/thermohaline_shear.py"><code>decs/physics/thermohaline_shear.py</code></a>.</p>
 <p><strong>Preview.</strong> <code>preview()</code> makes a quick plot of the current state. <code>FluidModel</code> has one that shows the last field of <code>self.fields</code>.</p>
 <p><strong>Background flow that depends on <span class="arithmatex">\(z\)</span>.</strong> If the box is periodic in <span class="arithmatex">\(z\)</span> and the equations contain a function of <span class="arithmatex">\(z\)</span>, set <code>z_shift_symmetry = False</code> in the class: a solution shifted in <span class="arithmatex">\(z\)</span> is then no longer a solution.</p>
 <h3 id="slowly-diffusing-scalars">Slowly diffusing scalars<a class="headerlink" href="#slowly-diffusing-scalars" title="Permanent link">&para;</a></h3>
@@ -1504,12 +1493,12 @@ These pages describe the development version, which is newer than release 0.2.0.
 <p>A model that others can use may become a part of DECS. It then lives in the folder <code>decs/physics/</code>. In your <a href="index.html#installation">own copy of the code</a>:</p>
 <ol>
 <li>Put the file into <code>decs/physics/</code>. Inside this folder, import the base class with <code>from .base import FluidModel</code>.</li>
-<li>Export the class in <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/__init__.py"><code>decs/physics/__init__.py</code></a>, and add <code>'MyModel'</code> to <code>__all__</code> there:</li>
+<li>Export the class in <a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/__init__.py"><code>decs/physics/__init__.py</code></a>, and add <code>'MyModel'</code> to <code>__all__</code> there:</li>
 </ol>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">.my_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">MyModel</span>
 </code></pre></div>
 <ol>
-<li>Follow <a href="https://github.com/duc-nguyen1410/decs/blob/development/CONTRIBUTING.md#add-a-model">CONTRIBUTING.md</a> for the comparison with a published result, the test and the docs.</li>
+<li>Follow <a href="https://github.com/duc-nguyen1410/decs/blob/main/CONTRIBUTING.md#add-a-model">CONTRIBUTING.md</a> for the comparison with a published result, the test and the docs.</li>
 </ol>
 
 

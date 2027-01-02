@@ -87,17 +87,6 @@
     </div>
     <div data-md-component="announce">
       
-        <aside class="md-banner">
-          <div class="md-banner__inner md-grid md-typeset">
-            
-            
-These pages describe the development version, which is newer than release 0.2.0. Install it with
-<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
-
-          </div>
-          
-        </aside>
-      
     </div>
     
     
@@ -1735,17 +1724,17 @@ These pages describe the development version, which is newer than release 0.2.0.
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/poincare_recurrence.py">poincare_recurrence.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/poincare_recurrence.py">poincare_recurrence.py</a></td>
 <td>steps 2–4 and 7 on RPO2: section, recurrence search, Newton from the best recurrence</td>
 <td>~20 min</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_po_multishoot.py">find_po_multishoot.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_po_multishoot.py">find_po_multishoot.py</a></td>
 <td>step 7 with multiple shooting (PO3, 3 segments) and Floquet stability</td>
 <td>~25 min</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/plot_poincare_figure.py">plot_poincare_figure.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/plot_poincare_figure.py">plot_poincare_figure.py</a></td>
 <td>the RPO2 figure in step 4</td>
 <td>a few min</td>
 </tr>
@@ -1879,7 +1868,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tr>
 </tbody>
 </table>
-<p>For example, the run of <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/poincare_recurrence.py">poincare_recurrence.py</a> on RPO2 writes:</p>
+<p>For example, the run of <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/poincare_recurrence.py">poincare_recurrence.py</a> on RPO2 writes:</p>
 <div class="highlight"><pre><span></span><code>i, t, g
 0, 7.109716762594008e-02, 4.043179933469560e+01
 1, 1.448998198076817e-01, 4.043179933518091e+01
@@ -1978,7 +1967,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <p>If a symmetry is confirmed, impose it in Newton (<code>solver.sigma</code>, step 7). It removes neutral directions and usually speeds up convergence.</p>
 <h3 id="example-rpo2">Example: RPO2<a class="headerlink" href="#example-rpo2" title="Permanent link">&para;</a></h3>
 <p><img alt="Poincaré section and recurrence plot of RPO2" src="media/poincare_rpo2.png" /></p>
-<p>This is the converged relative periodic orbit RPO2 (Lx = 0.8, <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/poincare_recurrence.py">poincare_recurrence.py</a>).</p>
+<p>This is the converged relative periodic orbit RPO2 (Lx = 0.8, <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/poincare_recurrence.py">poincare_recurrence.py</a>).</p>
 <ul>
 <li><strong>Left:</strong> the section at the mean of Ecf is crossed upwards once per period (crossings 0.0738027 apart).</li>
 <li><strong>Right:</strong> the recurrence plot shows the distance between every pair of states along the orbit, with the x-shift removed. The main diagonal is trivial. The dark diagonals at <span class="arithmatex">\(t_j - t_i = T_p, 2T_p\)</span> are the returns. On a turbulent run, look for short dark streaks instead.</li>

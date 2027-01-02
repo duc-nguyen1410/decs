@@ -87,17 +87,6 @@
     </div>
     <div data-md-component="announce">
       
-        <aside class="md-banner">
-          <div class="md-banner__inner md-grid md-typeset">
-            
-            
-These pages describe the development version, which is newer than release 0.2.0. Install it with
-<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
-
-          </div>
-          
-        </aside>
-      
     </div>
     
     
@@ -1249,7 +1238,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tbody>
 </table>
 <h2 id="edge-tracking">Edge tracking<a class="headerlink" href="#edge-tracking" title="Permanent link">&para;</a></h2>
-<p><strong>Idea.</strong> At some parameters a flow can be laminar or turbulent, depending on how it starts. The boundary between the two sets of starting states (the <em>basins of attraction</em>) is the <strong>edge of chaos</strong>. A flow that starts exactly on it goes neither way. <code>EdgeTracker(model, params)</code> (<a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/tools/edge.py">edge.py</a>) follows this boundary by repeated bisection (Skufca, Yorke &amp; Eckhardt 2006).</p>
+<p><strong>Idea.</strong> At some parameters a flow can be laminar or turbulent, depending on how it starts. The boundary between the two sets of starting states (the <em>basins of attraction</em>) is the <strong>edge of chaos</strong>. A flow that starts exactly on it goes neither way. <code>EdgeTracker(model, params)</code> (<a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/tools/edge.py">edge.py</a>) follows this boundary by repeated bisection (Skufca, Yorke &amp; Eckhardt 2006).</p>
 <p><strong>Laminar or turbulent?</strong> The cross-flow energy <span class="arithmatex">\(E_{cf} = \tfrac12\langle w^2\rangle\)</span> (<code>model.cross_flow_energy(x)</code>) decides. A state is integrated until <span class="arithmatex">\(E_{cf} &lt; E_{lo}\)</span> (laminar) or <span class="arithmatex">\(E_{cf} &gt; E_{hi}\)</span> (turbulent).</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">EdgeTracker</span>
 <span class="n">tracker</span> <span class="o">=</span> <span class="n">EdgeTracker</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="p">{</span><span class="s1">'E_lo'</span><span class="p">:</span> <span class="mf">1e-8</span><span class="p">,</span> <span class="s1">'E_hi'</span><span class="p">:</span> <span class="mf">1e-3</span><span class="p">,</span> <span class="s1">'T_max'</span><span class="p">:</span> <span class="mf">50.0</span><span class="p">,</span> <span class="s1">'dt_check'</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
@@ -1314,9 +1303,9 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tbody>
 </table>
 <p><strong>Output</strong> in <code>odir</code>: <code>edge_history.csv</code> (<code>t, Ecf, L2norm</code> of the edge trajectory) and <code>edge_state</code> (latest edge state).</p>
-<p><strong>What next.</strong> Once the edge trajectory has settled, its state is a good first guess for <code>ECSSolver</code>: an equilibrium, traveling wave or periodic orbit with one unstable direction. Example: <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/edge_tracking.py">edge_tracking.py</a>.</p>
+<p><strong>What next.</strong> Once the edge trajectory has settled, its state is a good first guess for <code>ECSSolver</code>: an equilibrium, traveling wave or periodic orbit with one unstable direction. Example: <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/edge_tracking.py">edge_tracking.py</a>.</p>
 <h2 id="poincaré-sections-and-recurrence-search">Poincaré sections and recurrence search<a class="headerlink" href="#poincaré-sections-and-recurrence-search" title="Permanent link">&para;</a></h2>
-<p><strong>Idea.</strong> A flow that almost comes back to an earlier state may be close to a periodic orbit. To find such moments, we do not compare every state with every other. We compare only the states at which a chosen quantity <span class="arithmatex">\(g\)</span> passes a fixed value. This is a <strong>Poincaré section</strong> (<a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/tools/poincare.py">poincare.py</a>).</p>
+<p><strong>Idea.</strong> A flow that almost comes back to an earlier state may be close to a periodic orbit. To find such moments, we do not compare every state with every other. We compare only the states at which a chosen quantity <span class="arithmatex">\(g\)</span> passes a fixed value. This is a <strong>Poincaré section</strong> (<a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/tools/poincare.py">poincare.py</a>).</p>
 <ol>
 <li><code>PoincareSection</code> runs the flow and records the <em>crossings</em> of <span class="arithmatex">\(g(x) =\)</span> <code>level</code>.</li>
 <li><code>recurrence_search</code> compares the crossings in pairs. The best pairs are first guesses for <code>ECSSolver</code>.</li>
@@ -1385,7 +1374,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <li><strong>One pair only:</strong> <code>shifted_distance(model, x, y, shift_axes)</code>.</li>
 </ul>
 <h2 id="snapshot-series-recurrences-slow-points-and-visits">Snapshot series: recurrences, slow points and visits<a class="headerlink" href="#snapshot-series-recurrences-slow-points-and-visits" title="Permanent link">&para;</a></h2>
-<p><strong>Idea.</strong> A simulation that has saved snapshots (<code>model.set_snapshots</code>, as in <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/simulate.py">simulate.py</a>) gives guesses without running it again (<a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/tools/timeseries.py">timeseries.py</a>). Three questions help:</p>
+<p><strong>Idea.</strong> A simulation that has saved snapshots (<code>model.set_snapshots</code>, as in <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/simulate.py">simulate.py</a>) gives guesses without running it again (<a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/tools/timeseries.py">timeseries.py</a>). Three questions help:</p>
 <ul>
 <li>When does the flow <strong>come back</strong> close to an earlier snapshot? Guess for a periodic orbit.</li>
 <li>When does it <strong>hardly change</strong>? Guess for an equilibrium or a traveling wave.</li>
@@ -1398,7 +1387,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <span class="n">slow</span> <span class="o">=</span> <span class="n">slow_points</span><span class="p">(</span><span class="n">T</span><span class="p">,</span> <span class="n">dist</span><span class="p">,</span> <span class="n">shifts</span><span class="p">)</span>                            <span class="c1"># [{'t', 'speed', 'ax', 'az', ...}]</span>
 <span class="n">d</span> <span class="o">=</span> <span class="n">reference_distances</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="p">[</span><span class="n">model</span><span class="o">.</span><span class="n">apply_symmetry</span><span class="p">(</span><span class="n">x_sol</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">reflections</span><span class="p">(</span><span class="n">model</span><span class="p">)],</span> <span class="p">(</span><span class="s1">'x'</span><span class="p">,</span> <span class="s1">'z'</span><span class="p">))</span>
 </code></pre></div>
-<p><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/snapshot_analysis.py">snapshot_analysis.py</a> is a complete example: it finds the period and shift of RPO2 from its own snapshots.</p>
+<p><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/snapshot_analysis.py">snapshot_analysis.py</a> is a complete example: it finds the period and shift of RPO2 from its own snapshots.</p>
 <table>
 <thead>
 <tr>
@@ -1437,7 +1426,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <li>The period is known only to within a snapshot interval; Newton refines it.</li>
 <li>Every multiple of a period recurs too, so bound <code>max_lag</code>.</li>
 </ul>
-<p><strong>One state only.</strong> To compare one state with known solutions, up to reflections and shifts, use <code>symmetry_distance(model, x, y)</code> or <code>nearest_solution(model, x, catalogue)</code> (<a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/tools/symmetry_search.py">symmetry_search.py</a>).</p>
+<p><strong>One state only.</strong> To compare one state with known solutions, up to reflections and shifts, use <code>symmetry_distance(model, x, y)</code> or <code>nearest_solution(model, x, catalogue)</code> (<a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/tools/symmetry_search.py">symmetry_search.py</a>).</p>
 <h3 id="approach-to-and-escape-from-an-equilibrium">Approach to and escape from an equilibrium<a class="headerlink" href="#approach-to-and-escape-from-an-equilibrium" title="Permanent link">&para;</a></h3>
 <p><strong>Idea.</strong> Near an equilibrium the dynamics are linear. The distance of a passing trajectory, plotted on a log scale, therefore follows straight lines <span class="arithmatex">\(e^{\lambda t}\)</span>: in along the weakest stable eigenvalue, out along the leading unstable one (as in Zheng, Tuckerman &amp; Schneider, Fig. 7b, for a periodic orbit near a homoclinic bifurcation).</p>
 <table>
@@ -1449,11 +1438,11 @@ These pages describe the development version, which is newer than release 0.2.0.
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/approach_escape.py">approach_escape.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/approach_escape.py">approach_escape.py</a></td>
 <td>integrates a state with fine sampling</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/approach_escape_snapshots.py">approach_escape_snapshots.py</a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/approach_escape_snapshots.py">approach_escape_snapshots.py</a></td>
 <td>does the same on stored snapshots</td>
 </tr>
 </tbody>

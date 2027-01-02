@@ -87,17 +87,6 @@
     </div>
     <div data-md-component="announce">
       
-        <aside class="md-banner">
-          <div class="md-banner__inner md-grid md-typeset">
-            
-            
-These pages describe the development version, which is newer than release 0.2.0. Install it with
-<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
-
-          </div>
-          
-        </aside>
-      
     </div>
     
     
@@ -1219,7 +1208,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 
 
 <h1 id="example-on-a-sphere-jets-that-become-unstable">Example on a sphere: jets that become unstable<a class="headerlink" href="#example-on-a-sphere-jets-that-become-unstable" title="Permanent link">&para;</a></h1>
-<p>A steady force drives jets along the circles of latitude on the surface of a sphere, like the bands of wind on a planet. If the force is weak, the jets are steady. If it is strong, they become unstable, and waves appear that turn about the axis. Sasaki, Takehiro &amp; Yamada (2015) followed these waves, so there are numbers to compare with. The flow is two-dimensional, which makes this the cheapest curved example: <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/sphere_flow.py">the script</a> takes about two minutes on one core.</p>
+<p>A steady force drives jets along the circles of latitude on the surface of a sphere, like the bands of wind on a planet. If the force is weak, the jets are steady. If it is strong, they become unstable, and waves appear that turn about the axis. Sasaki, Takehiro &amp; Yamada (2015) followed these waves, so there are numbers to compare with. The flow is two-dimensional, which makes this the cheapest curved example: <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/sphere_flow.py">the script</a> takes about two minutes on one core.</p>
 <p><img alt="Vorticity of the jets and of the wave" src="media/sphere_wave.png" /></p>
 <p><em>Vorticity seen from latitude 30° north. (a) The three jets. (b) The wave at</em> <span class="arithmatex">\(Re=40\)</span>. <em>(c) The same at</em> <span class="arithmatex">\(Re=60\)</span>. <em>Without rotation of the sphere.</em></p>
 <p><img alt="The wave on the sphere turning" src="media/sphere_wave.gif" /></p>
@@ -1299,7 +1288,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <p>There are also rates of exactly zero. On a sphere without rotation, any rigid rotation can be added to a flow and does not decay. These rates belong to the problem and are not errors; the condition <code>abs(rate.imag) &gt; 0.1</code> leaves them out.</p>
 <p><strong>Make the runs long enough.</strong> The option <code>Tp</code> is the length of the runs that Arnoldi uses. With 5.0 the critical value is the same with 24, 40 and 80 vectors. We first forgot the option, so that the default 0.2 was used. With 24 vectors the critical values then came out anywhere between −12 and 26, although the solver reported no error.</p>
 <h2 id="4-the-wave">4. The wave<a class="headerlink" href="#4-the-wave" title="Permanent link">&para;</a></h2>
-<p>At <span class="arithmatex">\(Re=40\)</span> the simulation settles on a wave with two equal parts around the axis. <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/sphere_flow.py"><code>examples/sphere_flow.py</code></a> gives this state to Newton's method:</p>
+<p>At <span class="arithmatex">\(Re=40\)</span> the simulation settles on a wave with two equal parts around the axis. <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/sphere_flow.py"><code>examples/sphere_flow.py</code></a> gives this state to Newton's method:</p>
 <div class="highlight"><pre><span></span><code>critical Reynolds number: 26.12   (published: 26.13)
 simulation: angular velocity 0.0773
 Newton: found True, residual 1.2e-11, angular velocity 0.07729
@@ -1351,15 +1340,15 @@ kinetic energy 0.036869   (three jets: 0.041667)
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/sphere_flow.py"><code>decs/physics/sphere_flow.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/sphere_flow.py"><code>decs/physics/sphere_flow.py</code></a></td>
 <td>the model</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/tests/test_sphere_flow.py"><code>tests/test_sphere_flow.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/tests/test_sphere_flow.py"><code>tests/test_sphere_flow.py</code></a></td>
 <td>exact waves, the critical Reynolds number</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/sphere_flow.py"><code>examples/sphere_flow.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/sphere_flow.py"><code>examples/sphere_flow.py</code></a></td>
 <td>from the jets to the wave</td>
 </tr>
 </tbody>

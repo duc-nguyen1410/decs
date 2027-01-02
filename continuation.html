@@ -87,17 +87,6 @@
     </div>
     <div data-md-component="announce">
       
-        <aside class="md-banner">
-          <div class="md-banner__inner md-grid md-typeset">
-            
-            
-These pages describe the development version, which is newer than release 0.2.0. Install it with
-<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
-
-          </div>
-          
-        </aside>
-      
     </div>
     
     
@@ -1175,7 +1164,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 
 
 <h1 id="parameter-continuation">Parameter continuation<a class="headerlink" href="#parameter-continuation" title="Permanent link">&para;</a></h1>
-<p>Continuation follows a solution while a parameter of the problem changes, such as the Rayleigh number or the width of the box. Use it when you have one converged solution and want the whole branch. The code is <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/ecs_core/continuation.py"><code>decs/ecs_core/continuation.py</code></a>.</p>
+<p>Continuation follows a solution while a parameter of the problem changes, such as the Rayleigh number or the width of the box. Use it when you have one converged solution and want the whole branch. The code is <a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/ecs_core/continuation.py"><code>decs/ecs_core/continuation.py</code></a>.</p>
 <p>A solution at one value of the parameter <span class="arithmatex">\(\mu\)</span> is a good first guess for a value nearby. So the code changes <span class="arithmatex">\(\mu\)</span> in small steps and solves again after each one. The solutions found in this way form a curve, the <strong>branch</strong>.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs</span><span class="w"> </span><span class="kn">import</span> <span class="n">Continuation</span>
 
@@ -1287,7 +1276,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <p>Now Newton finds <span class="arithmatex">\(\mu\)</span> too. One more unknown needs one more equation: the new point must lie as far along the predicted direction as the prediction <span class="arithmatex">\((x_2, \mu_2)\)</span>,</p>
 <div class="arithmatex">\[t_x \cdot (x - x_2) + t_\mu (\mu - \mu_2) = 0 ,\]</div>
 <p>where <span class="arithmatex">\(t\)</span> is the direction from the last point to the prediction. Newton can therefore move the point only at a right angle to this direction. It can follow the branch where <span class="arithmatex">\(\mu\)</span> turns back, and it does not slip back to the points that are already known.</p>
-<p>The test problem <span class="arithmatex">\(s_t = \nabla^2 s + \lambda e^s\)</span> has a fold at <span class="arithmatex">\(\lambda = 3.5138\)</span>. In <a href="https://github.com/duc-nguyen1410/decs/blob/development/tests/test_folds.py"><code>tests/test_folds.py</code></a> this method follows it to the other part of the branch. With the same settings, <code>'arclength'</code> stays just below <span class="arithmatex">\(\lambda = 3.5\)</span>.</p>
+<p>The test problem <span class="arithmatex">\(s_t = \nabla^2 s + \lambda e^s\)</span> has a fold at <span class="arithmatex">\(\lambda = 3.5138\)</span>. In <a href="https://github.com/duc-nguyen1410/decs/blob/main/tests/test_folds.py"><code>tests/test_folds.py</code></a> this method follows it to the other part of the branch. With the same settings, <code>'arclength'</code> stays just below <span class="arithmatex">\(\lambda = 3.5\)</span>.</p>
 <p>In a 3-D flow, EQ7 of stratified plane Couette flow (Re 400, Pr 1, grid 32 x 32 x 35), the first two points beyond the fold at Ri = 0.0577 took 5 and 7 minutes on 8 processes. They differ from an independent computation with Channelflow by less than 6e-6 in Ri, at the same wall shear. From the same start, <code>'arclength'</code> had found no point after 17 minutes.</p>
 <ul>
 <li><strong>Cost.</strong> Each Newton step builds the equations at least twice more, because <span class="arithmatex">\(\mu\)</span> changes. Far from folds <code>'arclength'</code> is enough.</li>

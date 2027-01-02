@@ -87,17 +87,6 @@
     </div>
     <div data-md-component="announce">
       
-        <aside class="md-banner">
-          <div class="md-banner__inner md-grid md-typeset">
-            
-            
-These pages describe the development version, which is newer than release 0.2.0. Install it with
-<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
-
-          </div>
-          
-        </aside>
-      
     </div>
     
     
@@ -1289,7 +1278,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <span class="n">ball</span> <span class="o">=</span> <span class="n">BallConvection</span><span class="p">({</span><span class="s1">'E'</span><span class="p">:</span> <span class="mf">3e-4</span><span class="p">,</span> <span class="s1">'Ra'</span><span class="p">:</span> <span class="mf">95.0</span><span class="p">,</span> <span class="s1">'Pr'</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s1">'init_dt'</span><span class="p">:</span> <span class="mf">2e-4</span><span class="p">},</span> <span class="n">sizes</span><span class="o">=</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">16</span><span class="p">))</span>
 </code></pre></div>
 <p>The grid has the directions <strong>phi, theta, r</strong>: longitude, angle from the north pole, radius. A rotating wave is found with the start value <code>turn</code>, the part of a full turn that it makes in the time <code>Tp</code>. In the output this number is called <code>ax</code>, and <code>cx</code> is the angular velocity. <code>Symmetry(turn=1/3)</code> means three equal parts around the axis.</p>
-<p>Before the benchmark, <a href="https://github.com/duc-nguyen1410/decs/blob/development/tests/test_rotating_convection.py"><code>tests/test_rotating_convection.py</code></a> checks each part of the equations alone, against exact solutions:</p>
+<p>Before the benchmark, <a href="https://github.com/duc-nguyen1410/decs/blob/main/tests/test_rotating_convection.py"><code>tests/test_rotating_convection.py</code></a> checks each part of the equations alone, against exact solutions:</p>
 <table>
 <thead>
 <tr>
@@ -1314,7 +1303,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </table>
 <p>The last test found a wrong sign during our work. A wrong sign in the rotation still gives waves that look right.</p>
 <h2 id="3-the-ball">3. The ball<a class="headerlink" href="#3-the-ball" title="Permanent link">&para;</a></h2>
-<p><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/rotating_convection.py"><code>examples/rotating_convection.py</code></a> starts from three warm and three cold spots, lets the columns grow and gives the result to Newton's method. It took 7.5 minutes on 8 processes:</p>
+<p><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/rotating_convection.py"><code>examples/rotating_convection.py</code></a> starts from three warm and three cold spots, lets the columns grow and gives the result to Newton's method. It took 7.5 minutes on 8 processes:</p>
 <div class="highlight"><pre><span></span><code>simulation: angular velocity 25.941
 Newton: found True, residual 7.5e-09
 kinetic energy    29.064   (benchmark: 29.121)
@@ -1404,15 +1393,15 @@ angular velocity  25.942   (benchmark: 25.942)
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/rotating_convection.py"><code>decs/physics/rotating_convection.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/rotating_convection.py"><code>decs/physics/rotating_convection.py</code></a></td>
 <td>both models</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/tests/test_rotating_convection.py"><code>tests/test_rotating_convection.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/tests/test_rotating_convection.py"><code>tests/test_rotating_convection.py</code></a></td>
 <td>the exact solutions of step 2</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/rotating_convection.py"><code>examples/rotating_convection.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/rotating_convection.py"><code>examples/rotating_convection.py</code></a></td>
 <td>the ball, from the start to the comparison</td>
 </tr>
 </tbody>

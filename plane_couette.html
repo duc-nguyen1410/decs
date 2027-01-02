@@ -87,17 +87,6 @@
     </div>
     <div data-md-component="announce">
       
-        <aside class="md-banner">
-          <div class="md-banner__inner md-grid md-typeset">
-            
-            
-These pages describe the development version, which is newer than release 0.2.0. Install it with
-<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
-
-          </div>
-          
-        </aside>
-      
     </div>
     
     
@@ -1541,15 +1530,15 @@ These pages describe the development version, which is newer than release 0.2.0.
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/plane_couette.py"><code>decs/physics/plane_couette.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/plane_couette.py"><code>decs/physics/plane_couette.py</code></a></td>
 <td>the model</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/tests/test_plane_couette.py"><code>tests/test_plane_couette.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/tests/test_plane_couette.py"><code>tests/test_plane_couette.py</code></a></td>
 <td>the tests of step 3</td>
 </tr>
 <tr>
-<td><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/plane_couette.py"><code>examples/plane_couette.py</code></a></td>
+<td><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/plane_couette.py"><code>examples/plane_couette.py</code></a></td>
 <td>steps 4 to 6 in one script, without any start file</td>
 </tr>
 </tbody>
@@ -1709,7 +1698,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tbody>
 </table>
 <h3 id="register-the-model">Register the model<a class="headerlink" href="#register-the-model" title="Permanent link">&para;</a></h3>
-<p>In <a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/physics/__init__.py"><code>decs/physics/__init__.py</code></a>, import the class and add its name to <code>__all__</code>:</p>
+<p>In <a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/physics/__init__.py"><code>decs/physics/__init__.py</code></a>, import the class and add its name to <code>__all__</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">.plane_couette</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlaneCouette</span>
 </code></pre></div>
 <h2 id="3-test-the-model-before-you-search">3. Test the model before you search<a class="headerlink" href="#3-test-the-model-before-you-search" title="Permanent link">&para;</a></h2>
@@ -1809,7 +1798,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <li><strong>A turbulent flow.</strong> Run the flow and give some of its states to Newton. This needs no data from others. GHC 2009 made 28 such searches, from states 25 time units apart.</li>
 <li><strong>A known solution</strong>, from a coarser grid, another parameter value or another code. Move it to your grid and converge it again. If it comes from another code, check three things: the order of the directions, the points between the walls, and whether the field is the total flow or the deviation.</li>
 </ul>
-<p><a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/plane_couette.py"><code>examples/plane_couette.py</code></a> uses the first way:</p>
+<p><a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/plane_couette.py"><code>examples/plane_couette.py</code></a> uses the first way:</p>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>examples
 python<span class="w"> </span>plane_couette.py
 </code></pre></div>

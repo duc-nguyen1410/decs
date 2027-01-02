@@ -87,17 +87,6 @@
     </div>
     <div data-md-component="announce">
       
-        <aside class="md-banner">
-          <div class="md-banner__inner md-grid md-typeset">
-            
-            
-These pages describe the development version, which is newer than release 0.2.0. Install it with
-<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
-
-          </div>
-          
-        </aside>
-      
     </div>
     
     
@@ -2201,7 +2190,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tr>
 </tbody>
 </table>
-<p>For the periodic orbit <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/Lx0.8_PO3">Lx0.8_PO3</a> (128×128, coarse grid 64×64) three modes converged to 1e-5 in 9 fine flow maps. On a 48×24 grid, where the leading modes are well separated, <code>'two-grid'</code> was about twice as slow as <code>'arnoldi'</code>.</p>
+<p>For the periodic orbit <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/Lx0.8_PO3">Lx0.8_PO3</a> (128×128, coarse grid 64×64) three modes converged to 1e-5 in 9 fine flow maps. On a 48×24 grid, where the leading modes are well separated, <code>'two-grid'</code> was about twice as slow as <code>'arnoldi'</code>.</p>
 <h3 id="in-a-continuation">In a continuation<a class="headerlink" href="#in-a-continuation" title="Permanent link">&para;</a></h3>
 <p><strong>Idea.</strong> The coarse grid only decides how fast the iteration converges, not the result. So the coarse basis of one point can be used at the next point as it is, and step 1 is skipped. Set <code>arnoldi_warm_start=True</code>:</p>
 <ul>

@@ -87,17 +87,6 @@
     </div>
     <div data-md-component="announce">
       
-        <aside class="md-banner">
-          <div class="md-banner__inner md-grid md-typeset">
-            
-            
-These pages describe the development version, which is newer than release 0.2.0. Install it with
-<code>pip install git+https://github.com/duc-nguyen1410/decs.git@development</code>
-
-          </div>
-          
-        </aside>
-      
     </div>
     
     
@@ -1621,7 +1610,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 </tr>
 </tbody>
 </table>
-<p><a href="https://github.com/duc-nguyen1410/decs/blob/development/decs/tools/branches.py">branches.py</a> builds the guesses and runs Newton from them, for any model:</p>
+<p><a href="https://github.com/duc-nguyen1410/decs/blob/main/decs/tools/branches.py">branches.py</a> builds the guesses and runs Newton from them, for any model:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">decs.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_unstable_modes</span><span class="p">,</span> <span class="n">branch_guesses</span><span class="p">,</span> <span class="n">unstable_manifold_guesses</span><span class="p">,</span> <span class="n">search_branches</span>
 <span class="n">modes</span> <span class="o">=</span> <span class="n">load_unstable_modes</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="s1">'EQ/stability'</span><span class="p">)</span>                   <span class="c1"># [(lambda, v)], v complex</span>
 <span class="n">guesses</span> <span class="o">=</span> <span class="n">branch_guesses</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">modes</span><span class="p">,</span> <span class="n">eps</span><span class="o">=</span><span class="p">(</span><span class="mf">1e-2</span><span class="p">,</span> <span class="mf">1e-1</span><span class="p">),</span> <span class="n">n_phases</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">odir</span><span class="o">=</span><span class="s1">'branches/'</span><span class="p">)</span>
@@ -1636,7 +1625,7 @@ These pages describe the development version, which is newer than release 0.2.0.
 <li><strong>Complex modes need both parts.</strong> The stability analysis saves the imaginary part of a complex mode as <code>unstable_mode_&lt;i&gt;_imag</code>; runs from before that only have the real part, so their phases reduce to <span class="arithmatex">\(\pm\mathrm{Re}\,v\)</span>. The older <code>eigen_unstable.h5</code> files (complex, on the dealiased grid) are read too.</li>
 <li><strong>Modes from <code>projectNeutralDrift=True</code> lack their shift component</strong>: Arnoldi then works with the translation directions <span class="arithmatex">\(\partial_x x, \partial_z x\)</span> projected out, so a saved mode is the true eigenvector minus its (non-growing) shift part. Checked on WF at 48²: <span class="arithmatex">\(x + \varepsilon w\)</span> evolves as <span class="arithmatex">\(\mathrm{Re}(v e^{\lambda t})\)</span> plus a constant shift to <span class="arithmatex">\(10^{-5}\)</span> (steady mode) and <span class="arithmatex">\(4\times10^{-3}\)</span> (Hopf mode), but without the shift directions the Hopf mode leaves 96 % of the deviation unexplained. For guesses this is harmless (the missing part only shifts the guess); a large shift part, as in WF's Hopf mode (z), means the bifurcating solution may drift in that direction.</li>
 </ul>
-<p>Example: <a href="https://github.com/duc-nguyen1410/decs/blob/development/examples/find_branches.py">find_branches.py</a> on WF (one steady mode, <span class="arithmatex">\(\lambda = 5.39\)</span>, which breaks WF's point reflection; one Hopf pair, <span class="arithmatex">\(\lambda = 0.82 \pm 9.87i\)</span>, <span class="arithmatex">\(T_p \approx 0.64\)</span>).</p>
+<p>Example: <a href="https://github.com/duc-nguyen1410/decs/blob/main/examples/find_branches.py">find_branches.py</a> on WF (one steady mode, <span class="arithmatex">\(\lambda = 5.39\)</span>, which breaks WF's point reflection; one Hopf pair, <span class="arithmatex">\(\lambda = 0.82 \pm 9.87i\)</span>, <span class="arithmatex">\(T_p \approx 0.64\)</span>).</p>
 
 
 
