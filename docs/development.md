@@ -21,6 +21,7 @@ decs/physics/                    physical models (Dedalus problems)
   base.py                   FluidModel: state <-> vector, time integration, derivatives
   domain.py                 the directions of a domain, read from the Dedalus bases: periodic, angle, wall
   state_io.py               save_state / load_state (.h5, .nc)
+  factor_memory.py          keeps the memory constant when the time step changes
   symmetry.py               Symmetry, SymmetryGroup and reflection / rotation / translation operators
   rotation.py               rotation by 90 degrees about z on grid data (pure numpy)
   double_diffusion_base.py  DoubleDiffusion: shared base of double-diffusive models

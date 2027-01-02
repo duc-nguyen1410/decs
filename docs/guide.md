@@ -108,7 +108,9 @@ Newton then finds only solutions with these symmetries. Drop one to look for a b
 
 ## Memory
 
-The first MPI process (rank 0) holds all Krylov vectors. Using more processes does not reduce this.
+**Simulations.** Most of the memory holds the matrix factors, which are computed again for each new time step. Up to release 0.2.0 the memory grew with each change of the step, to more than twice that of the first steps. Now it stays constant on Linux.
+
+**Newton and stability.** The first MPI process (rank 0) holds all Krylov vectors. Using more processes does not reduce this.
 
 | Item | Vectors on rank 0 |
 |---|---|

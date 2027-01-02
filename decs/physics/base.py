@@ -55,6 +55,7 @@ import matplotlib.pyplot as plt
 from .domain import components, directions_of
 from .symmetry import SymmetryOps, fourier_on_grid
 from .state_io import StateIO
+from .factor_memory import give_back_memory
 import os
 import time
 import logging
@@ -454,12 +455,12 @@ class FluidModel(StateIO, SymmetryOps, metaclass=_BuildOnInit):
         scheme = scheme or getattr(de, self.time_scheme)
         if not reuse:
             self._ivp_cache = None
-            solver = self.ivp_problem.build_solver(scheme)
+            solver = give_back_memory(self.ivp_problem.build_solver(scheme))
         else:
             # Only one solver is stored: a change of scheme (flow_map <-> step_map) rebuilds it
             if (self._ivp_cache is None or self._ivp_cache[0] is not self.ivp_problem
                     or self._ivp_cache[2] is not scheme):
-                self._ivp_cache = (self.ivp_problem, self.ivp_problem.build_solver(scheme), scheme)
+                self._ivp_cache = (self.ivp_problem, give_back_memory(self.ivp_problem.build_solver(scheme)), scheme)
             solver = self._ivp_cache[1]
             # Dedalus evaluates the nonlinear terms F and the CFL condition through "handlers", which
             # act only when their own counter increases. Reset the counters. Otherwise the first
