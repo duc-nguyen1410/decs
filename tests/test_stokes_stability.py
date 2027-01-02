@@ -1,4 +1,4 @@
-"""stability_method='stokes' (ecs_core/stokes_stability.py): the growth rates of a 2-D equilibrium from
+"""stability_method='stokes' (decs/ecs_core/stokes_stability.py): the growth rates of a 2-D equilibrium from
 single implicit steps, started from the coarse grid, are those of the flow map, also for an
 oscillating mode. Run: python -m pytest tests"""
 from pathlib import Path
@@ -7,9 +7,9 @@ import pytest
 import scipy.io
 
 pytest.importorskip("dedalus.public")
-from physics import SaltFinger, ThermohalineShear
-from ecs_core import ECSSolver
-from ecs_core.stability import _stability_arnoldi, stability
+from decs.physics import SaltFinger, ThermohalineShear
+from decs import ECSSolver
+from decs.ecs_core.stability import _stability_arnoldi, stability
 
 DATA = Path(__file__).resolve().parent/'data'/'salt_finger_32.npy'
 OPTIONS = dict(projectNeutralDrift=True, save_log=False, stability_method='stokes', stokes_precond_dt=1.0, advdiff_precond=True,

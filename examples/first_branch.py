@@ -12,10 +12,10 @@ and a folder search-<i>/ with the solution of point i.
 Run from the examples folder:  python first_branch.py   (about 2 minutes on one core)
 """
 import sys
-sys.path.insert(0, '..')   # the folder that holds physics/, ecs_core/ and tools/
-from physics import SaltFinger
-from ecs_core import ECSSolver, Continuation
-from tools import change_grid
+sys.path.insert(0, '..')   # the folder that holds decs/physics/, decs/ecs_core/ and decs/tools/
+from decs.physics import SaltFinger
+from decs import ECSSolver, Continuation
+from decs.tools import change_grid
 
 # 1. load the stored equilibrium and move it to the coarse grid
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 1e-3}

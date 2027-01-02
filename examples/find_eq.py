@@ -17,8 +17,8 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 import logging
 logger = logging.getLogger(__name__)
 import numpy as np
-from physics import SaltFinger
-from ecs_core import ECSSolver
+from decs.physics import SaltFinger
+from decs import ECSSolver
 
 # 1. the flow: salt fingers in a box of width 0.6 and height 1
 sizes = (128, 128)

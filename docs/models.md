@@ -4,18 +4,22 @@ This page lists the flows that DECS can compute, with their equations, parameter
 
 | Model | Flow | File | Status |
 |---|---|---|---|
-| [`SaltFinger`](#salt-fingers-saltfinger) | salt fingers, periodic box | `physics/salt_finger.py` | validated |
-| [`SaltFingerFraser`](#salt-fingers-in-units-of-the-finger-width-saltfingerfraser) | the same in other units, with reduced models | `physics/salt_finger_fraser.py` | validated |
-| [`ThermohalineShear`](#thermohaline-shear-instability-thermohalineshear) | diffusive layering with a background shear, periodic box | `physics/thermohaline_shear.py` | validated |
-| [`BoundedQuasiStaticMagnetoConvection`](#magnetoconvection-boundedquasistaticmagnetoconvection) | convection in a magnetic field, between walls | `physics/magneto.py` | validated |
-| [`PlaneCouette`](plane_couette.md) | flow between two moving walls | `physics/plane_couette.py` | validated |
+| [`SaltFinger`](#salt-fingers-saltfinger) | salt fingers, periodic box | `decs/physics/salt_finger.py` | validated |
+| [`SaltFingerFraser`](#salt-fingers-in-units-of-the-finger-width-saltfingerfraser) | the same in other units, with reduced models | `decs/physics/salt_finger_fraser.py` | validated |
+| [`ThermohalineShear`](#thermohaline-shear-instability-thermohalineshear) | diffusive layering with a background shear, periodic box | `decs/physics/thermohaline_shear.py` | validated |
+| [`BoundedQuasiStaticMagnetoConvection`](#magnetoconvection-boundedquasistaticmagnetoconvection) | convection in a magnetic field, between walls | `decs/physics/magneto.py` | validated |
+| [`PlaneCouette`](plane_couette.md) | flow between two moving walls | `decs/physics/plane_couette.py` | validated |
+| [`TaylorCouette`](#taylor-couette-flow-taylorcouette) | flow between two turning cylinders | `decs/physics/taylor_couette.py` | validated |
+| [`PipeFlow`](pipe_flow.md) | flow through a round pipe | `decs/physics/pipe_flow.py` | validated |
+| [`SphereFlow`](sphere_flow.md) | jets on the surface of a sphere | `decs/physics/sphere_flow.py` | validated |
+| [`ShellConvection`, `BallConvection`](rotating_convection.md) | convection in a rotating shell or ball | `decs/physics/rotating_convection.py` | validated |
 
 ## Creating a model
 
-All models are imported from the `physics` package and take the same arguments:
+All models are imported from `decs.physics` and take the same arguments:
 
 ```python
-from physics import SaltFinger
+from decs.physics import SaltFinger
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4}
 model = SaltFinger(params, sizes=(128, 128), bounds=(0.6, 1.0), bounded=False, dealias=3/2, build=True)
 ```
@@ -36,6 +40,7 @@ The directions $x$ and $y$ are always periodic. The fields are real (real Fourie
 | Option | Default | Meaning |
 |---|---|---|
 | `init_dt` | `2e-4` | time step |
+| `time_scheme` | `'RK222'` | `'RK222'` (second order, 2 stages) or `'RK443'` (third order, 4 stages). A step of `'RK443'` costs about twice as much, so it saves time only if it allows steps more than twice as large. Try both on your flow |
 | `odir` | `'sim_output/'` | output folder |
 | `ext` | `'.nc'` | format of saved states. `'.nc'` is preferred: it opens directly in ParaView and is fast to post-process. The other choice is `'.h5'` |
 | `use_CFL` | `False` | choose the time step during the run, from the speed of the flow |
@@ -52,7 +57,7 @@ Two things change the density of the fluid, temperature and salinity, and they d
 
 Each model splits the flow into a fixed **base state** ($\boldsymbol{U}_b, T_b, S_b$) and the **deviations** from it: velocity $\boldsymbol{u}$, temperature $\theta$, salinity $s$ and pressure $p$. The deviations are what DECS computes, saves and plots. The vertical velocity is $w$, and $\mathbf{e}_z$ points upwards.
 
-All double-diffusive models share the class `DoubleDiffusion` (`physics/double_diffusion_base.py`), which creates the box and the fields. The state vector is `u`, `te` ($\theta$), `sa` ($s$), in this order.
+All double-diffusive models share the class `DoubleDiffusion` (`decs/physics/double_diffusion_base.py`), which creates the box and the fields. The state vector is `u`, `te` ($\theta$), `sa` ($s$), in this order.
 
 Four parameters occur in several models:
 
@@ -95,7 +100,7 @@ In a periodic box nothing fixes the averages, so they are set to zero:
 **Flow properties** (`model.get_flow_properties()`): the fluxes `Ft` $=\langle w\theta\rangle$ and `Fs` $=\langle ws\rangle$, the Nusselt and Sherwood numbers `Nu` and `Sh`, the viscous dissipation `D`, and the kinetic energy input by buoyancy `I`, with its parts from temperature `I_t` and salinity `I_s`.
 
 ```python
-from physics import SaltFinger
+from decs.physics import SaltFinger
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4, 'ext': '.nc'}
 model = SaltFinger(params=params, sizes=(128, 128), bounds=(0.6, 1.0))
 ```
@@ -124,10 +129,10 @@ with zero averages as above.
 | `'IFSC'` | inertia-free salt convection: as `'LPN'`, and without $\partial_t \boldsymbol{u}$ and $\boldsymbol{u}\cdot\nabla\boldsymbol{u}$ |
 | `'MIFSC'` | modified `'IFSC'`: only the horizontal mean flow keeps its inertia |
 
-The flow properties have the same names as in `SaltFinger`. The top of `physics/salt_finger_fraser.py` gives the units, the equation numbers in the paper and the conversion to `SaltFinger`.
+The flow properties have the same names as in `SaltFinger`. The top of `decs/physics/salt_finger_fraser.py` gives the units, the equation numbers in the paper and the conversion to `SaltFinger`.
 
 ```python
-from physics import SaltFingerFraser
+from decs.physics import SaltFingerFraser
 params = {'Sc': 700.0, 'tau': 0.01, 'eps': 1.5, 'model': 'IFSC', 'init_dt': 1e-3}
 model = SaltFingerFraser(params=params, sizes=(64, 64), bounds=(10.0, 20.0))
 ```
@@ -163,7 +168,7 @@ with zero averages of $\boldsymbol{u}$, $\theta$ and $s$ as in `SaltFinger`.
 **Flow properties:** as in `SaltFinger`, and `I_shear`, the kinetic energy input by the background shear. `D` is the dissipation of the deviation $\boldsymbol{u}$ only.
 
 ```python
-from physics import ThermohalineShear
+from decs.physics import ThermohalineShear
 params = {'Pe': 100.0, 'Ri': 1.0, 'Pr': 7.0, 'Lambda': 2.0, 'tau': 0.01, 'init_dt': 1e-4}
 model = ThermohalineShear(params=params, sizes=(128, 128), bounds=(1.0, 1.0))
 ```
@@ -195,7 +200,7 @@ Ra=\frac{g\beta_T \Delta T^{*} H^{3}}{\kappa_T\nu}, \quad Pr=\frac{\nu}{\kappa_T
 
 Options (default `False`):
 
-- `'scale_Ra_c'`: `Ra` is given in units of the critical Rayleigh number $Ra_c(Q)$ at which convection starts (`critical_rayleigh` in `physics/magneto.py`). In the equations, $Ra$ is then `Ra` $\times Ra_c$.
+- `'scale_Ra_c'`: `Ra` is given in units of the critical Rayleigh number $Ra_c(Q)$ at which convection starts (`critical_rayleigh` in `decs/physics/magneto.py`). In the equations, $Ra$ is then `Ra` $\times Ra_c$.
 - `'stress-free'`: type of the walls, as follows.
 
 **Boundary conditions** at both walls:
@@ -212,7 +217,53 @@ Options (default `False`):
 In 2-D simulations `Nu` and `Re` agree with Bader & Zhu (2023) within 0.4 % and 0.8 %.
 
 ```python
-from physics import BoundedQuasiStaticMagnetoConvection
+from decs.physics import BoundedQuasiStaticMagnetoConvection
 params = {'Ra': 2.0, 'Pr': 1.0, 'Q': 100.0, 'scale_Ra_c': True, 'stress-free': True, 'init_dt': 5e-3}
 model = BoundedQuasiStaticMagnetoConvection(params=params, sizes=(64, 32), bounds=(1.0, 1.0), bounded=True)
 ```
+
+# Curved domains
+
+## Taylor-Couette flow `TaylorCouette`
+
+A fluid between two cylinders that turn about the same axis. This is the round version of plane Couette flow. In 2-D the flow does not vary along the axis: a fluid between two circles. In 3-D the cylinders are periodic along the axis.
+
+![Taylor vortices between the cylinders](media/taylor_vortices.png)
+
+*Taylor vortices at* $Re_i=150$, $\eta=0.5$, *two wavelengths. (a) Speed around the axis, with the vortices as white lines. (b) Speed outwards.*
+
+The laminar flow goes along the circles with the speed $V(r)=Ar+B/r$, which equals $Re_i$ at the inner and $Re_o$ at the outer cylinder. The state $\boldsymbol{u}$ is the deviation from it. In units of the gap width $d$, the time $d^2/\nu$ and the speed $\nu/d$, with $\boldsymbol{V}=V\mathbf{e}_\phi$:
+
+```math
+\begin{aligned}
+    \nabla\cdot \boldsymbol{u} &= 0,\\
+    \partial_t \boldsymbol{u} + \boldsymbol{V}\cdot\nabla\boldsymbol{u} + \boldsymbol{u}\cdot\nabla\boldsymbol{V} + \boldsymbol{u}\cdot\nabla\boldsymbol{u} &= -\nabla p + \nabla^2\boldsymbol{u} .
+\end{aligned}
+```
+
+**Parameters:** the Reynolds numbers `Re_i` and `Re_o` (speed of the cylinder times $d/\nu$; opposite signs if they turn in opposite directions) and the radius ratio `eta` $=r_i/r_o$. `eta` fixes the grid and cannot be changed by `set_param`.
+
+**Boundary conditions:** $\boldsymbol{u}=0$ at both cylinders, periodic along the axis.
+
+```python
+import numpy as np
+from decs.physics import TaylorCouette
+
+params = {'Re_i': 106.066, 'Re_o': 0.0, 'eta': 0.5, 'init_dt': 2e-3}
+model = TaylorCouette(params, sizes=(32, 16))                       # 2-D: 32 angles, 16 radii
+model = TaylorCouette(params, sizes=(24, 32, 16),                   # 3-D: 24 points along the axis first
+                      bounds=(2*np.pi/3.1631, 2*np.pi, 1.0))        # length along the axis, full turn, gap
+```
+
+**Directions** ([Domains](domains.md)):
+
+| | 2-D | 3-D |
+|---|---|---|
+| grid | phi, r | z, phi, r |
+| turn about the axis | `turn` | `turn` |
+| shift along the axis | | `az`, `Rzsearch` |
+| length along the axis | | `set_param('Lz', ...)` |
+
+Not available there: `solve_evp` (`stability_method='evp'`) and `advdiff_precond`.
+
+**Checked** against exact solutions (`tests/test_taylor_couette.py`) and published growth rates, vortices and wave speeds: see the [complete example](taylor_couette.md).

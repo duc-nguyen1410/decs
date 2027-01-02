@@ -11,24 +11,40 @@ There are two ways to start:
 | velocity, temperature and salinity | `DoubleDiffusion` ([Option 1](#option-1-velocity-temperature-and-salinity)) | equations and flow properties |
 | other fields | `FluidModel` ([Option 2](#option-2-other-fields)) | also the box and the fields |
 
+## Where to put your model
+
+In your own folder. [Install DECS with pip](../ReadMe.md#installation), then write the class in your script or in a file next to it. Nothing in the folder of DECS has to change.
+
+**Start with** [`examples/my_own_flow.py`](../examples/my_own_flow.py). It is a complete script: a new flow, a wrong first guess, and Newton's method, which finds the known exact solution. It runs in less than a minute. Its class has only the required methods. Simulations, stability and continuation (in `Re` and in the box size `Lx`) already work with them, because they come from `FluidModel`.
+
+**For a flow between walls,** copy [`decs/physics/plane_couette.py`](../decs/physics/plane_couette.py) to your folder, for example as `my_wall_flow.py`. Change one line, the import of the base class:
+
+```python
+from decs.physics.base import FluidModel      # instead of: from .base import FluidModel
+```
+
+Then `from my_wall_flow import PlaneCouette` works in your scripts. Now change the equations to yours. The guide [A complete example](plane_couette.md) explains every part of this class and shows how to check a model against published results.
+
+To make your model a part of DECS, see [Contribute your model](#contribute-your-model).
+
 ## Before you start: two ideas
 
 **Implicit and explicit terms.** Dedalus advances the left side of an equation implicitly and the right side explicitly. Put all linear terms on the left, and the nonlinear terms such as `u@grad(u)` on the right.
 
-**Tau terms.** Dedalus needs as many unknowns as equations. Each condition that you add, on a wall or on an average, therefore needs one extra unknown. In a periodic box these are constants (`tau_u`, `tau_te`, ... below), and each stands in the equation of its field. Between walls each second-order equation needs two of them, which enter through `lift(...)`. Copy that part from `PlaneCouette` in [`physics/plane_couette.py`](../physics/plane_couette.py).
+**Tau terms.** Dedalus needs as many unknowns as equations. Each condition that you add, on a wall or on an average, therefore needs one extra unknown. In a periodic box these are constants (`tau_u`, `tau_te`, ... below), and each stands in the equation of its field. Between walls each second-order equation needs two of them, which enter through `lift(...)`. Copy that part from `PlaneCouette` in [`decs/physics/plane_couette.py`](../decs/physics/plane_couette.py).
 
 ## Option 1: velocity, temperature and salinity
 
-The class `DoubleDiffusion` ([`physics/double_diffusion_base.py`](../physics/double_diffusion_base.py)) already creates the box and the fields `p`, `u`, `te`, `sa`, and `u_eq`, `te_eq`, `sa_eq` for an eigenvalue problem. [`physics/salt_finger.py`](../physics/salt_finger.py) is a complete example.
+The class `DoubleDiffusion` ([`decs/physics/double_diffusion_base.py`](../decs/physics/double_diffusion_base.py)) already creates the box and the fields `p`, `u`, `te`, `sa`, and `u_eq`, `te_eq`, `sa_eq` for an eigenvalue problem. [`decs/physics/salt_finger.py`](../decs/physics/salt_finger.py) is a complete example.
 
-1. **Create the file** `physics/my_model.py` with a class that builds on `DoubleDiffusion`.
+1. **Create the file** `my_model.py` in your folder with a class that builds on `DoubleDiffusion`.
 2. **Write `build_ivp_problem`**, the equations, in four parts: tau terms, parameters, names used in the equations, equations.
 3. **Write `_diagnostics`**, the flow properties such as the Nusselt number.
 
 ```python
-# physics/my_model.py
+# my_model.py
 import dedalus.public as de
-from .double_diffusion_base import DoubleDiffusion
+from decs.physics.double_diffusion_base import DoubleDiffusion
 
 
 class MyModel(DoubleDiffusion):
@@ -70,11 +86,11 @@ class MyModel(DoubleDiffusion):
         return {'Nu': 1 - de.Average((self.u @ ez)*self.te)}
 ```
 
-4. **Register the class** and **test it**: see [Register and test](#register-and-test).
+4. **Test it:** see [Test](#test).
 
 ## Option 2: other fields
 
-Build on `FluidModel` ([`physics/base.py`](../physics/base.py)) and write everything yourself. The example is a flow with velocity `u` and one scalar `b`, heated from below, in a periodic box.
+Build on `FluidModel` ([`decs/physics/base.py`](../decs/physics/base.py)) and write everything yourself. The example is a flow with velocity `u` and one scalar `b`, heated from below, in a periodic box.
 
 1. **`__init__`** takes the arguments shown and calls `create_domain` and `build_fields`. Keep `comm`: `solve_evp` passes it when it copies the model. Do not call `build_ivp_problem`; it runs by itself afterwards.
 2. **`create_domain`** sets `self.coords`, `self.dist` and `self.bases`. Create `self.dist` only once.
@@ -83,10 +99,10 @@ Build on `FluidModel` ([`physics/base.py`](../physics/base.py)) and write everyt
 5. **`get_flow_properties`** returns a dictionary of numbers.
 
 ```python
-# physics/my_family.py
+# my_family.py
 import numpy as np
 import dedalus.public as de
-from .base import FluidModel
+from decs.physics.base import FluidModel
 
 
 class MyFamily(FluidModel):
@@ -136,18 +152,12 @@ class MyFamily(FluidModel):
         return {'Nu': float(Nu.item())} if self.dist.comm.rank == 0 else {}
 ```
 
-## Register and test
+## Test
 
-1. Export the class in [`physics/__init__.py`](../physics/__init__.py), and add `'MyModel'` to `__all__` there:
-
-   ```python
-   from .my_model import MyModel
-   ```
-
-2. Run a short simulation before you search for solutions:
+1. Run a short simulation before you search for solutions. Here the class `MyModel` is in the file `my_model.py`:
 
    ```python
-   from physics import MyModel
+   from my_model import MyModel
 
    model = MyModel({'Ra': 1e3, 'Pr': 1.0, 'init_dt': 1e-4}, sizes=(32, 32), bounds=(1.0, 1.0))
    model.set_initial_conditions('random', scale=1e-3)
@@ -156,21 +166,7 @@ class MyFamily(FluidModel):
    ```
 
    For a longer run with output see [`examples/simulate.py`](../examples/simulate.py).
-3. Compare with a known result, such as the critical Rayleigh number or a published Nusselt number.
-
-## Keep your model outside DECS
-
-You do not have to put your class into the folder of DECS. [Install DECS with pip](../ReadMe.md#installation), then write the class in your own script or in a file next to it. Two things differ from the text above: import the base class with `from physics.base import FluidModel` instead of `from .base import FluidModel`, and skip `physics/__init__.py`.
-
-**Start with** [`examples/my_own_flow.py`](../examples/my_own_flow.py). It is a complete script of this kind: a new flow, a wrong first guess, and Newton's method, which finds the known exact solution. It runs in less than a minute.
-
-**For a flow between walls,** copy [`physics/plane_couette.py`](../physics/plane_couette.py) to your folder, for example as `my_wall_flow.py`. Change the import of the base class as described above:
-
-```python
-from physics.base import FluidModel
-```
-
-The class then works from your own folder, with `from my_wall_flow import PlaneCouette`. Now change the equations to yours. The guide [A complete example](plane_couette.md) explains every part of this class and shows how to check a model against published results.
+2. Compare with a known result, such as the critical Rayleigh number or a published Nusselt number.
 
 ## What the solver relies on
 
@@ -179,7 +175,7 @@ The class then works from your own folder, with `from my_wall_flow import PlaneC
 | `self.fields` | the state vector: `get_state` and `set_state` go through these fields in order |
 | `self.fields[0]` must be the velocity | choice of the time step (CFL), and the sign changes of reflections |
 | `build_ivp_problem()` setting `self.ivp_problem` (called when the model is created) | running the flow, `flow_map` |
-| `self.bases` with a Fourier basis first ($x$) | shifts and reflections in $x$. The last one ($z$) may be Fourier (`bounded=False`) or Chebyshev (`bounded=True`) |
+| `self.bases`: Dedalus bases of any domain | the grid, files, shifts and mirrors. In a box the first one is Fourier; the last one ($z$) may be Fourier (`bounded=False`) or Chebyshev (`bounded=True`). For disks, pipes, spheres, shells and balls see [Domains](domains.md) |
 | `get_flow_properties()` returning a dictionary of numbers | logs and `flow_properties.csv` |
 | parameters as `<name>_param` fields | continuation in that parameter, through `set_param` |
 | `self.dist` created only once in `create_domain` | continuation in the size of the box creates the domain again; a new distributor each time leaks MPI communicators |
@@ -188,7 +184,9 @@ The class then works from your own folder, with `from my_wall_flow import PlaneC
 
 ## Optional parts
 
-**Output of simulations.** `set_snapshots`, `set_flowproperties` and `set_meanprofiles(solver, sim_dt, max_writes, mode)` add Dedalus file handlers. Simulations use them. With `save_snapshots` etc. they also save the time history of a converged traveling wave or periodic orbit. See [`physics/salt_finger.py`](../physics/salt_finger.py).
+The features below need methods that only your model can provide. If you use a feature without its method, DECS stops with a message that names the method.
+
+**Output of simulations.** `set_snapshots`, `set_flowproperties` and `set_meanprofiles(solver, sim_dt, max_writes, mode)` add Dedalus file handlers. Simulations use them. With `save_snapshots` etc. they also save the time history of a converged traveling wave or periodic orbit. See [`decs/physics/salt_finger.py`](../decs/physics/salt_finger.py).
 
 **Eigenvalue problem.** `build_evp_problem(self, coupled=True)` gives the equations linearised about a base state. It is needed for `model.solve_evp(...)` and `stability_method='evp'`, and must **return** a `de.EVP`. To get it from the equations of `build_ivp_problem`:
 
@@ -197,7 +195,7 @@ The class then works from your own folder, with `from my_wall_flow import PlaneC
 3. Take the base fields from `self.evp_base_fields(coupled)`: full fields, or copies that depend on $z$ only, for base states that do not vary horizontally.
 4. Take the frame velocity `c` from `self.evp_frame_velocity()`.
 
-See [`physics/salt_finger.py`](../physics/salt_finger.py) and [`physics/thermohaline_shear.py`](../physics/thermohaline_shear.py).
+See [`decs/physics/salt_finger.py`](../decs/physics/salt_finger.py) and [`decs/physics/thermohaline_shear.py`](../decs/physics/thermohaline_shear.py).
 
 **Preview.** `preview()` makes a quick plot of the current state. `FluidModel` has one that shows the last field of `self.fields`.
 
@@ -219,3 +217,16 @@ Each must obey
 $$\partial_t s + (U + u)\cdot\nabla s = \kappa\nabla^2 s + \text{linear terms},$$
 
 with $s = 0$ on walls. A background flow $U$ belongs in `self.shear_velocity` (set it in `build_ivp_problem`). Models with a `salt_diffusivity` name `sa` automatically.
+
+## Contribute your model
+
+A model that others can use may become a part of DECS. It then lives in the folder `decs/physics/`. In your [own copy of the code](../ReadMe.md#installation):
+
+1. Put the file into `decs/physics/`. Inside this folder, import the base class with `from .base import FluidModel`.
+2. Export the class in [`decs/physics/__init__.py`](../decs/physics/__init__.py), and add `'MyModel'` to `__all__` there:
+
+   ```python
+   from .my_model import MyModel
+   ```
+
+3. Follow [CONTRIBUTING.md](../CONTRIBUTING.md#add-a-model) for the comparison with a published result, the test and the docs.

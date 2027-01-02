@@ -1,7 +1,11 @@
 /__pycache__
 /ecs_core/__pycache__
 /physics/__pycache__
+/decs/**/__pycache__
 /*.py
+!/physics.py
+!/ecs_core.py
+!/tools.py
 /*.nc
 /*.h5
 /*.sym
@@ -26,3 +30,5 @@
 /verify_code
 /local_models
 /CLAUDE.md
+# Made by "pip install -e ."
+*.egg-info/

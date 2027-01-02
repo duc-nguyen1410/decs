@@ -1,4 +1,4 @@
-"""Advection-diffusion preconditioner (ecs_core/advdiff_precond.py) of the one-step Newton solve:
+"""Advection-diffusion preconditioner (decs/ecs_core/advdiff_precond.py) of the one-step Newton solve:
 reduction to one grid point per symmetry orbit, fewer GMRES vectors, same solution.
 Run: python -m pytest tests"""
 import tempfile
@@ -6,9 +6,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from ecs_core import krylov
-from ecs_core.advdiff_precond import AdvDiffPreconditioner, difference_matrices, nested_order, orbit_basis
-from physics.symmetry import Symmetry, SymmetryGroup
+from decs.ecs_core import krylov
+from decs.ecs_core.advdiff_precond import AdvDiffPreconditioner, difference_matrices, nested_order, orbit_basis
+from decs.physics.symmetry import Symmetry, SymmetryGroup
 
 ROOT = Path(__file__).resolve().parent.parent
 PARAMS = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4, 'ext': '.nc'}
@@ -20,7 +20,7 @@ GROUP = [Symmetry(sy=-1), Symmetry(sz=-1, ax=0.5, az=0.5), Symmetry(sx=-1, ay=0.
 @pytest.fixture(scope='module')
 def shear():
     pytest.importorskip("dedalus.public")
-    from physics import ThermohalineShear
+    from decs.physics import ThermohalineShear
     return ThermohalineShear(SHEAR, sizes=(16, 8, 12), bounds=(2*np.pi, np.pi, 1.0))
 
 
@@ -74,9 +74,9 @@ def test_fewer_vectors_for_thermohaline_shear(shear, group, amplitude):
 
 def test_same_equilibrium_with_fewer_vectors(monkeypatch):
     pytest.importorskip("dedalus.public")
-    from ecs_core import ECSSolver
-    from physics import SaltFinger
-    from tools.change_grid import change_grid
+    from decs import ECSSolver
+    from decs.physics import SaltFinger
+    from decs.tools.change_grid import change_grid
     fine = SaltFinger(PARAMS, sizes=(128, 128), bounds=(0.6, 1.0), build=False)
     fine.load_state(str(ROOT/'examples'/'Lx0.6_WF'/'solution'))
     model = SaltFinger(PARAMS, sizes=(32, 32), bounds=(0.6, 1.0))
@@ -125,7 +125,7 @@ def test_difference_matrices():
 @pytest.mark.parametrize('sizes', [(16, 12), (8, 8, 12)])
 def test_orbit_basis_between_walls(sizes):
     pytest.importorskip("dedalus.public")
-    from physics import BoundedQuasiStaticMagnetoConvection
+    from decs.physics import BoundedQuasiStaticMagnetoConvection
     dim, n = len(sizes), int(np.prod(sizes))
     model = BoundedQuasiStaticMagnetoConvection({'Ra': 1e4, 'Pr': 1.0, 'Q': 100.0, 'init_dt': 1e-3},
                                                 sizes=sizes, bounds=(1.0,)*dim, bounded=True)
@@ -139,8 +139,8 @@ def test_orbit_basis_between_walls(sizes):
 def test_temperature_of_convection_between_walls():
     """Rayleigh-Benard rolls (stress-free, high Prandtl number): the temperature is the slow scalar. Same roll, fewer vectors."""
     pytest.importorskip("dedalus.public")
-    from ecs_core import ECSSolver
-    from physics import BoundedQuasiStaticMagnetoConvection
+    from decs import ECSSolver
+    from decs.physics import BoundedQuasiStaticMagnetoConvection
     Ra, Pr, Lx, sizes = 4000.0, 100.0, 2*np.sqrt(2), (32, 24)
     U, n = np.sqrt(Ra*Pr), sizes[0]*sizes[1]                    # velocity unit in thermal diffusion units
     model = BoundedQuasiStaticMagnetoConvection({'Ra': Ra, 'Pr': Pr, 'Q': 0.0, 'stress-free': True, 'init_dt': 1e-3, 'ext': '.nc'},
@@ -173,7 +173,7 @@ def test_temperature_of_convection_between_walls():
 def test_walls_anywhere():
     """The matrices do not depend on where z starts: walls at 0 and 1, or at -1/2 and 1/2."""
     import dedalus.public as de
-    from physics import BoundedQuasiStaticMagnetoConvection
+    from decs.physics import BoundedQuasiStaticMagnetoConvection
 
     class Shifted(BoundedQuasiStaticMagnetoConvection):
         def create_domain(self):

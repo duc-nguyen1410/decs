@@ -21,6 +21,7 @@ None of them changes the solution: it is always accepted on the residual of the 
 | Traveling wave | the same | `stokes_precond_dt`, `advdiff_precond`, all symmetries |
 | Equilibrium or traveling wave | other models | `stokes_precond_dt`, all symmetries |
 | Periodic or relative periodic orbit | any | `krylov_recycle` with `gmres_rel_tol`; [multiple shooting](ecs_solver.md#multiple-shooting) for long or unstable orbits |
+| Any of these, in a continuation | any | add `krylov_recycle`: each point starts with the vectors of the last one ([measured](preconditioning.md#along-a-branch)) |
 
 Starting values:
 
@@ -49,7 +50,7 @@ Starting values:
 To choose yourself, make a small subclass in your own script and use it in place of the model. This one treats both scalars of `SaltFinger`:
 
 ```python
-from physics import SaltFinger
+from decs.physics import SaltFinger
 
 class SaltFingerBoth(SaltFinger):
     @property
@@ -63,7 +64,7 @@ class SaltFingerBoth(SaltFinger):
 - **A wrong value does not change the solution.** It only makes the solve slower.
 - **Each scalar costs one more sparse factorisation in every Newton step,** so name only those that need it.
 
-In salt fingers, only salinity matters. Total GMRES vectors to find the equilibrium of the [quick start](../ReadMe.md#quick-start) on a 64×64 grid, with `krylov_dim_min` 1; the four solutions agree:
+In salt fingers, only salinity matters. Total GMRES vectors to find the equilibrium of the [complete example](how_newton_works.md#a-complete-example) on a 64×64 grid, with `krylov_dim_min` 1; the four solutions agree:
 
 | Scalars treated | GMRES vectors | Time |
 |---|---|---|
@@ -107,12 +108,14 @@ Newton then finds only solutions with these symmetries. Drop one to look for a b
 
 ## Memory
 
-The first MPI process (rank 0) holds all Krylov vectors. Using more processes does not reduce this.
+**Simulations.** Most of the memory holds the matrix factors, which are computed again for each new time step. Up to release 0.2.0 the memory grew with each change of the step, to more than twice that of the first steps. Now it stays constant on Linux.
+
+**Newton and stability.** The first MPI process (rank 0) holds all Krylov vectors. Using more processes does not reduce this.
 
 | Item | Vectors on rank 0 |
 |---|---|
 | GMRES | `krylov_dim` (or `stokes_krylov_dim`) + 1 |
-| `krylov_recycle` | a second GMRES basis, and four per pair kept |
+| `krylov_recycle` | a second GMRES basis, and two per pair kept (four while new ones are added) |
 | Arnoldi | `Neigen` + 1 |
 
 One vector takes 8 bytes per unknown: 16 MB for thermohaline shear at 128×64×48. On that grid the solve with `krylov_recycle` 400 and `stokes_krylov_dim` 600 took 102.5 GB on rank 0. If memory is short, reduce `krylov_recycle` first, but not too far: with 100 pairs and 300 vectors the same solve fell back to the flow map.

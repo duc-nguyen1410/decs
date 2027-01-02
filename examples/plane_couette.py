@@ -11,10 +11,10 @@ docs/plane_couette.md explains every step, from the equations to the comparison.
 Run from the examples folder:  python plane_couette.py   (about 15 to 20 minutes on one core)
 """
 import sys
-sys.path.insert(0, '..')   # the folder that holds physics/, ecs_core/ and tools/
+sys.path.insert(0, '..')   # the folder that holds decs/physics/, decs/ecs_core/ and decs/tools/
 import numpy as np
-from physics import PlaneCouette, Symmetry, SymmetryGroup
-from ecs_core import ECSSolver
+from decs.physics import PlaneCouette, Symmetry, SymmetryGroup
+from decs import ECSSolver
 
 seed = 1            # number of the random start
 T_turbulent = 50    # how long the flow runs before Newton starts

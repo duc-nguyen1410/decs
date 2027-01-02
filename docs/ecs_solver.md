@@ -1,11 +1,11 @@
 # ECS solver
 
-This is the reference page of the solver in `ecs_core`: all its options, how to call it, and the files it writes. It is for users who write their own scripts. If you are new to DECS, read [How DECS finds a solution](how_newton_works.md) first; the [Guide](guide.md) says which options to use for which problem.
+This is the reference page of the solver in `decs.ecs_core`: all its options, how to call it, and the files it writes. It is for users who write their own scripts. If you are new to DECS, read [How DECS finds a solution](how_newton_works.md) first; the [Guide](guide.md) says which options to use for which problem.
 
-`ecs_core` finds exact coherent structures (ECS) of any model in `physics/`: equilibria, traveling waves and periodic orbits. It uses a Newton–Krylov method. See also [Symmetries](symmetries.md), [Stability](stability.md), [Continuation](continuation.md) and [Tools](tools.md).
+`decs.ecs_core` finds exact coherent structures (ECS) of any model in `decs/physics/`: equilibria, traveling waves and periodic orbits. It uses a Newton–Krylov method. See also [Symmetries](symmetries.md), [Stability](stability.md), [Continuation](continuation.md) and [Tools](tools.md).
 
 ```python
-from ecs_core import ECSSolver, Continuation
+from decs import ECSSolver, Continuation
 ```
 
 ## The problem being solved
@@ -112,13 +112,14 @@ The linear system describes the flow only near the current state, so a long corr
 
 Each step is logged as `Trust region: used ..., actual/predicted reduction ..., next ...`.
 
-### `solver.solve(x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False, Tp=20.0, ax=0.0, ay=0.0, az=0.0)`
+### `solver.solve(x0, Tsearch=False, Rxsearch=False, Rysearch=False, Rzsearch=False, Tp=20.0, ax=0.0, ay=0.0, az=0.0, turn=None)`
 
 - `x0`: initial state, e.g. `model.get_state()` after `model.load_state(...)`.
 - `Tp`: integration time for equilibria, initial period for orbits.
 - `Tsearch`: `True` to search for the period (PO, RPO).
 - `Rxsearch`, `Rysearch`, `Rzsearch`: `True` to search for the shift in $x$, $y$, $z$ (TW, RPO).
 - `ax`, `ay`, `az`: initial shifts as fractions of the domain length (used when the matching `R*search` is on).
+- `turn`: only in round domains: search for a wave that turns about the axis. The value is the first guess, the part of a full turn made in the time `Tp` ([Domains](domains.md)).
 
 Returns `(xi, success, residual, norm, properties)`: the final unknowns, whether `tol` was reached, the residual norm, $\lVert x\rVert$, and a dict of searched parameters plus the model's flow properties. Use `solver.unpack_xi(xi)` to get `(x, Tp, ax, ay, az)`.
 
@@ -131,7 +132,7 @@ $$\Delta t = \frac{C}{f}, \qquad f = \max_{\mathbf{x},\,t}\ \sum_i \frac{|u_i|}{
 where $C$ is `cfl_number` and $f$ is the largest grid-crossing frequency at 20 times along the flow of the initial guess over $T_p$, with the background shear included. The step is never larger than the model's `CFL_max_dt`. This costs about one flow map. The step used is printed in `output.log` (`initial dt`).
 
 - **Why fixed.** Newton needs the same flow map in every evaluation: a step that changes with the state (`use_CFL`) adds small jumps to $G$, which spoil the finite differences.
-- **Why not an automatic $C$.** $C$ belongs to the time scheme (RK222) and varies much less between flows than the step itself. Recommended: 0.3. Measured for thermohaline shear: in 2-D (192×32) 0.4 is stable and 0.5 is not; in 3-D (128×16×48) 0.4 is not stable, and at 0.3 the leading eigenvalues of the flow map are those at 0.25.
+- **Why not an automatic $C$.** $C$ belongs to the time scheme (the values here are for the default, RK222) and varies much less between flows than the step itself. Recommended: 0.3. Measured for thermohaline shear: in 2-D (192×32) 0.4 is stable and 0.5 is not; in 3-D (128×16×48) 0.4 is not stable, and at 0.3 the leading eigenvalues of the flow map are those at 0.25.
 - **Accuracy.** An equilibrium does not depend on the step. A traveling wave or an orbit does: the flow map of three salt-finger solutions changed by 1e-4 to 4e-4 (relative) at $C = 0.5$ and by about four times less at 0.25. Use a smaller $C$ for final values.
 - The step comes from the initial guess. If the solution is much stronger than the guess (e.g. a base state plus a small eigenmode), give `init_dt` yourself.
 
@@ -145,7 +146,7 @@ The [guide](guide.md) says which options to use for which problem; [Precondition
 
 On an unstable orbit small errors grow during the run over the period. If the period is long, they grow so much that Newton has difficulty. Multiple shooting cuts the period into $m$ segments, each with its own initial state, and asks that each segment ends where the next one starts.
 
-`MultiShootECSSolver(model, params)` (`ecs_core/multishoot.py`) does this for periodic orbits and relative periodic orbits. The number of segments $m$ is the option `'n_segments'` (default 2), and each segment has the time $\tau = T_p/m$:
+`MultiShootECSSolver(model, params)` (`decs/ecs_core/multishoot.py`) does this for periodic orbits and relative periodic orbits. The number of segments $m$ is the option `'n_segments'` (default 2), and each segment has the time $\tau = T_p/m$:
 
 $$\xi = [x_1, \dots, x_m, T_p, a_x, \dots],\qquad
 r_i = x_{i+1} - F^{\tau}(x_i)\ (i < m),\qquad r_m = x_1 - \sigma S(a) F^{\tau}(x_m),$$
@@ -153,7 +154,7 @@ r_i = x_{i+1} - F^{\tau}(x_i)\ (i < m),\qquad r_m = x_1 - \sigma S(a) F^{\tau}(x
 with the phase conditions of `ECSSolver` on $x_1$. It is a drop-in replacement: same `solve` arguments, same options, same output; $x_1$ is the saved solution and the stability is that of the full period. The initial segments are obtained by integrating `x0`.
 
 ```python
-from ecs_core import MultiShootECSSolver
+from decs import MultiShootECSSolver
 solver = MultiShootECSSolver(model, {'n_segments': 4, 'tol': 1e-9, 'trust_radius': 20.0, 'odir': 'po_ms/'})
 xi, success, residual, norm, properties = solver.solve(x0=x0, Tsearch=True, Tp=Tp)
 ```

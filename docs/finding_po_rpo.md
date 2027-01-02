@@ -33,6 +33,12 @@ A worked example on a real turbulent run is at the [end of this page](#worked-ex
 
 ---
 
+| Periodic orbit PO3, $L_x=0.8$ | Relative periodic orbit RPO2, $L_x=0.8$ |
+|---|---|
+| ![Periodic orbit PO3](media/PO3_Lx0.8.webp) | ![Relative periodic orbit RPO2](media/RPO2_Lx0.8.webp) |
+
+*Two orbits found in this way in salt-finger convection. PO3 repeats itself after one period. RPO2 repeats itself shifted by half the box length.*
+
 ## Why this works
 
 Turbulence wanders among unstable solutions. Again and again it passes close to an unstable periodic orbit and follows it for a while. During such a pass the flow almost comes back to an earlier state (up to a shift) after a time $T$. This is a **near-recurrence**. It tells us that an orbit with a period of about $T$ is nearby.
@@ -45,9 +51,9 @@ Comparing the states of all time steps would be far too much work. A **Poincaré
 
 ```python
 import numpy as np
-from physics import SaltFinger
-from ecs_core import ECSSolver, MultiShootECSSolver
-from tools import PoincareSection, recurrence_search, shifted_distance
+from decs.physics import SaltFinger
+from decs import ECSSolver, MultiShootECSSolver
+from decs.tools import PoincareSection, recurrence_search, shifted_distance
 
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 1e-4, 'ext': '.nc'}
 model = SaltFinger(params=params, sizes=(128, 128), bounds=(0.8, 1.0))
@@ -194,7 +200,7 @@ The distance is $d_{ij} = \min_a \lVert S(a)x_j - x_i\rVert / \lVert x_i\rVert$ 
 **Symmetric orbits.** An orbit symmetric over half a period crosses the section twice per period (PO3 does). The search still finds the full period, because the two half-period states differ by the symmetry. To find the half-period relation itself, apply the symmetry before comparing:
 
 ```python
-from physics import Symmetry
+from decs.physics import Symmetry
 sigma = Symmetry(sx=-1, sz=-1)                        # the suspected symmetry
 d, a = shifted_distance(model, states[i], model.apply_symmetry(states[j], sigma), ('x',))
 ```
@@ -333,7 +339,7 @@ The model must have the function that belongs to the switch: `set_snapshots`, `s
 **An orbit that you found earlier** does not need a new search. Load it and call the same function yourself, with its period and shift from `flow_properties.csv`:
 
 ```python
-from physics import SaltFinger
+from decs.physics import SaltFinger
 
 params = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 1e-4, 'odir': 'RPO2/',
           'save_snapshots': True, 'save_flowproperties': True}
@@ -349,7 +355,7 @@ Use the time step with which the orbit converged. With a step three times larger
 **Read the files.** They are HDF5 files of Dedalus, whatever `params['ext']` says (see [the two file formats](ecs_solver.md#the-two-file-formats)). `load_snapshots` reads the states of one period:
 
 ```python
-from tools import load_snapshots
+from decs.tools import load_snapshots
 T, X = load_snapshots(model, 'RPO2/snapshots', (0, 0.0738))   # X[i].ravel() is a state vector
 ```
 

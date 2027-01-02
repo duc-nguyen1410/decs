@@ -1,7 +1,7 @@
-"""ecs_core.krylov on small dense matrices (no Dedalus needed)."""
+"""decs.ecs_core.krylov on small dense matrices (no Dedalus needed)."""
 import numpy as np
 import pytest
-from ecs_core import krylov
+from decs.ecs_core import krylov
 
 rng = np.random.default_rng(0)
 n = 8
@@ -17,9 +17,59 @@ def test_gmres_solves_linear_system_with_large_radius():
     assert np.linalg.norm(A @ dx - b) < 1e-6*np.linalg.norm(b)
 
 
+def test_residual_updated_from_vector_to_vector(caplog):
+    """The residual in the log is the one of the full least-squares problem. Waves (imaginary
+    eigenvalues) make GMRES slow, so the residual stays large for many vectors."""
+    m = 120
+    rates = np.linspace(-1, 1, m//2)
+    waves = np.block([[0.05*np.eye(m//2), -np.diag(rates)], [np.diag(rates), 0.05*np.eye(m//2)]])
+    with caplog.at_level('INFO', logger='decs.ecs_core.krylov'):
+        Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(lambda v: waves @ v, rng.standard_normal(m), kmax=m,
+                                                         radius=1e6, rel_tol=1e-6)
+    logged = [float(r.getMessage().split()[-1]) for r in caplog.records if 'relative residual' in r.getMessage()]
+    full = [krylov.linear_residual(H, beta, j) for j in range(1, k+1)]
+    assert 30 < k < m
+    assert np.allclose(logged, full, rtol=1e-4)
+    assert full[-1] < 1e-6 <= full[-2]
+
+
+def test_gmres_does_not_stop_too_early_with_a_neutral_direction():
+    """With a singular A, no vector can remove the part of b along the left null vector. Round-off makes the
+    quick residual fall below this limit; GMRES must not take that for a solution."""
+    A = slow_and_fast_modes(last=0.6)
+    right = np.random.default_rng(3).standard_normal(200)
+    left_null = np.linalg.svd(A)[0][:, -1]
+    limit = abs(left_null @ right)/np.linalg.norm(right)
+    Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(lambda v: A @ v, right, kmax=60, radius=1e6, rel_tol=0.5*limit)
+    assert k == 60
+
+
 def test_hookstep_respects_radius():
     Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(matvec, b, kmax=n, radius=1e-2)
     assert np.linalg.norm(w) <= 1e-2*(1 + 1e-6)
+
+
+@pytest.mark.parametrize('last', [0.55, 0.6])      # 0.6: A has a neutral direction
+@pytest.mark.parametrize('radius', [0.1, 5.0, 1e6])   # 1e6: the full step fits
+def test_hookstep_is_the_best_step_inside_the_radius(last, radius):
+    """Compared with a general optimiser."""
+    from scipy.optimize import minimize
+    A, right = slow_and_fast_modes(last=last), np.random.default_rng(3).standard_normal(200)
+    Q, H, k, beta, w, res_sq = krylov.gmres_hookstep(lambda v: A @ v, right, kmax=30, radius=radius)
+    F, beta_e1 = H[:k+1, :k], beta*np.eye(k+1)[0]
+    best = minimize(lambda w: np.sum((F @ w + beta_e1)**2), np.full(k, 1e-3), method='SLSQP',
+                    jac=lambda w: 2*F.T @ (F @ w + beta_e1), options={'ftol': 1e-34, 'maxiter': 10000},
+                    constraints={'type': 'ineq', 'fun': lambda w: radius**2 - w @ w, 'jac': lambda w: -2*w})
+    assert np.linalg.norm(w) <= radius*(1 + 1e-9)
+    assert np.isclose(res_sq, np.sum((F @ w + beta_e1)**2), rtol=1e-9, atol=1e-20*beta**2)
+    assert np.isclose(res_sq, best.fun, rtol=1e-6, atol=1e-20*beta**2)
+    assert np.linalg.norm(w - best.x) < 1e-4*np.linalg.norm(best.x)
+
+
+def test_hookstep_survives_a_flow_that_blows_up():
+    H = np.full((4, 3), np.nan)
+    w, res_sq = krylov.hookstep(H, 1.0, 3, radius=1.0)
+    assert w.shape == (3,) and np.isnan(res_sq)
 
 
 def test_trust_region_grows_radius_after_good_limited_step():

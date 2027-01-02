@@ -13,7 +13,16 @@ solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True
 xi, success, residual, norm, properties = solver.solve(x0, Tp=0.2)
 ```
 
-For a solution `xi` that you have already, call `solver.stability(xi)`. Both write into the folder `my_run/stability/`. Read the results with:
+For a solution that you have already, for example the laminar flow, give the length of the runs with the option `Tp`:
+
+```python
+solver = ECSSolver(model, {'Tp': 5.0, 'Neigen': 40, 'odir': 'my_run/'})
+solver.stability(solver.pack_xi(x, 5.0))
+```
+
+**Do not forget the option `Tp`.** The solver uses it, or the value of the last `solve`, and not the second argument of `pack_xi` (it warns if they differ). The default 0.2 is short: Arnoldi then needs many more vectors.
+
+Both ways write into the folder `my_run/stability/`. Read the results with:
 
 ```python
 import scipy.io
@@ -94,7 +103,7 @@ solver = ECSSolver(model, {'computeStability': True, 'projectNeutralDrift': True
 Modes from a coarser grid can be used after interpolation:
 
 ```python
-from tools import change_grid
+from decs.tools import change_grid
 coarse = SaltFinger(params, sizes=(32, 16, 32), bounds=bounds, build=False)
 fine = SaltFinger(params, sizes=model.sizes, bounds=bounds, build=False)  # change_grid writes into it
 guess = []
@@ -201,10 +210,10 @@ A shift mode noticeably away from 0 indicates an under-resolved base state.
 | real | steady | equilibria (traveling waves if $x$ is a traveling wave) |
 | complex, $\lambda = \lambda_r \pm i\omega$ | Hopf | periodic orbits with $T_p \approx 2\pi/\omega$ (relative periodic orbits if $x$ is a traveling wave) |
 
-[branches.py](../tools/branches.py) builds the guesses and runs Newton from them, for any model:
+[branches.py](../decs/tools/branches.py) builds the guesses and runs Newton from them, for any model:
 
 ```python
-from tools import load_unstable_modes, branch_guesses, unstable_manifold_guesses, search_branches
+from decs.tools import load_unstable_modes, branch_guesses, unstable_manifold_guesses, search_branches
 modes = load_unstable_modes(model, 'EQ/stability')                   # [(lambda, v)], v complex
 guesses = branch_guesses(model, x, modes, eps=(1e-2, 1e-1), n_phases=4, odir='branches/')
 guesses += unstable_manifold_guesses(model, x, modes, eps=1e-3, T=1.0)  # optional, see below

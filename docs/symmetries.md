@@ -8,7 +8,7 @@ Set `solver.sigma` before calling `solve`:
 
 ```python
 solver.sigma.load_from_file('examples/symmetry_pixz.sym')
-# or: from physics import Symmetry; solver.sigma = Symmetry(sx=-1, sz=-1)
+# or: from decs.physics import Symmetry; solver.sigma = Symmetry(sx=-1, sz=-1)
 ```
 
 ## What a symmetry is made of
@@ -21,7 +21,7 @@ $$u(x,y,z) \to s\,u(s_x x + a_x,\ s_y y + a_y,\ s_z z + a_z).$$
 |---|---|
 | `s` | global parity. It is stored but not currently applied |
 | `sx`, `sy`, `sz` | -1: reflection in this direction, 1: none |
-| `ax`, `ay`, `az` | shift, as a fraction of the box |
+| `ax`, `ay`, `az` | shift, as a fraction of the box. In round domains, use `turn` in the code ([Domains](domains.md)) |
 | `rz` | optional (default 0): number of $90^\circ$ rotations about $z$, see [below](#rotations-about-z-and-helical-screw-states) |
 
 Examples:
@@ -47,7 +47,7 @@ Pseudoscalars behave like the vertical vorticity. An example is the electric pot
 A solution can have several symmetries $\sigma_1, \dots, \sigma_m$. To impose all of them, put a `SymmetryGroup` in `solver.sigma`:
 
 ```python
-from physics import Symmetry, SymmetryGroup
+from decs.physics import Symmetry, SymmetryGroup
 solver.sigma = SymmetryGroup().load_from_file('examples/symmetry_pixz_shiftreflect.sym')
 # or several one-line files:  SymmetryGroup().load_from_file('symmetry_pixz.sym', 'symmetry_piz_taux0.5_tauz0.5.sym')
 # or directly:                solver.sigma = [Symmetry(sx=-1, sz=-1), Symmetry(sz=-1, ax=0.5, az=0.5)]
@@ -87,7 +87,7 @@ Impose every symmetry the solution has, not only one. This saves GMRES vectors w
 
 $$[R\,q](x, y, z) = Q\,q\big(Q^{-1}(x, y),\ z\big), \qquad Q(x, y) = (-y, x), \qquad (u, v) \to (-v, u).$$
 
-The box must be square, $L_x = L_y$ and $N_x = N_y$. The rotation then maps grid points to grid points, so the grid values only change places and the result is exact ([rotation.py](../physics/rotation.py)). A `Symmetry` applies its reflections first, then the rotation, then the shifts. $R^2$ equals `Symmetry(sx=-1, sy=-1)`, and the equations of `SaltFinger` are invariant under $R$ (gravity is along $z$).
+The box must be square, $L_x = L_y$ and $N_x = N_y$. The rotation then maps grid points to grid points, so the grid values only change places and the result is exact ([rotation.py](../decs/physics/rotation.py)). A `Symmetry` applies its reflections first, then the rotation, then the shifts. $R^2$ equals `Symmetry(sx=-1, sy=-1)`, and the equations of `SaltFinger` are invariant under $R$ (gravity is along $z$).
 
 Other rotations are not symmetries of the box (continuous rotations need a cylinder) or of the equations (rotations about horizontal axes, other than the half-turns given by two reflections).
 
@@ -95,7 +95,7 @@ Other rotations are not symmetries of the box (continuous rotations need a cylin
 
 $$\sigma_h = T_z(h L_z/4) \circ R, \qquad h = \pm 1 .$$
 
-In the code it is `Symmetry(rz=1, az=0.25*h)`, or `screw_symmetry(h)` in [helical.py](../tools/helical.py). Its order is 4.
+In the code it is `Symmetry(rz=1, az=0.25*h)`, or `screw_symmetry(h)` in [helical.py](../decs/tools/helical.py). Its order is 4.
 
 A state with $\sigma_h x = x$ has no net mean flow and no planar shear. Its mean flow is a helix whose direction turns with height, $U(z) \propto (\cos 2\pi z/L_z,\ -h \sin 2\pi z/L_z)$. In detail: with $Z = U + iV$ the horizontally averaged flow, only the vertical modes $m = -h, 3h, -5h, \dots$ of $Z$ are present. $\sigma_h$ and $\sigma_h^{-1}$ (`rz=3, az=-0.25*h`) give the same set of states; $h = \pm 1$ are mirror images of each other.
 
@@ -111,7 +111,7 @@ A state with $\sigma_h x = x$ has no net mean flow and no planar shear. Its mean
 
 ## Finding the symmetry of a solution
 
-If you do not know the symmetry of a state $x$, let `find_symmetries(model, x)` ([symmetry_search.py](../tools/symmetry_search.py)) try them. For every combination of reflections $R$ it finds the shift $a$ that brings the reflected state closest to $x$, that is, the smallest
+If you do not know the symmetry of a state $x$, let `find_symmetries(model, x)` ([symmetry_search.py](../decs/tools/symmetry_search.py)) try them. For every combination of reflections $R$ it finds the shift $a$ that brings the reflected state closest to $x$, that is, the smallest
 
 $$\|S(a) R x - x\| / \|x\| .$$
 

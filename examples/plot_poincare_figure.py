@@ -17,8 +17,8 @@ import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from physics import SaltFinger
-from tools import PoincareSection, recurrence_search, shifted_distance
+from decs.physics import SaltFinger
+from decs.tools import PoincareSection, recurrence_search, shifted_distance
 
 # the orbit
 Tp = 0.07380265343504276

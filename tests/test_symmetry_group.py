@@ -1,11 +1,11 @@
-"""Several symmetries imposed together (physics/symmetry.py, SymmetryGroup): the order and
+"""Several symmetries imposed together (decs/physics/symmetry.py, SymmetryGroup): the order and
 commutation checks, .sym files with several lines, the projection on a 32^2 SaltFinger grid,
 the solver map G = P S F^Tp, the unchanged single-Symmetry map, and the stability analysis,
 which must run without any imposed symmetry. Run: python -m pytest tests"""
 import numpy as np
 import pytest
 
-from physics.symmetry import Symmetry, SymmetryGroup, symmetry_order, as_symmetry
+from decs.physics.symmetry import Symmetry, SymmetryGroup, symmetry_order, as_symmetry
 
 PIXZ = Symmetry(sx=-1, sz=-1)                       # (x, z) -> (-x, -z)
 SHIFT_REFLECT = Symmetry(sz=-1, ax=0.5, az=0.5)     # (x, z) -> (x + Lx/2, 1/2 - z)
@@ -70,7 +70,7 @@ N = 32
 @pytest.fixture(scope='module')
 def model():
     pytest.importorskip("dedalus.public")
-    from physics import SaltFinger
+    from decs.physics import SaltFinger
     m = SaltFinger(PARAMS, sizes=(N, N), bounds=(0.6, 1.0))
     return m
 
@@ -82,7 +82,7 @@ def state(model):
 
 @pytest.fixture
 def solver(model, tmp_path):
-    from ecs_core import ECSSolver
+    from decs import ECSSolver
     return ECSSolver(model, {'odir': str(tmp_path) + '/', 'save_log': False})
 
 
@@ -119,7 +119,7 @@ def test_single_symmetry_return_map_unchanged(solver, model, state):
 
 
 def test_header_lists_all_symmetries(solver):
-    from ecs_core import output
+    from decs.ecs_core import output
     solver.sigma = SymmetryGroup(PIXZ, SHIFT_REFLECT)
     lines = []
 
@@ -132,7 +132,7 @@ def test_header_lists_all_symmetries(solver):
 
 
 def test_stability_runs_without_imposed_symmetries(solver, model, state, monkeypatch):
-    from ecs_core import stability as stab
+    from decs.ecs_core import stability as stab
     group = SymmetryGroup(PIXZ, SHIFT_REFLECT)
     solver.sigma = group
     seen = {}
@@ -158,7 +158,7 @@ def test_electric_potential_keeps_the_flow_equivariant():
     """F(S x) = S F(x) for every field. The electric potential Phi (lap(Phi) = vertical vorticity) is
     odd under a mirror in x or y and even under z -> -z, unlike the temperature."""
     pytest.importorskip("dedalus.public")
-    from physics import BoundedQuasiStaticMagnetoConvection
+    from decs.physics import BoundedQuasiStaticMagnetoConvection
     n = 12
     m = BoundedQuasiStaticMagnetoConvection({'Ra': 3.0, 'Pr': 1.0, 'Q': 1e6, 'scale_Ra_c': True, 'stress-free': True,
                                              'init_dt': 0.05, 'use_CFL': False}, sizes=(n,)*3, bounds=(1.0,)*3, bounded=True)

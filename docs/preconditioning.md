@@ -29,7 +29,7 @@ This costs nothing and saves GMRES vectors with `stokes_precond_dt` (measured be
 **How to.** One symmetry is often not all. Each 2-D solution in the table below has a group of at least four, usually $(x,z)\to(-x,-z)$ and a reflection combined with a half-box shift. `find_symmetries` lists them for a converged solution, and a list in `solver.sigma` imposes them together:
 
 ```python
-from tools.symmetry_search import find_symmetries
+from decs.tools.symmetry_search import find_symmetries
 found = [r for r in find_symmetries(model, x) if r['distance'] < 1e-6]   # x: a converged solution
 for r in found: print(r['symmetry'], r['distance'], r['center'])
 solver.sigma = [r['symmetry'] for r in found]                            # becomes a SymmetryGroup
@@ -99,7 +99,7 @@ with $a$ the shift over $T_p$ in units of the box length $L_z$, i.e. the same un
 
 $$\frac{a\,\Delta t}{T_p}\,(M + \Delta t\,L)^{-1} M\,(L_z\,\partial_z x).$$
 
-The equations of the model do not change. The solver obtains $(M + \Delta t\,L)^{-1} M\,g$ by one step from the very small state $\varepsilon g$ (amplitude 1e-12), divided by $\varepsilon$: the nonlinear terms are of order $\varepsilon^2$ and drop out. A GMRES vector therefore costs two steps instead of one. Imposed symmetries act on the result as before.
+The equations of the model do not change. The solver obtains $(M + \Delta t\,L)^{-1} M\,g$ by one step from $g$ in which the right-hand side of the equations is left out. A GMRES vector therefore costs two steps instead of one. Imposed symmetries act on the result as before.
 
 **Use.** Set `stokes_precond_dt` and call `solve` with `Rxsearch`, `Rysearch` or `Rzsearch` as usual. A poor guess of the shift is enough (0 worked in the test below), because the residual is linear in it.
 
@@ -120,7 +120,7 @@ The stability of an accepted wave has the same time error. For the wave of the t
 
 The times include the acceptance check. $\Delta t$ = 0.1, 1 and 10 give the same wave to all digits shown (speed and norm). The shift of the flow map, −0.24470, differs from that of the one-step method, −0.24461, by the time error of the flow map at `init_dt` 2.3e-3.
 
-**Limit.** Models with a constant forcing term are refused.
+**Limit.** The step treats only the terms on the left-hand side of the equations implicitly. A strong linear term on the right-hand side, such as the Coriolis force of fast rotation, makes the method slow or useless (see [rotating convection](rotating_convection.md)).
 
 ### Why it stalls when something diffuses slowly
 
@@ -298,8 +298,24 @@ The residual that GMRES reports is that of the current Jacobian, so an outdated 
 
 **Limits**
 
-- **Memory.** Rank 0 holds two GMRES bases instead of one, plus four vectors per pair during a solve. With `krylov_dim` 80 and 100 pairs this is about 560 vectors instead of 81: 8.8 GB instead of 1.3 GB for a 128×64×48 thermohaline-shear state.
-- The pairs are discarded at the start of each `solve`, and are used with `stokes_precond_dt` only together with `advdiff_precond`.
+- **Memory.** Rank 0 holds two GMRES bases instead of one, plus two vectors per pair (four for a moment, while new pairs are added). With `krylov_dim` 80 and 100 pairs this is about 560 vectors instead of 81: 8.8 GB instead of 1.3 GB for a 128×64×48 thermohaline-shear state.
+- A separate `solve` starts without pairs. In a continuation they stay, see below.
+
+### Along a branch
+
+Use it in every continuation. Two neighbouring points of a branch have almost the same Jacobian, so `Continuation` keeps the pairs: each point starts with those of the last one. This works with the flow map, with `stokes_precond_dt` alone, and with `advdiff_precond`.
+
+**Measured:** the equilibrium EQ7 of plane Couette flow ($Re = 400$) with stable stratification, 32×32×35, 8 processes, solved at $Ri = 10^{-4}$, 0.01 and 0.02, each from the one before. Time steps (each GMRES vector costs one) and time of all three solves:
+
+| Scalar | Options | Without recycling | `krylov_recycle` 100 | 200 | 400 |
+|---|---|---|---|---|---|
+| one, $Pr = 1$ | `stokes_precond_dt` 2 | 832 steps, 126 s | 412, 115 s | 380, 101 s | – |
+| one, $Pr = 30$ | also `advdiff_precond` | 3227 steps, 598 s | 1484, 271 s | 773, 166 s | 701, 221 s |
+| two, $Pr$ = 7 and 30 | also `advdiff_precond` | 1757 steps | 971 | 676 | 597 |
+
+Without `advdiff_precond` the two cases with slow scalars did not finish in 20 minutes.
+
+The solutions agree to all digits printed (dissipation, 7 digits). The times come from a shared cluster and vary with the load of the node, so compare the counts first. Fewer pairs cost less memory and less work on rank 0, but save fewer steps. Not measured yet: traveling waves.
 
 **Accuracy of the images.** The images are finite differences, $w = [G(x + \epsilon z) - G(x)]/\epsilon - z$, so their quality depends on the step: too small, and round-off dominates; too large, and curvature does. By default the step is $10^{-7}\,\|x\|$, which had the smallest error in all three cases measured:
 
@@ -419,4 +435,4 @@ solver = ECSSolver(model, {'computeStability': True, 'stability_method': 'stokes
 - A mode that the coarse grid misses is not found. The log only reminds you, after every run, that this can happen.
 - It has been tested on few cases, all in 2-D with salinity.
 - In 3-D the advection–diffusion solve is not a good enough preconditioner: buoyancy couples salinity, temperature and the vertical velocity too strongly. 3-D models are refused; use `'two-grid'`.
-- Traveling waves, periodic orbits, models with constant forcing and runs on several processes are refused too.
+- Traveling waves, periodic orbits and runs on several processes are refused too.

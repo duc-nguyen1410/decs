@@ -15,7 +15,7 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 import logging
 logger = logging.getLogger(__name__)
 import dedalus.public as de
-from physics import SaltFinger # import your physics model here
+from decs.physics import SaltFinger # import your physics model here
 
 # 1. the flow
 sizes = (128, 128)
@@ -28,7 +28,7 @@ params = {'Ra': Ra, 'Pr': Pr, 'tau': tau, 'Rrho': Rrho,
           'odir': f"Lx{bounds[0]}_Ra{Ra}_Pr{Pr}_Rrho{Rrho}_simulation/",
           'init_dt': 1e-4,
           # the option 'stokes': True or 'temperature_feedback': True simplifies the equations
-          # (see physics/salt_finger.py)
+          # (see decs/physics/salt_finger.py)
           # how the time step adapts to the flow (the CFL condition, as in Dedalus)
           'cadence': 10,
           'safety': 0.5,

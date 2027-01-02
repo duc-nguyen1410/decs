@@ -1,13 +1,13 @@
-"""tools/branches.py on a 32^2 grid: reading unstable modes (real and complex), the guesses,
+"""decs/tools/branches.py on a 32^2 grid: reading unstable modes (real and complex), the guesses,
 the symmetry note, and the classification of Newton results (with a stand-in solver)."""
 import numpy as np
 import pytest
 import scipy.io
 
 de = pytest.importorskip("dedalus.public")
-from physics import SaltFinger, Symmetry
-from tools import load_unstable_modes, branch_guesses, search_branches
-from tools.branches import _drift_axes
+from decs.physics import SaltFinger, Symmetry
+from decs.tools import load_unstable_modes, branch_guesses, search_branches
+from decs.tools.branches import _drift_axes
 
 PARAMS = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4, 'ext': '.nc'}
 N = 32

@@ -1,5 +1,5 @@
 """
-Follow the edge between laminar and turbulent flow (the idea is explained in tools/edge.py).
+Follow the edge between laminar and turbulent flow (the idea is explained in decs/tools/edge.py).
 
 The flow is thermohaline shear at a point where both exist: the base state is linearly stable at
 Ri = 30 (Pe = 10, Pr = 10, Lambda = 2, tau = 0.01), and a finite-amplitude branch, which bifurcates
@@ -24,8 +24,8 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 import logging
 logger = logging.getLogger(__name__)
 import numpy as np
-from physics import ThermohalineShear
-from tools import EdgeTracker
+from decs.physics import ThermohalineShear
+from decs.tools import EdgeTracker
 
 # the flow
 sizes = (128, 64)
@@ -34,7 +34,7 @@ params = {'Pe': 10.0, 'Ri': 20.0, 'Pr': 10.0, 'Lambda': 2.0, 'tau': 0.01,
           'init_dt': 1e-3,
           'ext': '.nc'}
 model = ThermohalineShear(params=params, sizes=sizes, bounds=bounds)
-model.use_CFL = False # fixed time steps: CFL can lose stability in long runs (see physics/base.py)
+model.use_CFL = False # fixed time steps: CFL can lose stability in long runs (see decs/physics/base.py)
 
 # 1. turbulent state at Ri = 30, reached from Ri = 20 (hysteresis: turbulence survives the change)
 ecf = lambda m: m.cross_flow_energy()

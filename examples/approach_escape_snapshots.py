@@ -24,8 +24,8 @@ import scipy.io
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from physics import SaltFinger
-from tools import load_snapshots, reference_distances, reflections, exponential_rate
+from decs.physics import SaltFinger
+from decs.tools import load_snapshots, reference_distances, reflections, exponential_rate
 
 # settings
 snap_dir = 'my_run/snapshots'         # folder with the snapshots of your run

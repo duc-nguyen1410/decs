@@ -1,6 +1,6 @@
 # How DECS finds a solution
 
-This page explains the main solver, [`ecs_core/newton.py`](../ecs_core/newton.py), in plain words and in the order in which it runs. You need basic Python and some fluid mechanics. You do not need to know Newton–Krylov methods. All options are listed in [ECS solver](ecs_solver.md).
+This page explains the main solver, [`decs/ecs_core/newton.py`](../decs/ecs_core/newton.py), in plain words and in the order in which it runs. You need basic Python and some fluid mechanics. You do not need to know Newton–Krylov methods. All options are listed in [ECS solver](ecs_solver.md).
 
 ## What we look for
 
@@ -41,8 +41,8 @@ def _evaluate(self, xi):
 ## A complete example
 
 ```python
-from physics import SaltFinger
-from ecs_core import ECSSolver
+from decs.physics import SaltFinger
+from decs import ECSSolver
 
 # 1. the flow: salt fingers on a 128 x 128 grid
 model = SaltFinger(params={'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4},
@@ -61,7 +61,7 @@ solver.sigma.load_from_file('examples/symmetry_pixz.sym')
 xi, success, residual, norm, properties = solver.solve(x0, Tp=0.2)
 ```
 
-Run it from the main folder of DECS. `my_run/output.log` then shows (shortened):
+Run it from the main folder of [your copy of DECS](../ReadMe.md#installation), which holds the stored solution. `my_run/output.log` then shows (shortened):
 
 ```
 Initialization, Residual norm: 7.03016e+01
@@ -146,11 +146,11 @@ This is `stokes_precond_dt`. One large step is not accurate in time, but that do
 
 | File | Job |
 |---|---|
-| [`physics/`](../physics) | the flow: equations, time steps, saving and loading states |
-| [`ecs_core/newton.py`](../ecs_core/newton.py) | the Newton loop of this page |
-| [`ecs_core/krylov.py`](../ecs_core/krylov.py) | GMRES and the trust radius |
-| [`ecs_core/stability.py`](../ecs_core/stability.py) | is the solution stable? |
-| [`ecs_core/continuation.py`](../ecs_core/continuation.py) | follow a solution while a parameter changes |
+| [`decs/physics/`](../decs/physics) | the flow: equations, time steps, saving and loading states |
+| [`decs/ecs_core/newton.py`](../decs/ecs_core/newton.py) | the Newton loop of this page |
+| [`decs/ecs_core/krylov.py`](../decs/ecs_core/krylov.py) | GMRES and the trust radius |
+| [`decs/ecs_core/stability.py`](../decs/ecs_core/stability.py) | is the solution stable? |
+| [`decs/ecs_core/continuation.py`](../decs/ecs_core/continuation.py) | follow a solution while a parameter changes |
 
 ## Words used in the code
 

@@ -1,12 +1,12 @@
-"""tools/: snapshot reading, batched distances of a series (lag_distances, reference_distances
+"""decs/tools/: snapshot reading, batched distances of a series (lag_distances, reference_distances
 against shifted_distance), recurrences, slow points and symmetry_distance, on a 32^2 grid."""
 import numpy as np
 import pytest
 
 de = pytest.importorskip("dedalus.public")
 h5py = pytest.importorskip("h5py")
-from physics import SaltFinger, Symmetry
-from tools import (load_snapshot, load_snapshots, lag_distances, recurrences, slow_points,
+from decs.physics import SaltFinger, Symmetry
+from decs.tools import (load_snapshot, load_snapshots, lag_distances, recurrences, slow_points,
                    reference_distances, symmetry_distance, nearest_solution, shifted_distance,
                    find_symmetries)
 

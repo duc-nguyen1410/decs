@@ -6,102 +6,128 @@ Many flows have solutions that repeat themselves exactly but are unstable, so a 
 
 **Website:** [duc-nguyen1410.github.io/decs](https://duc-nguyen1410.github.io/decs/), with all the documentation and a search.
 
-New here? Try the [Quick start](#quick-start), then read [How DECS finds a solution](docs/how_newton_works.md).
-
-This code was used for the paper:
-- Van Duc Nguyen, Chang Liu (2026) "Exact Coherent Structures of Salt-Finger Convection: Layering and Shear Generation." (Under review by Journal of Fluid Mechanics).
-
-For example, some solutions identified in salt-finger convection include:
-
-<div align="center">
-<table border="0" >
-    <tr>
-        <td align="center"><b>Equilibrium</b></td>
-        <td align="center"><b>Traveling wave</b></td>
-        <td align="center"><b>Periodic orbit</b></td>
-        <td align="center"><b>Relative periodic orbit</b></td>
-    </tr>
-    <tr>
-        <td align="center"><img src="docs/media/WF_Lx0.6.png" height="200" alt="Equilibrium WF, Lx = 0.6"/></td>
-        <td align="center"><img src="docs/media/TM1_Lx0.6.webp" height="200" alt="Traveling wave TM1, Lx = 0.6"/></td>
-        <td align="center"><img src="docs/media/PO3_Lx0.8.webp" height="200" alt="Periodic orbit PO3, Lx = 0.8"/></td>
-        <td align="center"><img src="docs/media/RPO2_Lx0.8.webp" height="200" alt="Relative periodic orbit RPO2, Lx = 0.8"/></td>
-    </tr>
-    <tr>
-        <td align="center">(steady)</td>
-        <td align="center"><a href="docs/media/TM1_Lx0.6.mp4">full-resolution video</a></td>
-        <td align="center"><a href="docs/media/PO3_Lx0.8.mp4">full-resolution video</a></td>
-        <td align="center"><a href="docs/media/RPO2_Lx0.8.mp4">full-resolution video</a></td>
-  </tr>
-</table>
-</div>
+**DECS is made for your own equations.** You write them as text in one Python class, and DECS does the rest. New here? Start with the [Quick start](#quick-start), which builds a small model from scratch. Then read [How DECS finds a solution](docs/how_newton_works.md).
 
 ## Key features
 
-- **All four solution types**, in 2-D and 3-D, in periodic boxes or between walls. The solver works with any Dedalus model: a new problem is one Python class.
+- **Your own model is one Python class.** It can stay in your own folder, outside DECS. Newton's method, stability, continuation and the tools then work with it unchanged.
+- **All four solution types**, in 2-D and 3-D, in periodic boxes or between walls, and in [other domains](docs/domains.md) such as disks, pipes, spheres and balls.
 - **Fast solves.** Preconditioners replace long simulations by single implicit time steps, or reduce their number (see [Techniques](#techniques)).
 - **Stability of every solution type**, with early stopping, warm start and a two-grid method for slow modes.
-- **Continuation** in a parameter or in the domain size, with restart. At folds see [Continuation](docs/continuation.md).
+- **Continuation** in a parameter or in the domain size, with restart. It can follow a branch around a fold, see [Continuation](docs/continuation.md#through-a-fold-pseudo-arclength).
 - **Symmetries:** impose one or several (reflections, shifts, rotations, screw symmetry), and find those of a solution.
 - **Tools for initial guesses:** Poincaré sections, recurrence search, multiple shooting, edge tracking, new branches from unstable modes.
 - **Parallel** with MPI. There is nothing to compile.
 
 ## Installation
 
-DECS is plain Python, so there is nothing to compile.
-
-1. Install [Dedalus v3](https://dedalus-project.org/), for example with conda, following the Dedalus instructions. This also installs `numpy`, `scipy`, `h5py`, `mpi4py` and `matplotlib`.
-2. Install `netCDF4`, needed for the stored states of the examples and for `.nc` output.
-3. Get the code: `git clone https://github.com/duc-nguyen1410/decs.git`
-4. Run scripts from this folder. The scripts in `examples/` find the code themselves.
-
-**Use DECS from any folder (optional).** Install Dedalus first. If you only want to use DECS, one command is enough, without step 3:
+1. Install [Dedalus v3](https://dedalus-project.org/), for example with conda, following the Dedalus instructions.
+2. Install DECS with the Dedalus environment active:
 
 ```bash
+# to use DECS: your scripts and models stay in your own folder
 pip install git+https://github.com/duc-nguyen1410/decs.git
-```
 
-If you also want to change DECS, use your copy of step 3 instead. In the folder of DECS, with the Dedalus environment active:
-
-```bash
+# or, to change DECS itself or to add a model to it: your own copy of the code
+git clone https://github.com/duc-nguyen1410/decs.git
+cd decs
 pip install -e .
 ```
 
-Then `from physics import ...` and `from ecs_core import ...` work in every script, and changes to the code count at once. Your own equations can stay in your own folder: see [Keep your model outside DECS](docs/new_problem.md#keep-your-model-outside-decs). The names `physics`, `ecs_core` and `tools` are then taken, so do not use them for folders of your own.
+In both cases `from decs import ...` works in every script, in any folder. In your own copy, changes to the code count at once. The list of pip shows the package as `dedalus-ecs`.
+
+The scripts in `examples/` and their stored solutions come only with the copy of the code. Run them from the folder `examples/`.
 
 ## Quick start
 
-This script finds an equilibrium of salt-finger convection. It starts from a stored solution that was made 5 % too strong, and Newton's method corrects it:
+This script builds a new model and finds its steady solution. The flow is a 2-D periodic flow pushed by the force $\sin z$:
+
+$$Re\,(\partial_t u + u\cdot\nabla u) = -\nabla p + \nabla^2 u + \sin z\,e_x, \qquad \nabla\cdot u = 0.$$
+
+Its exact solution is $u = \sin z\,e_x$. The first guess is 30 % too weak, and Newton's method corrects it. DECS has no such model: everything about this flow is in the class.
 
 ```python
-from physics import SaltFinger
-from ecs_core import ECSSolver
+import numpy as np
+import dedalus.public as de
+from decs.physics.base import FluidModel
+from decs import ECSSolver
 
-# the flow, on a 128 x 128 grid
-model = SaltFinger(params={'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0, 'init_dt': 2e-4},
-                   sizes=(128, 128), bounds=(0.6, 1.0))
 
-# the initial guess
-model.load_state('examples/Lx0.6_WF/solution')
-x0 = 1.05*model.get_state()
+class SineFlow(FluidModel):
+    z_shift_symmetry = False     # the force depends on z, so a solution shifted in z is no solution
 
-# the solver, with two options that make it fast, and the symmetry of the solution
-solver = ECSSolver(model, {'tol': 1e-9, 'trust_radius': 100.0, 'odir': 'my_run/',
-                           'stokes_precond_dt': 1.0, 'advdiff_precond': True})
-solver.sigma.load_from_file('examples/symmetry_pixz.sym')
+    def __init__(self, params, sizes, bounds, bounded=False, dealias=3/2, comm=None):
+        super().__init__(params, sizes, bounds, bounded, dealias, comm)
+        self.create_domain()
+        self.build_fields()
 
-xi, success, residual, norm, properties = solver.solve(x0, Tp=0.2)
+    def create_domain(self):
+        """The grid. Called again when a continuation changes the size of the box (Lx)."""
+        if self.dist is None:      # only once: every new distributor leaks MPI communicators
+            self.coords = de.CartesianCoordinates('x', 'z')
+            self.dist = de.Distributor(self.coords, dtype=np.float64, comm=self.comm)
+        self.bases = tuple(de.RealFourier(self.coords[n], size=N, bounds=(0, L), dealias=self.dealias)
+                           for n, N, L in zip('xz', self.sizes, self.bounds))
+
+    def build_fields(self):
+        self.u = self.dist.VectorField(self.coords, name='u', bases=self.bases)
+        self.fields = [self.u]                       # the unknowns of the flow, velocity first
+
+    def build_ivp_problem(self):
+        p = self.dist.Field(name='p', bases=self.bases)
+        tau_p = self.dist.Field(name='tau_p')
+        tau_u = self.dist.VectorField(self.coords, name='tau_u')
+        ex, ez = self.coords.unit_vector_fields(self.dist)
+        self.Re_param = self.dist.Field(name='Re_param'); self.Re_param['g'] = self.params['Re']
+        force = np.sin(self.dist.local_grid(self.bases[1]))*np.ones((1, 1))
+        self.F = self.dist.VectorField(self.coords, name='F', bases=self.bases); self.F['g'][0] = force
+        self.ivp_problem = de.IVP([p, self.u, tau_p, tau_u], namespace={'Re': self.Re_param, 'F': self.F})
+        self.ivp_problem.add_equation("div(u) + tau_p = 0")
+        self.ivp_problem.add_equation("integ(p) = 0")
+        self.ivp_problem.add_equation("Re*dt(u) - lap(u) + grad(p) + tau_u = F - Re*u@grad(u)")
+        self.ivp_problem.add_equation("integ(u) = 0")
+
+    def get_flow_properties(self):
+        E = de.Average(self.u @ self.u).evaluate()['g']
+        return {'E': float(E.item())} if self.dist.comm.rank == 0 else {}
+
+
+model = SineFlow({'Re': 1.0, 'init_dt': 0.01}, sizes=(16, 16), bounds=(2*np.pi, 2*np.pi))
+z = model.dist.local_grid(model.bases[1])
+model.u.change_scales(1); model.u['g'][0] = 0.7*np.sin(z)      # a guess, 30 % too weak
+solver = ECSSolver(model, {'tol': 1e-10, 'odir': 'my_result/'})
+solver.solve(model.get_state(), Tp=0.5)
+model.u.change_scales(1)
+print('largest error of u:', np.abs(model.u['g'][0] - np.sin(z)).max(), ' E =', model.get_flow_properties()['E'], '(exact 0.5)')
 ```
 
-The residual in `my_run/output.log` falls from 70 to 2e-12 in four steps. The solution is saved as `my_run/solution.nc`, which opens directly in ParaView; set `params['ext'] = '.h5'` for HDF5. [How DECS finds a solution](docs/how_newton_works.md) explains this script and what happens inside.
+The last line prints an error of about 1e-15. Copy the script from [`examples/my_own_flow.py`](examples/my_own_flow.py) to any folder and run it with `python my_own_flow.py`.
 
-Three short scripts to start from:
+**What you write**
 
-| Script | What it does |
+| Part of the class | Content |
 |---|---|
-| [first_equilibrium.py](examples/first_equilibrium.py) | find an equilibrium |
-| [first_stability.py](examples/first_stability.py) | compute its growth rates |
-| [first_branch.py](examples/first_branch.py) | follow it while a parameter changes |
+| `create_domain` | the directions, the number of grid points and the size of the box |
+| `build_fields` | the unknowns, velocity first |
+| `build_ivp_problem` | the equations, as text for [Dedalus](https://dedalus-project.org/): linear terms on the left, nonlinear terms on the right |
+| `get_flow_properties` | the numbers that you want in the log, such as the energy |
+
+**What you get without more code**
+
+| To do this | Add this |
+|---|---|
+| see whether the solution is stable | the option `'computeStability': True` |
+| follow the solution while `Re` or the box size `Lx` changes | [`Continuation`](docs/continuation.md) |
+| find traveling waves and periodic orbits | [arguments of `solve`](#what-you-can-do) |
+
+**Change it into your flow**
+
+| Your flow | Start from |
+|---|---|
+| is periodic | the script above, and [Adding a new problem](docs/new_problem.md) |
+| has walls | [Plane Couette flow](docs/plane_couette.md): from the equations to a model checked against published results |
+| is in a cylinder, pipe, sphere or shell | [Domains](docs/domains.md), and the examples for [cylinders](docs/taylor_couette.md), a [pipe](docs/pipe_flow.md), a [sphere](docs/sphere_flow.md), and a [shell or ball](docs/rotating_convection.md) |
+| has temperature and salinity | [`DoubleDiffusion`](docs/new_problem.md#option-1-velocity-temperature-and-salinity), which already has the fields |
 
 To run on several processors: `mpiexec -n 4 python3 my_script.py`.
 
@@ -149,6 +175,10 @@ Starting values, memory, and what to do when a solve stalls: [Guide](docs/guide.
 
 ## What you can do
 
+Most example scripts use a ready-made model. With your own model, only the lines that create the model change.
+
+**Start with these three short scripts:** [find an equilibrium](examples/first_equilibrium.py), [compute its growth rates](examples/first_stability.py), [follow it while a parameter changes](examples/first_branch.py).
+
 **Find solutions.** The type of solution is chosen by the arguments of `solve`:
 
 | Solution type | Arguments of `solve` | Example |
@@ -184,9 +214,11 @@ Starting values, memory, and what to do when a solve stalls: [Guide](docs/guide.
 | Find its symmetries, compare it with known solutions | [`find_symmetries`, `nearest_solution`](docs/symmetries.md#finding-the-symmetry-of-a-solution) | [find_symmetry.py](examples/find_symmetry.py) |
 | Measure how a flow approaches and leaves it | [`reference_distances`, `exponential_rate`](docs/tools.md#approach-to-and-escape-from-an-equilibrium) | [approach_escape.py](examples/approach_escape.py), [approach_escape_snapshots.py](examples/approach_escape_snapshots.py) |
 
-The solver classes come from `ecs_core`, the models from `physics`, and all other functions from `tools`, e.g. `from tools import PoincareSection, find_symmetries`.
+The solver classes come from `decs`, the models from `decs.physics`, and all other functions from `decs.tools`, e.g. `from decs.tools import PoincareSection, find_symmetries`.
 
-## Models
+## Ready-made models
+
+These models come with DECS. Use them as they are, or as a pattern for your own. Do you want to add yours to this list? See [Contributing a model](CONTRIBUTING.md#add-a-model).
 
 | Model | Status | Description |
 |---|---|---|
@@ -194,15 +226,45 @@ The solver classes come from `ecs_core`, the models from `physics`, and all othe
 | `SaltFingerFraser` | validated | salt-finger convection in the units of Fraser et al. (2025), with their reduced models LPN, IFSC and MIFSC; checked against `SaltFinger` |
 | `ThermohalineShear` | validated | thermohaline-shear instability (Radko 2019) |
 | `BoundedQuasiStaticMagnetoConvection` | validated | quasi-static magnetoconvection; 2-D simulations checked against Bader & Zhu (2023) |
-| `PlaneCouette` | validated | flow between two moving walls; the equilibria EQ1 to EQ10 checked against published values, see the [complete example](docs/plane_couette.md) |
+| `PlaneCouette` | validated | flow between two moving walls; the equilibria EQ1 to EQ11 checked against published values, see the [complete example](docs/plane_couette.md) |
+| `TaylorCouette` | validated | flow between two turning cylinders; Taylor vortices and wavy vortices, see the [example](docs/taylor_couette.md) |
+| `PipeFlow` | validated | flow through a round pipe, see the [example](docs/pipe_flow.md) |
+| `SphereFlow` | validated | jets on the surface of a sphere, see the [example](docs/sphere_flow.md) |
+| `ShellConvection`, `BallConvection` | validated | convection in a rotating shell or ball, see the [example](docs/rotating_convection.md) |
 
-All models are imported from the package, e.g. `from physics import SaltFinger`.
+All models are imported from the package, e.g. `from decs.physics import SaltFinger`.
+
+**Solutions found with DECS.** Salt-finger convection has all four solution types. They are from the paper in [How to cite](#how-to-cite):
+
+<div align="center">
+<table border="0" >
+    <tr>
+        <td align="center"><b>Equilibrium</b></td>
+        <td align="center"><b>Traveling wave</b></td>
+        <td align="center"><b>Periodic orbit</b></td>
+        <td align="center"><b>Relative periodic orbit</b></td>
+    </tr>
+    <tr>
+        <td align="center"><img src="docs/media/WF_Lx0.6.png" height="200" alt="Equilibrium WF, Lx = 0.6"/></td>
+        <td align="center"><img src="docs/media/TM1_Lx0.6.webp" height="200" alt="Traveling wave TM1, Lx = 0.6"/></td>
+        <td align="center"><img src="docs/media/PO3_Lx0.8.webp" height="200" alt="Periodic orbit PO3, Lx = 0.8"/></td>
+        <td align="center"><img src="docs/media/RPO2_Lx0.8.webp" height="200" alt="Relative periodic orbit RPO2, Lx = 0.8"/></td>
+    </tr>
+    <tr>
+        <td align="center">(steady)</td>
+        <td align="center"><a href="docs/media/TM1_Lx0.6.mp4">full-resolution video</a></td>
+        <td align="center"><a href="docs/media/PO3_Lx0.8.mp4">full-resolution video</a></td>
+        <td align="center"><a href="docs/media/RPO2_Lx0.8.mp4">full-resolution video</a></td>
+  </tr>
+</table>
+</div>
 
 ## Documentation
 
 | Page | Content |
 |---|---|
-| [How DECS finds a solution](docs/how_newton_works.md) | start here: the solver explained in plain words, with a complete example |
+| [New problems](docs/new_problem.md) | start here: your own model, step by step |
+| [How DECS finds a solution](docs/how_newton_works.md) | the solver explained in plain words, with a complete example |
 | [Guide](docs/guide.md) | which options to use, starting values, memory, what to do when a solve fails |
 | [ECS solver](docs/ecs_solver.md) | equations, all options, time step, multiple shooting, output files |
 | [Preconditioning](docs/preconditioning.md) | the techniques above: equations, measurements, limits |
@@ -212,8 +274,9 @@ All models are imported from the package, e.g. `from physics import SaltFinger`.
 | [Tools](docs/tools.md) | edge tracking, Poincaré sections, analysis of snapshots |
 | [Finding periodic orbits from turbulence](docs/finding_po_rpo.md) | step by step, from a simulation to converged orbits |
 | [Physical models](docs/models.md) | governing equations and parameters |
-| [New problems](docs/new_problem.md) | adding your own model |
+| [Domains](docs/domains.md) | disks, pipes, spheres, shells and balls |
 | [Complete example: plane Couette flow](docs/plane_couette.md) | from the equations to a model checked against published results |
+| Complete examples in other domains | [cylinders](docs/taylor_couette.md), [pipe](docs/pipe_flow.md), [sphere](docs/sphere_flow.md), [shell and ball](docs/rotating_convection.md) |
 | [Code layout and tests](docs/development.md) | what each file does, running the test suite |
 
 ## Contributing

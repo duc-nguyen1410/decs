@@ -19,8 +19,8 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 
 import logging
 logger = logging.getLogger(__name__)
-from physics import SaltFinger
-from ecs_core import ECSSolver, Continuation
+from decs.physics import SaltFinger
+from decs import ECSSolver, Continuation
 
 # 1. the flow. The width given in bounds is replaced by mu_start below.
 sizes = (128, 128)

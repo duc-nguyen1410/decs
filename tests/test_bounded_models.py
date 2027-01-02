@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("dedalus.public")
-from physics import BoundedQuasiStaticMagnetoConvection
+from decs.physics import BoundedQuasiStaticMagnetoConvection
 
 CASES = {
     'magnetoconvection': (BoundedQuasiStaticMagnetoConvection, {'Ra': 2.0, 'Pr': 1.0, 'Q': 1e6, 'scale_Ra_c': True, 'stress-free': True}),

@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 
 de = pytest.importorskip("dedalus.public")
-import physics
-from ecs_core import Continuation, ECSSolver, MultiShootECSSolver, krylov
-from ecs_core.arnoldi import arnoldi
-from ecs_core.output import search_values
+from decs import physics
+from decs.ecs_core import Continuation, ECSSolver, MultiShootECSSolver, krylov
+from decs.ecs_core.arnoldi import arnoldi
+from decs.ecs_core.output import search_values
 
 DD = {'Ra': 1e5, 'Pr': 7.0, 'tau': 0.01, 'Rrho': 40.0}
 THS = {'Pe': 10.0, 'Pr': 10.0, 'tau': 0.01, 'Lambda': 2.0, 'Ri': 10.0, 'infinite-Pr': True}
@@ -41,8 +41,9 @@ def test_changed_parameter_gives_the_model_built_with_it(name, params, parameter
 
 
 def test_wave_speed_is_shift_over_time():
-    solver = types.SimpleNamespace(Tsearch=False, Rxsearch=True, Rysearch=False, Rzsearch=True,
-                                   model=types.SimpleNamespace(bounds=(0.6, 2.0)))
+    lengths = {'x': 0.6, 'z': 2.0}
+    model = types.SimpleNamespace(direction=lambda name: types.SimpleNamespace(length=lengths[name]))
+    solver = types.SimpleNamespace(Tsearch=False, Rxsearch=True, Rysearch=False, Rzsearch=True, model=model)
     values = search_values(solver, 0.2, 0.01, 0.0, 0.03)
     assert values['cx'] == pytest.approx(0.01*0.6/0.2)
     assert values['cz'] == pytest.approx(0.03*2.0/0.2)
@@ -170,3 +171,14 @@ def test_shift_derivative_with_a_symmetry(cube, sigma, method):
         # the residual is x - G and the Jacobian is that of G - x
         expected = -(solver._evaluate(xi + h*v)[0] - solver._evaluate(xi - h*v)[0])/(2*h)
         assert np.linalg.norm(multiply(v) - expected) < 1e-4*np.linalg.norm(model.x_derivative(x))
+
+
+def test_pack_xi_warns_about_values_that_are_not_used(cube, caplog):
+    """The run length comes from the options, not from pack_xi, unless it is searched."""
+    model, x = cube
+    solver = ECSSolver(model, {'Tp': 0.5})
+    with caplog.at_level('WARNING', logger='decs.ecs_core.newton'):
+        solver.pack_xi(x, 0.5)
+        assert not caplog.records
+        solver.pack_xi(x, 5.0)
+    assert "Tp = 5.0 is not used" in caplog.text

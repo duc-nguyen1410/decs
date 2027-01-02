@@ -17,8 +17,8 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 import logging
 logger = logging.getLogger(__name__)
 import numpy as np
-from physics import SaltFinger, Symmetry
-from tools import find_symmetries
+from decs.physics import SaltFinger, Symmetry
+from decs.tools import find_symmetries
 
 # settings
 state_file = 'Lx0.6_TM1/solution'     # without extension

@@ -28,8 +28,8 @@ import scipy.io
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from physics import SaltFinger
-from tools import reference_distances, reflections, symmetry_distance, exponential_rate
+from decs.physics import SaltFinger
+from decs.tools import reference_distances, reflections, symmetry_distance, exponential_rate
 
 # settings
 eq_dir = 'Lx0.6_WF'                  # equilibrium: solution.nc and stability/growthrate.mtx

@@ -26,9 +26,9 @@ sys.path.insert(0, str(root_dir)) # Insert into sys.path
 
 import logging
 logger = logging.getLogger(__name__)
-from physics import SaltFinger
-from ecs_core import ECSSolver
-from tools import load_unstable_modes, branch_guesses, unstable_manifold_guesses, search_branches
+from decs.physics import SaltFinger
+from decs import ECSSolver
+from decs.tools import load_unstable_modes, branch_guesses, unstable_manifold_guesses, search_branches
 
 # settings
 solution_dir = 'Lx0.6_WF'            # solution.nc and stability/ (unstable modes) of the solution
